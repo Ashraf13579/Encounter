@@ -10,6 +10,7 @@ import com.mojang.serialization.JsonOps;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /** Names, timing and track choice of boss music (D50 to D55). */
@@ -96,14 +97,16 @@ class MusicLogicTest {
         assertNull(d.oneShot("", false));
         assertEquals(List.of("three", "two"), d.unknownPhases(List.of("one")));
         assertEquals(List.of(), d.unknownPhases(List.of("one", "two", "three")));
-        assertEquals(List.of("encounter:a", "encounter:i", "encounter:d", "encounter:b", "encounter:s", "encounter:s3").size(), d.sounds().size());
+        assertEquals(Set.of("encounter:a", "encounter:i", "encounter:d", "encounter:b", "encounter:s", "encounter:s3"), Set.copyOf(d.sounds()));
+        assertEquals(6, d.sounds().size(), "no duplicates");
     }
 
     @Test
     void phaseWithoutAnyLoopIsSilence() {
         BossMusicDef d = parse("{ \"phases\": { \"rage\": { \"loop\": \"encounter:r\" } } }");
-        assertEquals(MusicCue.Kind.STOP, d.loopCue("calm").kind());
-        assertEquals(MusicCue.Kind.LOOP, d.loopCue("rage").kind());
+        assertEquals(MusicCue.Kind.LOOP, d.loopCue("calm").kind());
+        assertEquals("", d.loopCue("calm").sound(), "an empty loop: no music in this phase");
+        assertEquals("encounter:r", d.loopCue("rage").sound());
     }
 
     @Test
@@ -114,6 +117,7 @@ class MusicLogicTest {
         assertTrue(fails("{ \"loop\": \"encounter:a\", \"volume\": 2 }"));
         assertTrue(fails("{ \"phases\": { \"x\": { \"enter\": \"bad id!\" } } }"));
         assertFalse(fails("{ \"intro\": \"minecraft:music.dragon\" }"));
+        assertTrue(fails("{ \"loop\": \"encounter:" + "a".repeat(300) + "\" }"), "too long for the packet");
     }
 
     @Test

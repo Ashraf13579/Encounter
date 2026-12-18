@@ -68,6 +68,7 @@ public final class ClientBossMusic {
             DIRECTOR.clear();
             return;
         }
+        if (mc.isPaused()) return;   // a paused singleplayer game gets no refires: do not count the pause as silence (review C63)
         ticks++;
         DIRECTOR.setEnabled(MusicConfig.bossMusic());
         DIRECTOR.tick(ticks, MusicConfig.yieldToMusicTriggers() && musicTriggersPlaying(mc));
@@ -144,7 +145,11 @@ public final class ClientBossMusic {
         @Override
         public boolean ended(Track t) {
             if (t.missing) return t.done || !t.loop;   // a missing loop holds its place quietly; a missing one-shot is over at once
-            return t.isStopped() || (ticks - t.startTick > 40 && !Minecraft.getInstance().getSoundManager().isActive(t));
+            if (t.isStopped()) return true;
+            // the sound engine drops sounds while the Music or Master slider is at 0: that is not "stopped from outside" (review C63)
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.options.getSoundSourceVolume(SoundSource.MUSIC) <= 0 || mc.options.getSoundSourceVolume(SoundSource.MASTER) <= 0) return false;
+            return ticks - t.startTick > 40 && !mc.getSoundManager().isActive(t);
         }
     }
 
@@ -178,9 +183,6 @@ public final class ClientBossMusic {
             if (outLen > 0) return;
             outLen = outLeft = Math.max(1, len);
         }
-
-        @Override
-        public boolean canStartSilent() { return true; }   // the music slider at 0 still "plays" (silently), so the loop is not seen as stopped
 
         @Override
         public void tick() {

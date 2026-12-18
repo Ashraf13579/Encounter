@@ -40,7 +40,8 @@ File: `data/<namespace>/encounter/boss_music/<boss path>.json`, the **same id as
 - Every track is a **sound event id** from a resource pack: `assets/<namespace>/sounds.json`, for example
   `"music.test_warden.siege": { "sounds": [ { "name": "encounter:music/test_warden_siege", "stream": true } ] }` with the file at
   `assets/encounter/sounds/music/test_warden_siege.ogg` (Ogg Vorbis). Use `"stream": true` for music. Cut loops to loop seamlessly.
-- A phase with no loop at all (no own `loop`, no boss `loop`) is **silence**: the music fades out in that phase.
+- A phase with no loop at all (no own `loop`, no boss `loop`) is **silence**: a loop still playing fades out, an intro or `enter` one-shot
+  plays to its end.
 - Who hears it: players in the arena (within the boss's `reset.radius` of its home) and the fight's participants within 128 blocks. A player who walks
   in during the fight gets the loop at once (no intro); one who walks out hears it fade. Everyone who took part hears `defeated`.
 - The server repeats the current phase every 10 s, so a client that missed something catches up; with no word from the server for 30 s the

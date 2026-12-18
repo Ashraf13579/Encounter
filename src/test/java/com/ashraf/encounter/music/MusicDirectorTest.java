@@ -161,6 +161,30 @@ class MusicDirectorTest {
     }
 
     @Test
+    void aPhaseWithoutLoopLetsTheOneShotFinish() {   // review C63: an intro-only file, or a phase with only "enter"
+        d.cue(shot("intro"), 0);
+        d.cue(new MusicCue(MusicCue.Kind.LOOP, "", 40, 60, 1.0F), 0);
+        Voice intro = last();
+        assertEquals(-1, intro.fadedOver, "the intro is not cut");
+        d.cue(new MusicCue(MusicCue.Kind.LOOP, "", 40, 60, 1.0F), 200);   // the refire neither
+        assertEquals(-1, intro.fadedOver);
+        intro.ended = true;
+        d.tick(300, false);
+        assertEquals(1, started.size(), "nothing follows");
+        assertFalse(d.active());
+    }
+
+    @Test
+    void aPhaseWithoutLoopFadesTheOldLoop() {
+        d.cue(loop("siege"), 0);
+        Voice siege = last();
+        d.cue(new MusicCue(MusicCue.Kind.LOOP, "", 40, 60, 1.0F), 100);
+        assertEquals(60, siege.fadedOver);
+        d.tick(120, false);
+        assertEquals(1, started.size());
+    }
+
+    @Test
     void disabledPlaysNothing() {
         d.cue(loop("siege"), 0);
         Voice siege = last();

@@ -34,3 +34,8 @@
 - Perks for party levels 2 to 10: Speed, Regeneration and Resistance auras near your party, more party XP, more experience from orbs near your party, a chance of extra boss loot, and an extra party slot. A title shows each new level and what it unlocked.
 - Map makers can write their own levels, XP numbers and perks in `data/<namespace>/encounter/party/progression.json`; mistakes show in `/encounter errors`.
 - For other mods (and the quests coming in 0.4): party XP can be given with `PartyProgress.grant`, and `PartyXpEvent` and `PartyLevelEvent` announce XP and level-ups.
+
+## 0.4.0
+- Boss music: a boss can have its own music (a loop per phase, an intro, a sting when a phase starts, a victory track) in `data/<namespace>/encounter/boss_music/<boss>.json`. Only the players in the fight hear it; normal music pauses meanwhile. Turn it off for yourself with `music.bossMusic = false` in `config/encounter-client.toml`. The test Warden has sample music. Mistakes show in `/encounter music errors`. Guide: `docs/MUSIC.md`.
+- Works with the Music Triggers mod (optional): boss start, every phase, defeat and wipe, party level-ups and faction tiers become events you can give songs in its menu. While Music Triggers plays a song for you, the boss's own music waits.
+- Encounter bosses count as bosses for other mods (the `#c:bosses` tag).

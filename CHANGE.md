@@ -14,6 +14,7 @@ Format of an entry:
 - **GitHub:** https://github.com/Ashraf13579/Encounter (branch `main`, first push `af280b4`, C16).
 - **Project path:** `C:\Users\Ashraf\Desktop\Encounter` (moved from `C:\Users\Ashraf\Encounter` on 2026-12-18).
 - **Tests:** 87 JUnit tests, 36 GameTests, all passing (C29). Two-player rig: 13/13 PASS (C29). Real-client labs (`-DencounterScenes=all`, C29): abilities 13/13, aim 3/3, models 1/1, alignment 2/2, party 15/15 PASS (34 RESULT lines), bosses shots taken, 0 errors in the log. Client harness runs completed without crashes (C11, C13).
+- **Boss music (0.4, C60 to C64, `docs/MUSIC.md`):** built-in tracks per boss and phase plus the Music Triggers bridge; +21 JUnit, +5 GameTests (108 / 41 with them, C61); seen in the real client with and without Music Triggers (C62, C64).
 - **Seen working in the real client (C13, C15):** boss bar colours per phase, hitbox parts, phase messages, vanilla scaled model, GeckoLib model, and all 13 abilities (warning, effect, aftermath; contact sheet `docs/ability_lab_contact_sheet.png`). Aiming with a real crosshair and a real attack (C17) and model hot reload (C18) also confirmed. **Seen since (C42):** a Blender-made GeckoLib boss (the biped template) walking, and all its other clips through the showcase loop (idle only as its start). **Not yet seen:** a real in-game editor (not built).
 - **Next up:** see "Open work" at the bottom.
 
@@ -369,6 +370,81 @@ Format of an entry:
 - **Verified after the fixes:** `./gradlew cleanTest test runGameTestServer`: 87 JUnit, 36 GameTests, all PASS. `-DencounterScenes=all` (`runs/client/encounter_models` empty apart from `pack.mcmeta`, coordinator's all-clear): 34 RESULT lines all PASS (abilities 13, aim 3, models 1, alignment 2, party 15), 0 ERROR lines. `python tools/mp_pair.py`: 13 of 13 PASS. One client at a time throughout.
 - **Not verified:** the logout push and the disband-invitee push with real clients (the rig's leave step is not a logout); `/reload` push; a bad-perk file in a real datapack.
 
+### C60 (2026-12-18) Boss music (D39, D50 to D59): built-in tracks, Music Triggers bridge, `#c:bosses`
+- **Files (new):** `music/` (`BossMusic` feature entry, `BossMusicDef` file codec, `BossMusicRegistry` reload listener, `FightMusic` server
+  side, `MusicTriggersBridge` reflection, `MusicNames`, `MusicTiming`, `MusicCue`, `MusicDirector` client state machine (pure), `MusicPayload`,
+  `MusicNet`, `MusicConfig`), `client/ClientBossMusic`, `data/encounter/encounter/boss_music/test_warden.json`,
+  `assets/encounter/sounds.json` + `sounds/music/test_warden_{siege,overdrive,sting,defeated}.ogg` (86 KB),
+  `data/c/tags/entity_type/bosses.json`, `tools/music/make_sample_music.py`, `docs/MUSIC.md`. **Changed:** `Encounter.java` (one line),
+  `docs/VERSION_0.4.md` (D50 to D59).
+- **What:** built-in boss music per boss file (`loop`, `intro`, `defeated`, fades, volume, per phase `loop`/`enter`), heard only by the
+  players in the arena (reset radius around home) and the participants within 128 blocks; the server drives cues and repeats the current
+  phase every 10 s; vanilla music held off; client config `music.bossMusic` and `music.yieldToMusicTriggers`; errors in
+  `/encounter music errors` (and `/encounter music list`), registered from the music package. Music Triggers bridge by reflection with D39's
+  names, registered at server start and after `/reload`, fired only for the players concerned; the built-in music steps aside while a Music
+  Triggers song plays for that player (seen through `PlaySoundEvent`, plus its 20 s grace). Encounter's boss entity in `#c:bosses`.
+  Driven only by `BossFightEvent`, `PartyLevelEvent`, `AlignmentChangedEvent`: no boss class was edited.
+- **Why:** D39 (a fight needs music out of the box; Music Triggers servers can score fights with their own songs). Details: D50 to D59.
+- **Verified:** see C61 to C64.
+- **Open:** `/encounter errors` does not list music errors yet (D57: a one-line merge later); a dedicated server not run.
+
+### C61 (2026-12-18) Boss music tests
+- **Files (new):** `src/test/.../music/MusicLogicTest` (names, timing, fades, track choice, bad files, the shipped sample against
+  `sounds.json`, cue clamping), `MusicDirectorTest` (intro then loop, same loop keeps playing, cross-fade, phase sting, defeated, stop,
+  30 s silence, yielding to Music Triggers and back, back-off after an outside stop, disabled, clear, loop-less phases),
+  `gametest/MusicGameTests` (5: events and cues only for the arena player and not a player 300 blocks away, in order; wipe; 10 s refire,
+  newcomer gets the loop without intro, leaver gets a fade out; party level-up for members only and tier event for the player only;
+  registered names, the sample file loads clean, the boss is in `#c:bosses`). The GameTests swap the bridge's sink and the cue sender for
+  recorders (Music Triggers is not on the test server) and use their own boss ids, so parallel fights cannot mix in.
+- **Verified:** 108 JUnit (87 + 21 music), 41 GameTests (36 + 5), all PASS (in a worktree of `2b72efc` plus the C63 fixes, because the shared
+  tree did not compile at the time: the boss-tech session's unfinished files).
+
+### C62 (2026-12-18) Boss music in the real client, with and without Music Triggers
+- **Files (new):** `client/DevMusicCheck` (dev only, `-Dencounter.music=true`, its own `@EventBusSubscriber`, so `DevShots` is untouched),
+  `tools/music.init.gradle`; `build.gradle`: `localRuntime` and the opt-in switch `-Pdev_musictriggers=true` (D58).
+- **How:** `./gradlew runClient -I tools/music.init.gradle --console=plain` (and with `-Pdev_musictriggers=true`), one client at a time
+  (checked for `encounter.shots|mp|music` first), run from a detached worktree of `2b72efc` in the scratchpad with the Music Triggers jar
+  (18 Nov build) copied next to it. The script fights `test_warden`: engage, 55 % (overdrive), 20 % (meltdown), walk out and back, kill, then
+  a second fight that is wiped. With Music Triggers it writes a song (the sample overdrive track) and a trigger on
+  `encounter:test_warden_phase_overdrive` (`event_seconds` 12) into the run's own `config/musictriggers/`.
+- **Seen in the logs (run 2, no Music Triggers):** intro sting at engage, siege loop starts when it ends (2.1 s later, fade in 40); at
+  overdrive the loop is cut (10 ticks), sting, then the overdrive loop; the same at meltdown; walking out: STOP and a 60-tick fade within 1 s;
+  coming back: the loop again without intro; kill: the defeated track (4.5 s), then nothing and vanilla free again; second fight: intro, loop,
+  wipe: fade out. Vanilla music held exactly while a track played or was due.
+- **Seen (run 3, Music Triggers loaded):** "Music Triggers found", "20 Encounter music events registered (server start)". Music Triggers'
+  own log: `Music event encounter:test_warden_start / boss_start / test_warden_phase_siege ... for 1 player(s)`, the phase event every 10 s
+  (overdrive 3 times, meltdown 6), none while the player was out of the arena, `test_warden_defeated` + `boss_defeated`, and in the second
+  fight `start`, `boss_start`, `phase_siege`, `test_warden_wiped` + `boss_wiped`. Its trigger played its song 0.8 s after the overdrive event;
+  the built-in music faded out at once ("yield to Music Triggers"), skipped the meltdown sting, and its loop came back at t=74.8, about 20 s
+  after Music Triggers' song ended (its event stopped at meltdown). The rest as in run 2.
+- **Run 1 found two harness faults (not music faults):** meltdown is at 25 %, not 30 %; abilities knocked the player out of the arena, so
+  the music correctly faded (leaver) and the fight reset. Fixed: 20 %, the player is pinned to its spot each second unless the script moves it,
+  and the wipe step moves the player away (else the boss engages again at once, as it did in run 1).
+- **Not verified:** audio by ear (the logs show which track the sound engine plays and when, not how it sounds); a dedicated server with real
+  clients; two players; a Music Triggers silence trigger; the client config switched off in game (JUnit only).
+
+### C63 (2026-12-18) Independent review of the boss music and the fixes
+- **Review:** a separate agent read commit `2b72efc` against the NeoForge 21.1.251 sources and Music Triggers' source. Nothing serious (no
+  crash, no client class on the server, no API misuse, no state leak). Fixed:
+  1. (medium) A phase with no loop sent STOP right after its intro or `enter` one-shot, cutting it within `fade_out` ticks (and again at each
+     refire). Now the cue is a LOOP with an empty sound: a playing loop fades, a one-shot plays to its end (`BossMusicDef.loopCue`,
+     `MusicDirector`; 2 new director tests).
+  2. The Music or Master slider at 0 made the engine drop the loop, which was then retried every ~7 s ("stopped from outside");
+     `canStartSilent` does not prevent that. Now a dropped sound with a slider at 0 is not counted as stopped (`ClientBossMusic.Engine.ended`).
+  3. A paused singleplayer game counted as 30 s of server silence; the client now does not tick its music while paused.
+  4. A sound id longer than 256 characters passed the file check but could not be sent; now refused in the file (new test).
+  5. `MusicLogicTest.trackPerPhase` compared only the number of sounds; now the set.
+- **Accepted, documented (D59 notes):** Music Triggers' download and Silence states are not seen (loop retried, inaudible); one player in two
+  fights; the GameTest recorders stay installed for the JVM (harmless on the test server; `/test` in a dev client would keep them).
+- **Verified after the fixes:** 108 JUnit, 41 GameTests PASS (worktree, see C61); the real-client run after the fixes is C64.
+
+### C64 (2026-12-18) Boss music: real-client run after the review fixes
+- **How:** as C62, with Music Triggers (`-Pdev_musictriggers=true`), worktree of `2b72efc` plus the C63 fixes; process check first.
+- **Seen:** the same timeline as C62 run 3: intro then siege loop, overdrive sting, Music Triggers' song 0.8 s after the overdrive event and
+  the built-in music yielding, its loop back at t=73.8, walk-out fade, return without intro, defeated track, second fight wiped and faded.
+  Music Triggers received 20 `Music event encounter:...` events, each "for 1 player(s)". No exception or error in the log.
+- **Not verified:** as C62 (by ear, dedicated server, two players).
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
@@ -384,3 +460,5 @@ Format of an entry:
 6. Keep the brain map (`docs/brain_map/index.html` and the artifact) in step with what is built.
 7. Boss pipeline (C40 to C42): the code it needs is listed in `docs/VERSION_0.4.md` ("Notes from building the pipeline"): glow
    layer, ability/phase/death animations, walk speed, harness night shot. Then the first flagship on the biped template (0.5).
+8. Boss music (C60 to C64, `docs/MUSIC.md`): merge `/encounter music errors` into `/encounter errors` (one line in `EncounterCommands`);
+   dedicated server and two real players; the flagship's own tracks (0.5).

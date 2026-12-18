@@ -7,7 +7,8 @@ package com.ashraf.encounter.music;
 public record MusicCue(Kind kind, String sound, int fadeIn, int fadeOut, float volume) {
 
     public enum Kind {
-        /** Loop this track for the current phase (sent again every {@link MusicTiming#REFIRE_TICKS}; the same track keeps playing). */
+        /** Loop this track for the current phase (sent again every {@link MusicTiming#REFIRE_TICKS}; the same track keeps playing).
+         *  An empty sound: this phase has no loop (a playing loop fades out, a playing one-shot finishes). */
         LOOP,
         /** Play once over a short cut of the loop (intro, phase enter); the loop comes back after it. */
         ONESHOT,

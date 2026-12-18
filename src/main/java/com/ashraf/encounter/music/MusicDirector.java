@@ -54,6 +54,11 @@ public final class MusicDirector<H> {
         lastHeard = now;
         switch (c.kind()) {
             case LOOP -> {
+                if (c.sound().isEmpty()) {   // a phase without a loop: silence after any one-shot, which may finish
+                    pendingLoop = null;
+                    if (curLoop) fade(c.fadeOut(), "phase has no loop");
+                    return;
+                }
                 pendingLoop = c;
                 if (yielded) return;
                 if (cur != null && (!curLoop || curCue.sound().equals(c.sound()))) return;   // a one-shot plays first, or already on

@@ -62,7 +62,8 @@ public record BossMusicDef(String loop, String intro, String defeated, int fadeI
     }
 
     private static void checkSound(String field, String s, List<String> bad) {
-        if (!s.isEmpty() && !SOUND_ID.matcher(s).matches()) bad.add(field + ": '" + s + "' is not a sound id (lower case namespace:path)");
+        if (s.length() > MusicCue.MAX_SOUND) bad.add(field + ": longer than " + MusicCue.MAX_SOUND + " characters");
+        else if (!s.isEmpty() && !SOUND_ID.matcher(s).matches()) bad.add(field + ": '" + s + "' is not a sound id (lower case namespace:path)");
     }
 
     /** The loop for this phase: its own, else the boss's {@code loop}; empty = no loop (silence in that phase). */
@@ -93,9 +94,9 @@ public record BossMusicDef(String loop, String intro, String defeated, int fadeI
         return out.stream().distinct().toList();
     }
 
+    /** The phase's loop cue; a LOOP with an empty sound means "no loop in this phase" (a playing one-shot is not cut by it, review C63). */
     public MusicCue loopCue(String phaseId) {
-        String s = loopFor(phaseId);
-        return s.isEmpty() ? MusicCue.stop(fadeOut) : new MusicCue(MusicCue.Kind.LOOP, s, fadeIn, fadeOut, volume);
+        return new MusicCue(MusicCue.Kind.LOOP, loopFor(phaseId), fadeIn, fadeOut, volume);
     }
 
     /** A one-shot cue, or null when the track is empty. */

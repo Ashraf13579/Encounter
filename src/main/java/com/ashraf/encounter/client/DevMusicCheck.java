@@ -60,6 +60,7 @@ final class DevMusicCheck {
     private static boolean planned, creating, prepared;
     private static volatile int groundY;
     private static volatile BossEntity boss;
+    private static volatile boolean away;   // the player is meant to be out of the arena (else pinned at its spot every second)
 
     @SubscribeEvent
     static void onTick(ClientTickEvent.Post event) {
@@ -92,7 +93,12 @@ final class DevMusicCheck {
         }
         clock++;
         if (!planned && clock >= WARMUP) plan(mc);
-        if (planned && (clock - start) % 20 == 0) Encounter.LOG.info("[Music] t={} status {}", secs(), ClientBossMusic.status());
+        if (planned && (clock - start) % 20 == 0) {
+            Encounter.LOG.info("[Music] t={} status {} player at {}", secs(), ClientBossMusic.status(), mc.player.blockPosition().toShortString());
+            if (!away) server(mc, (level, p) -> {   // abilities knock the player about: keep them in the arena unless the script says otherwise
+                if (p.position().distanceToSqr(0.5, groundY, 0.5) > 4) p.teleportTo(level, 0.5, groundY, 0.5, 0f, 0f);
+            });
+        }
         while (next < STEPS.size() && STEPS.get(next).tick <= clock) STEPS.get(next++).action.run();
     }
 
@@ -167,6 +173,8 @@ final class DevMusicCheck {
             b.finalizeSpawn(level, level.getCurrentDifficultyAt(b.blockPosition()), MobSpawnType.COMMAND, null);
             level.addFreshEntity(b);
             boss = b;
+            away = false;
+            p.teleportTo(level, 0.5, groundY, 0.5, 0f, 0f);
             Encounter.LOG.info("[Music] t={} STEP spawned test_warden", secs());
         }));
         at(t + 20, () -> server(mc, (level, p) -> {
@@ -176,18 +184,22 @@ final class DevMusicCheck {
         if (!full) {
             at(t + 140, () -> server(mc, (level, p) -> {
                 boss.fight().resetFight(boss.definition(), level);
-                Encounter.LOG.info("[Music] t={} STEP wipe (expect: fade out)", secs());
+                away = true;   // out of the arena at once, or the boss engages again
+                p.teleportTo(level, 120.5, groundY, 0.5, 0f, 0f);
+                Encounter.LOG.info("[Music] t={} STEP wipe, player leaves (expect: fade out)", secs());
             }));
             at(t + 260, () -> server(mc, (level, p) -> boss.discard()));
             return t + 280;
         }
         at(t + 340, () -> health(mc, 0.55F, "overdrive (expect: sting, then the overdrive loop; with Music Triggers its song takes over)"));
-        at(t + 900, () -> health(mc, 0.30F, "meltdown (expect: sting, overdrive loop; Music Triggers' song ends ~17 s later, ours returns ~20 s after that)"));
+        at(t + 900, () -> health(mc, 0.20F, "meltdown (expect: sting, overdrive loop; Music Triggers' song ends ~17 s later, ours returns ~20 s after that)"));
         at(t + 1800, () -> server(mc, (level, p) -> {
+            away = true;
             p.teleportTo(level, 120.5, groundY, 0.5, 0f, 0f);
             Encounter.LOG.info("[Music] t={} STEP player walks out of the arena (expect: fade out)", secs());
         }));
         at(t + 1960, () -> server(mc, (level, p) -> {
+            away = false;
             p.teleportTo(level, 0.5, groundY, 0.5, 0f, 0f);
             Encounter.LOG.info("[Music] t={} STEP player comes back (expect: the loop again, no intro)", secs());
         }));

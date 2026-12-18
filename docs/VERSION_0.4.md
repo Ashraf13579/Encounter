@@ -103,7 +103,8 @@ able to score Encounter fights with their own songs in its GUI. WMD solved the s
   client what plays; looking at its private fields would break on any change, the sound event is public behaviour. Client setting
   `music.yieldToMusicTriggers` (default on).
 - **D55. How it sounds.** MUSIC slider, not placed in the world, vanilla music held off (`SelectMusicEvent` and the music manager) while a boss
-  track plays or is due; tracks may start silent (the slider at 0 is not "stopped from outside").
+  track plays or is due. The sound engine drops sounds while the Music or Master slider is at 0, so a loop is not counted as "stopped from
+  outside" then (review C63; the first version wrongly relied on `canStartSilent`). A paused singleplayer game does not count as silence.
 - **D56. Client config** `config/encounter-client.toml`: `music.bossMusic` (default on), `music.yieldToMusicTriggers` (default on). Each player
   decides; the server cannot force music on anyone.
 - **D57. Errors in `/encounter music errors`** (and `/encounter music list`), registered from the music package instead of being added to
@@ -115,3 +116,7 @@ able to score Encounter fights with their own songs in its GUI. WMD solved the s
 - **D59. Sample music and the tag.** `test_warden` ships four short tracks (8 s siege loop, 6 s overdrive loop, 2 s sting, 4.5 s victory; 86 KB)
   synthesised by `tools/music/make_sample_music.py` from sine and saw maths: no samples, licence-clean (CC0). `#c:bosses` lists only
   `encounter:boss` (not its projectiles or summons).
+- **Known limits (review C63, accepted):** Music Triggers also holds the music channel while a song downloads and during a Silence trigger;
+  Encounter cannot see those, so its loop is stopped and retried every ~7 s there (inaudible: the channel is held). A player in two fights at
+  once hears one fight's end silence the other until its next 10 s refire. A phase with no loop (and an intro-only file) lets the one-shot
+  finish and then is silent.
