@@ -215,7 +215,7 @@ public final class PartyBook {
         if (s.isEmpty() || s.length() > MAX_NAME) return null;
         for (int i = 0; i < s.length(); i++) {
             char ch = s.charAt(i);
-            if (ch == '\u00a7' || Character.isISOControl(ch)) return null;
+            if (ch == '\u00a7' || Character.isISOControl(ch) || Character.getType(ch) == Character.FORMAT) return null;   // FORMAT: bidi overrides, zero-width (review C29)
         }
         return s;
     }
@@ -249,6 +249,13 @@ public final class PartyBook {
     public UUID pendingInvite(UUID player, long now) {
         Invite inv = invites.get(player);
         return inv == null || now > inv.expiresAt ? null : inv.party;
+    }
+
+    /** Players with an open invite to {@code party}. */
+    public List<UUID> invitedTo(UUID party) {
+        List<UUID> out = new ArrayList<>();
+        invites.forEach((player, inv) -> { if (inv.party.equals(party)) out.add(player); });
+        return out;
     }
 
     /** Who sent the open invite, or null (expired invites count as none). */

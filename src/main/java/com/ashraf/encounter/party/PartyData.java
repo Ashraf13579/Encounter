@@ -54,13 +54,16 @@ public final class PartyData extends SavedData {
 
     public static PartyData load(CompoundTag tag, HolderLookup.Provider registries) {
         PartyData d = new PartyData();
+        boolean upgraded = false;
         for (Tag raw : tag.getList("Parties", Tag.TAG_COMPOUND)) {
             CompoundTag t = (CompoundTag) raw;
             List<UUID> members = new ArrayList<>();
             for (Tag m : t.getList("Members", Tag.TAG_INT_ARRAY)) members.add(NbtUtils.loadUUID(m));
+            upgraded |= !t.contains("CreatedAt");
             long created = t.contains("CreatedAt") ? t.getLong("CreatedAt") : System.currentTimeMillis();   // 0.2 saves had none
             d.book.restore(t.getUUID("Id"), t.getUUID("Leader"), members, t.getBoolean("FriendlyFire"), t.getString("Name"), created, t.getLong("Xp"));
         }
+        if (upgraded) d.setDirty();   // write the new creation times now, or every restart would reset them (review C29)
         return d;
     }
 }

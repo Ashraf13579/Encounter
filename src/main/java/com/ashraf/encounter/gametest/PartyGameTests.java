@@ -241,6 +241,9 @@ public final class PartyGameTests {
             PartyBook.Party live = book.byId(id);
             h.assertTrue(copy != null && copy.xp() == live.xp() && copy.name().equals("Night Watch") && copy.createdAt() == live.createdAt()
                     && copy.leader().equals(a.getUUID()), "XP, name, age and leader survive save and load");
+            h.assertTrue(!PartyData.load(saved, server.registryAccess()).isDirty(), "a 0.3 save loads clean");
+            for (net.minecraft.nbt.Tag t : saved.getList("Parties", net.minecraft.nbt.Tag.TAG_COMPOUND)) ((CompoundTag) t).remove("CreatedAt");
+            h.assertTrue(PartyData.load(saved, server.registryAccess()).isDirty(), "a 0.2 save (no CreatedAt) is marked to be written, so its age sticks");
             h.succeed();
         } finally {
             cleanup(h, id, a);

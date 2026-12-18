@@ -205,4 +205,22 @@ class PartyBookTest {
         assertEquals("", book.partyOf(c).name(), "an invalid saved name becomes no name");
         assertEquals(0, book.partyOf(c).xp(), "negative saved XP becomes 0");
     }
+
+    @Test void namesRefuseInvisibleFormatCharacters() {
+        assertEquals("Night Watch", PartyBook.cleanName("  Night Watch "));
+        assertNull(PartyBook.cleanName("ab\u202Ecd"), "right-to-left override");
+        assertNull(PartyBook.cleanName("a\u200Bb"), "zero-width space");
+        assertNull(PartyBook.cleanName("\u00a7cRed"), "formatting code");
+    }
+
+    @Test void invitedToListsOpenInvitesOfOneParty() {
+        PartyBook book = new PartyBook(6);
+        book.invite(a, b, 0);
+        book.invite(a, c, 0);
+        UUID party = book.partyOf(a).id;
+        assertEquals(2, book.invitedTo(party).size());
+        assertTrue(book.invitedTo(party).containsAll(List.of(b, c)));
+        book.disband(a);
+        assertTrue(book.invitedTo(party).isEmpty());
+    }
 }

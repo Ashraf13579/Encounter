@@ -44,6 +44,7 @@ public final class PartyActions {
         List<UUID> membersBefore = before == null ? List.of() : before.members();
         UUID partyBefore = before == null ? null : before.id;
         UUID inviteFrom = kind == Kind.DECLINE ? book.pendingInviter(self, now) : null;
+        List<UUID> invitedBefore = partyBefore == null ? List.of() : book.invitedTo(partyBefore);
         if ((kind == Kind.INVITE || kind == Kind.KICK || kind == Kind.PROMOTE) && target == null) return new Result(false, "Name a player.");
         PartyBook.Outcome out = switch (kind) {
             case CREATE -> book.create(self, now);
@@ -120,6 +121,7 @@ public final class PartyActions {
         affected.addAll(out.leftOrJoined());
         if (target != null) affected.add(target);
         if (inviteFrom != null) affected.add(inviteFrom);
+        if (partyBefore != null && book.byId(partyBefore) == null) affected.addAll(invitedBefore);   // the party is gone: drop its Accept buttons (review C29)
         PartySync.push(server, affected);
         return new Result(true, message);
     }

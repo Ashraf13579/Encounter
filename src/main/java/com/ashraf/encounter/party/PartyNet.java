@@ -59,6 +59,15 @@ public final class PartyNet {
             Encounter.LOG.warn("Party: ignored an unknown screen action {} from {}", a.kind(), sp.getName().getString());
             return;
         }
+        if (kind == PartyActions.Kind.CLOSE) {   // never rate-limited: a dropped CLOSE would keep the player a viewer (review C29)
+            PartySync.close(sp.getUUID());
+            return;
+        }
+        if (kind == PartyActions.Kind.OPEN) {    // not rate-limited either: it changes nothing and answers with one snapshot
+            PartySync.open(sp.getUUID());
+            PartySync.push(server, java.util.List.of(sp.getUUID()));
+            return;
+        }
         if (!LIMIT.tryAcquire(sp.getUUID(), System.currentTimeMillis())) {
             notice(sp, false, "Slow down.");
             return;
@@ -85,18 +94,9 @@ public final class PartyNet {
                 }
                 targetName = Parties.nameOf(server, target);
             }
-            case OPEN -> PartySync.open(sp.getUUID());
-            case CLOSE -> {
-                PartySync.close(sp.getUUID());
-                return;
-            }
             default -> { }
         }
         PartyActions.Result r = PartyActions.perform(server, sp, kind, target, targetName, text);
-        if (kind == PartyActions.Kind.OPEN) {
-            PartySync.push(server, java.util.List.of(sp.getUUID()));
-            return;
-        }
         notice(sp, r.ok(), r.message());
         if (!r.message().isEmpty()) sp.sendSystemMessage(Component.literal(r.message()).withStyle(r.ok() ? ChatFormatting.GREEN : ChatFormatting.RED));
         if (!r.ok()) PartySync.push(server, java.util.List.of(sp.getUUID()));   // a refused action may mean the screen is out of date

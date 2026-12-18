@@ -21,6 +21,8 @@ public final class PartySync {
     private PartySync() {}
 
     private static final Set<UUID> VIEWERS = ConcurrentHashMap.newKeySet();
+    /** Players who logged out this tick; their parties get a fresh snapshot on the next tick. */
+    private static final Set<UUID> LEFT = ConcurrentHashMap.newKeySet();
 
     static void register() {
         NeoForge.EVENT_BUS.addListener(PartySync::onTick);
@@ -30,9 +32,7 @@ public final class PartySync {
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (!(e.getEntity() instanceof ServerPlayer p) || p.getServer() == null) return;
             VIEWERS.remove(p.getUUID());
-            MinecraftServer server = p.getServer();
-            UUID id = p.getUUID();
-            server.execute(() -> pushParty(server, id));   // next tick: the player is gone from the list, so they show offline
+            LEFT.add(p.getUUID());   // pushed on the next server tick: by then the player is off the list and any leader handover is done (review C29)
         });
     }
 
@@ -41,6 +41,15 @@ public final class PartySync {
     public static boolean viewing(UUID player) { return VIEWERS.contains(player); }
 
     private static void onTick(ServerTickEvent.Post e) {
+        if (!LEFT.isEmpty()) {
+            List<UUID> left = List.copyOf(LEFT);
+            LEFT.removeAll(left);
+            for (UUID id : left) pushParty(e.getServer(), id);
+        }
+        if (ProgressionRegistry.takeChanged()) {   // /reload changed levels or perks: every online player gets new numbers (review C29)
+            push(e.getServer(), e.getServer().getPlayerList().getPlayers().stream().map(ServerPlayer::getUUID).toList());
+            return;
+        }
         if (VIEWERS.isEmpty() || e.getServer().getTickCount() % 20 != 0) return;
         push(e.getServer(), List.copyOf(VIEWERS));
     }

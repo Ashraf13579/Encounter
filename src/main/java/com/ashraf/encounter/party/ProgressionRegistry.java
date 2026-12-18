@@ -24,6 +24,10 @@ public final class ProgressionRegistry extends SimpleJsonResourceReloadListener 
     private static volatile PartyProgression override;
     private static volatile ResourceLocation source;
     private static volatile Map<ResourceLocation, String> errors = Map.of();
+    private static final java.util.concurrent.atomic.AtomicBoolean CHANGED = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** True once after each (re)load, so snapshots can be pushed with the new numbers. */
+    static boolean takeChanged() { return CHANGED.getAndSet(false); }
 
     private ProgressionRegistry() {
         super(new Gson(), "encounter/party");
@@ -56,7 +60,12 @@ public final class ProgressionRegistry extends SimpleJsonResourceReloadListener 
                 failed.put(id, "only progression.json is read in encounter/party/");
                 return;
             }
-            PartyProgression.CODEC.parse(JsonOps.INSTANCE, json).resultOrPartial(err -> failed.put(id, err)).ifPresent(p -> {
+            var parsed = PartyProgression.CODEC.parse(JsonOps.INSTANCE, json);
+            if (parsed.error().isPresent()) {   // a partial result (one bad perk dropped) is not used: the file counts as failed (review C29)
+                failed.put(id, parsed.error().get().message());
+                return;
+            }
+            parsed.result().ifPresent(p -> {
                 String bad = unknownEffect(p);
                 if (bad != null) failed.put(id, "unknown aura effect '" + bad + "'");
                 else ok.put(id, p);
@@ -68,6 +77,7 @@ public final class ProgressionRegistry extends SimpleJsonResourceReloadListener 
             if (!other.equals(pick) && !other.equals(builtIn)) failed.put(other, "ignored: " + pick + " is used (only one progression file applies)");
         }
         loaded = pick == null ? PartyProgression.NONE : ok.get(pick);
+        CHANGED.set(true);
         source = pick;
         errors = Map.copyOf(failed);
         failed.forEach((id, err) -> Encounter.LOG.error("Party progression {}: {}", id, err));

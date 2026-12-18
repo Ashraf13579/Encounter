@@ -112,7 +112,11 @@ public final class PartyProgress {
     private static void onTick(ServerTickEvent.Post e) {
         MinecraftServer server = e.getServer();
         int tick = server.getTickCount();
-        if (tick % MINUTE == 0) togetherTick(server);
+        if (tick % MINUTE == 0) {
+            long minute = tick / MINUTE;
+            KILL_WINDOW.values().removeIf(w -> w[0] < minute);   // old minutes and disbanded parties (review C29)
+            togetherTick(server);
+        }
         if (tick % (20 * ProgressionRegistry.current().auraIntervalSeconds()) == 0) auraTick(server);
     }
 
