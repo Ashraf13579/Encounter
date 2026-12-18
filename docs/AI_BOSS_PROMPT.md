@@ -42,7 +42,8 @@ These came from a blind test: an AI that had read only this guide and the schema
 - **Ability fields:** `telegraph` works on every type. `speed` is: projectile speed, dash and leap speed, shockwave knockback strength, pull strength. `damage` on `projectile` is the hit damage of our own projectile; with `"kind": "fireball"` the vanilla fireball is used and `particle`, `lifetime`, `gravity`, `homing`, `explode_radius` and `damage` are ignored.
 - **Particles:** any particle that needs no extra settings: `minecraft:flame`, `lava`, `smoke`, `snowflake`, `soul_fire_flame`, `end_rod`, `crit`, `heart`, `witch`, `portal`. Block or dust particles are not supported (the mod falls back to flame and logs a warning).
 - **Respawn:** only bosses created with `/encounter place <boss>` use it. `min_players` counts living players within `respawn.radius` of the spot where the boss was placed.
-- **Loot:** `per_player` rolls once for every player who damaged the boss (within 128 blocks of it), and each `chance` is rolled separately for each player. `drop` rolls once and the items fall at the boss.
+- **Loot:** `per_player` rolls once for every participant: every player who damaged the boss within 128 blocks of it, plus their party members nearby. Each `chance` is rolled separately for each player.
+- **Scaling:** `scaling` makes the boss tougher per player near it when the fight starts (default +50% health per extra player, up to 6). Set `"health_per_player": 0` for a boss that never scales. `drop` rolls once and the items fall at the boss.
 - **Model:** `model` is optional (default: a zombie texture at scale 1). For `vanilla` bosses `id` is a texture path.
 - **Boss bar:** `bar.color` is the starting colour; only the seven listed colours exist (there is no orange: use yellow or red).
 

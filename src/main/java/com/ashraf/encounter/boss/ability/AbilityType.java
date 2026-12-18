@@ -100,7 +100,7 @@ public enum AbilityType {
                     c.level().addFreshEntity(ball);
                 } else {
                     BossProjectile p = EncounterEntities.PROJECTILE.get().create(c.level());
-                    p.configure(c.boss(), pd, c.def().damage(), dir.scale(c.def().speed() * 0.5));
+                    p.configure(c.boss(), pd, c.boss().abilityDamage(c.def().damage()), dir.scale(c.def().speed() * 0.5));
                     p.setPos(from.x + dir.x, from.y, from.z + dir.z);
                     c.level().addFreshEntity(p);
                 }
@@ -325,7 +325,7 @@ public enum AbilityType {
     }
 
     private static void hit(AbilityContext c, LivingEntity e, double damage) {
-        e.hurt(c.level().damageSources().mobAttack(c.boss()), (float) damage);
+        e.hurt(c.level().damageSources().mobAttack(c.boss()), (float) c.boss().abilityDamage(damage));
     }
 
     private static AABB boxAround(Vec3 centre, double r) {

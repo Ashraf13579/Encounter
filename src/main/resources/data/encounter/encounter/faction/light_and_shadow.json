@@ -1,0 +1,25 @@
+{
+  "name": "Light and Shadow",
+  "color": "gold",
+  "min": -1000,
+  "max": 1000,
+  "start": 0,
+  "tiers": [
+    { "name": "Fallen", "from": -1000 },
+    { "name": "Shadowed", "from": -300 },
+    { "name": "Neutral", "from": -50 },
+    { "name": "Trusted", "from": 50 },
+    { "name": "Hero", "from": 300 }
+  ],
+  "rules": [
+    { "kill": "minecraft:villager", "points": -25 },
+    { "kill": "minecraft:iron_golem", "points": -15 },
+    { "kill": "minecraft:wandering_trader", "points": -20 },
+    { "kill_tag": "minecraft:raiders", "points": 10 },
+    { "kill": "minecraft:zombie", "points": 1 },
+    { "kill": "minecraft:skeleton", "points": 1 },
+    { "kill_boss": "encounter:test_warden", "points": 100 },
+    { "kill_player": true, "victim_min": 50, "points": -60 },
+    { "kill_player": true, "victim_max": -300, "points": 40 }
+  ]
+}

@@ -37,19 +37,21 @@ public final class EncounterCommands {
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> root() {
-        return Commands.literal("encounter").requires(s -> s.hasPermission(2))
-                .then(Commands.literal("list").executes(c -> {
+        return Commands.literal("encounter")
+                .then(op("list").executes(c -> {
                     var ids = BossRegistry.ids();
                     c.getSource().sendSuccess(() -> Component.literal(ids.isEmpty() ? "No bosses loaded." : "Bosses: " + String.join(", ", ids.stream().map(ResourceLocation::toString).sorted().toList())), false);
                     return ids.size();
                 }))
-                .then(Commands.literal("errors").executes(c -> {
+                .then(op("errors").executes(c -> {
                     var errs = BossRegistry.errors();
-                    if (errs.isEmpty()) c.getSource().sendSuccess(() -> Component.literal("No boss file failed to load in the last reload."), false);
-                    errs.forEach((id, why) -> c.getSource().sendFailure(Component.literal(id + ": " + why)));
-                    return errs.size();
+                    var ferrs = com.ashraf.encounter.faction.FactionRegistry.errors();
+                    if (errs.isEmpty() && ferrs.isEmpty()) c.getSource().sendSuccess(() -> Component.literal("No boss or faction file failed to load in the last reload."), false);
+                    errs.forEach((id, why) -> c.getSource().sendFailure(Component.literal("boss " + id + ": " + why)));
+                    ferrs.forEach((id, why) -> c.getSource().sendFailure(Component.literal("faction " + id + ": " + why)));
+                    return errs.size() + ferrs.size();
                 }))
-                .then(Commands.literal("spawn").then(Commands.argument("boss", StringArgumentType.string()).suggests(BOSS_IDS).executes(c -> {
+                .then(op("spawn").then(Commands.argument("boss", StringArgumentType.string()).suggests(BOSS_IDS).executes(c -> {
                     ResourceLocation id = bossId(c);
                     if (id == null) return 0;
                     CommandSourceStack src = c.getSource();
@@ -63,7 +65,7 @@ public final class EncounterCommands {
                     src.sendSuccess(() -> Component.literal("Spawned " + id), true);
                     return 1;
                 })))
-                .then(Commands.literal("place").then(Commands.argument("boss", StringArgumentType.string()).suggests(BOSS_IDS).executes(c -> {
+                .then(op("place").then(Commands.argument("boss", StringArgumentType.string()).suggests(BOSS_IDS).executes(c -> {
                     ResourceLocation id = bossId(c);
                     if (id == null) return 0;
                     CommandSourceStack src = c.getSource();
@@ -71,7 +73,7 @@ public final class EncounterCommands {
                     src.sendSuccess(() -> Component.literal("Placed " + id + " as spawner " + sp.shortId() + ". It returns by its respawn rules after it dies."), true);
                     return 1;
                 })))
-                .then(Commands.literal("spawners").executes(c -> {
+                .then(op("spawners").executes(c -> {
                     var all = BossSpawners.get(c.getSource().getServer()).all();
                     if (all.isEmpty()) c.getSource().sendSuccess(() -> Component.literal("No placed bosses."), false);
                     for (var sp : all) {
@@ -80,7 +82,7 @@ public final class EncounterCommands {
                     }
                     return all.size();
                 }))
-                .then(Commands.literal("respawn").then(Commands.argument("spawner", StringArgumentType.word()).suggests(SPAWNER_IDS).executes(c -> {
+                .then(op("respawn").then(Commands.argument("spawner", StringArgumentType.word()).suggests(SPAWNER_IDS).executes(c -> {
                     var spawners = BossSpawners.get(c.getSource().getServer());
                     var sp = spawners.byShortId(StringArgumentType.getString(c, "spawner"));
                     if (sp == null) {
@@ -91,7 +93,7 @@ public final class EncounterCommands {
                     c.getSource().sendSuccess(() -> Component.literal(ok ? "Respawned." : "Not respawned: the boss is alive or its chunk is not loaded."), true);
                     return ok ? 1 : 0;
                 })))
-                .then(Commands.literal("unplace").then(Commands.argument("spawner", StringArgumentType.word()).suggests(SPAWNER_IDS).executes(c -> {
+                .then(op("unplace").then(Commands.argument("spawner", StringArgumentType.word()).suggests(SPAWNER_IDS).executes(c -> {
                     var spawners = BossSpawners.get(c.getSource().getServer());
                     var sp = spawners.byShortId(StringArgumentType.getString(c, "spawner"));
                     if (sp == null) {
@@ -102,7 +104,7 @@ public final class EncounterCommands {
                     c.getSource().sendSuccess(() -> Component.literal("Removed spawner " + sp.shortId() + ". Its boss, if alive, stays until killed."), true);
                     return 1;
                 })))
-                .then(Commands.literal("reset").executes(c -> {
+                .then(op("reset").executes(c -> {
                     int n = 0;
                     for (var e : c.getSource().getLevel().getAllEntities()) {
                         if (e instanceof BossEntity b && b.definition() != null) {
@@ -114,7 +116,7 @@ public final class EncounterCommands {
                     c.getSource().sendSuccess(() -> Component.literal("Reset " + reset + " boss(es)."), true);
                     return n;
                 }))
-                .then(Commands.literal("kill").executes(c -> {
+                .then(op("kill").executes(c -> {
                     int n = 0;
                     var spawners = BossSpawners.get(c.getSource().getServer());
                     for (var e : c.getSource().getLevel().getAllEntities()) {
@@ -128,6 +130,11 @@ public final class EncounterCommands {
                     c.getSource().sendSuccess(() -> Component.literal("Removed " + killed + " boss(es), without loot."), true);
                     return n;
                 }));
+    }
+
+    /** An operator-only subcommand. The root stays open so player features (party, faction) can live under /encounter too. */
+    private static LiteralArgumentBuilder<CommandSourceStack> op(String name) {
+        return Commands.literal(name).requires(s -> s.hasPermission(2));
     }
 
     private static ResourceLocation bossId(CommandContext<CommandSourceStack> c) {

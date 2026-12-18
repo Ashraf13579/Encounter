@@ -8,6 +8,7 @@ A wrong file is skipped; the exact problem is in the server log and `/encounter 
   "name": "Test Warden", "health": 300, "armor": 4, "speed": 0.26, "attack_damage": 10, "follow_range": 40, "body_multiplier": 1.0,
   "model": { "type": "vanilla", "id": "minecraft:textures/entity/zombie/zombie.png", "scale": 2.0 },
   "bar": { "color": "purple", "style": "notched_10" },
+  "scaling": { "health_per_player": 0.5, "damage_per_player": 0.0, "max_players": 6 },
   "reset": { "radius": 48, "grace_ticks": 200, "heal": true },
   "respawn": { "cooldown_seconds": 86400, "real_time": true, "min_players": 0, "radius": 64, "time_of_day": "any" },
   "loot": { "mode": "per_player", "xp": 200, "table": "", "entries": [ { "item": "minecraft:diamond", "min": 2, "max": 5, "chance": 1.0 } ] },
@@ -15,6 +16,9 @@ A wrong file is skipped; the exact problem is in the server log and `/encounter 
   "phases": [ { "id": "siege", "hp_below": 100, "abilities": [ { "type": "aoe_circle", "radius": 5, "telegraph": 20, "damage": 8 } ] } ]
 }
 ```
+
+## Scaling and parties
+`scaling` (players near home when the fight starts), who counts as having taken part (damage dealers plus their nearby party), parties and alignment factions: see `docs/PARTIES_AND_ALIGNMENT.md`.
 
 ## Boss bar
 `color`: pink, blue, red, green, yellow, purple, white. `style`: progress, notched_6, notched_10, notched_12, notched_20.
@@ -68,7 +72,7 @@ Only for bosses made with `/encounter place <boss>` (a spawner, saved with the w
 Negative or missing `cooldown_seconds` = never. It waits until its chunk is loaded and never loads one.
 
 ## Loot
-`mode` `drop`: all entries are rolled once and fall at the boss. `per_player`: each player who hurt the boss (within 128 blocks) gets their own roll. `table` (optional) also runs a normal loot table. `xp` is experience.
+`mode` `drop`: all entries are rolled once and fall at the boss. `per_player`: each participant (every player who hurt the boss, plus their party members within 128 blocks) gets their own roll. `table` (optional) also runs a normal loot table. `xp` is experience.
 
 ## Models
 - **Model folder:** `encounter_models` in the game folder is an always-on resource pack made by the mod. Put (or overwrite) `assets/<ns>/geo/entity/<id>.geo.json`, `textures/entity/<id>.png`, `animations/entity/<id>.animation.json` there and run `/encounter_models reload` (client command, same as F3+T, about 1 second). Living bosses change look; no restart. `/encounter_models folder` prints the path.

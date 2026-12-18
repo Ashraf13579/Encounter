@@ -34,10 +34,10 @@ final class BossLoot {
         return out;
     }
 
-    /** {@code drop}: everything falls at the boss. {@code per_player}: each player who hurt it gets their own roll. */
-    static void award(BossEntity boss, ServerLevel level, LootDef loot, Map<UUID, Float> damageBy) {
+    /** {@code drop}: everything falls at the boss. {@code per_player}: each participant (damage dealers and their nearby party, D9) gets their own roll. */
+    static void award(BossEntity boss, ServerLevel level, LootDef loot, java.util.Set<UUID> participants) {
         if (loot.mode().equals("per_player")) {
-            for (UUID id : damageBy.keySet()) {
+            for (UUID id : participants) {
                 ServerPlayer p = level.getServer().getPlayerList().getPlayer(id);
                 if (p == null || p.level() != level || p.distanceToSqr(boss) > 128 * 128) continue;
                 for (ItemStack s : roll(loot, boss.getRandom())) {

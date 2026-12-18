@@ -13,6 +13,8 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import com.ashraf.encounter.core.events.BossFightEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * The server-side fight state of one boss: the phase machine, the ability loop, dash, leap, shield and the reset when a fight
@@ -40,6 +42,7 @@ public final class BossFight {
 
     private boolean engaged;
     private int idleTicks;
+    private int scaledPlayers;
     /** How many times each ability object has run in this fight (identity, not equality: two identical-looking abilities are separate). */
     private final Map<AbilityDef, Integer> uses = new IdentityHashMap<>();
 
@@ -57,7 +60,23 @@ public final class BossFight {
         engaged = true;
         idleTicks = 0;
         BossDefinition d = boss.definition();
-        if (starting && d != null && boss.phaseIndex() == 0) runOnEnter(d.phases().get(0));
+        if (!starting || d == null || !(boss.level() instanceof ServerLevel sl)) return;
+        int players = playersNearHome(d, sl);
+        scaledPlayers = players;
+        boss.applyScaling(players);
+        if (boss.phaseIndex() == 0) runOnEnter(d.phases().get(0));
+        NeoForge.EVENT_BUS.post(new BossFightEvent.Start(boss, players));
+    }
+
+    /** Players counted for scaling when this fight started (0 before the first engagement). */
+    public int scaledPlayers() { return scaledPlayers; }
+
+    private int playersNearHome(BossDefinition d, ServerLevel level) {
+        Vec3 home = Vec3.atBottomCenterOf(boss.home());
+        double r = d.reset().radius();
+        int n = 0;
+        for (ServerPlayer p : level.players()) if (p.isAlive() && !p.isSpectator() && p.position().distanceToSqr(home) <= r * r) n++;
+        return n;
     }
 
     /** True when {@code max_uses} says this ability has run enough times in this fight. */
@@ -112,10 +131,12 @@ public final class BossFight {
     }
 
     private void enterPhase(BossDefinition d, int phase) {
+        int from = boss.phaseIndex();
         boss.setPhase(phase);
         clearAbility();
         abilityDelay = 20;
         PhaseDef p = d.phases().get(phase);
+        NeoForge.EVENT_BUS.post(new BossFightEvent.PhaseChange(boss, from, phase, p.id()));
         runOnEnter(p);
         boss.applyBar(p.barColor().isEmpty() ? d.bar().color() : p.barColor());
         if (phase > 0 && !p.message().isBlank() && boss.level() instanceof ServerLevel sl) {
@@ -195,7 +216,7 @@ public final class BossFight {
         boss.hurtMarked = true;
         AABB box = boss.getBoundingBox().inflate(0.6);
         for (Player p : level.getEntitiesOfClass(Player.class, box, x -> !x.isSpectator())) {
-            p.hurt(level.damageSources().mobAttack(boss), (float) dashDamage);
+            p.hurt(level.damageSources().mobAttack(boss), (float) boss.abilityDamage(dashDamage));
             dashTicks = 0;
         }
     }
@@ -234,6 +255,8 @@ public final class BossFight {
     /** The fight is lost: back to a clean start. Public so commands and tests can trigger it. */
     public void resetFight(BossDefinition d, ServerLevel level) {
         ResetDef r = d.reset();
+        boss.clearScaling();
+        scaledPlayers = 0;
         if (r.heal()) boss.setHealth(boss.getMaxHealth());
         boss.setPhase(0);
         boss.applyBar(d.bar().color());
@@ -254,5 +277,6 @@ public final class BossFight {
         boss.setDeltaMovement(Vec3.ZERO);
         AABB area = new AABB(home, home).inflate(r.radius() * 1.5, 32, r.radius() * 1.5);
         for (Mob m : level.getEntitiesOfClass(Mob.class, area, e -> Allies.isMinionOf(boss, e))) m.discard();
+        NeoForge.EVENT_BUS.post(new BossFightEvent.Wiped(boss));
     }
 }

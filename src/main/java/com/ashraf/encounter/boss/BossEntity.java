@@ -55,6 +55,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     private static final EntityDataAccessor<Boolean> BODY_PICKABLE = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<String> PARTS = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.STRING);
     private static final ResourceLocation BREAK_SLOW = Encounter.id("part_break_slow");
+    private static final ResourceLocation PLAYER_SCALING = Encounter.id("player_scaling");
 
     private final ServerBossEvent bossBar = new ServerBossEvent(Component.empty(), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
@@ -150,6 +151,9 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     }
 
     public BossFight fight() { return fight; }
+
+    /** The boss definition id this boss was made from, e.g. {@code encounter:test_warden} (empty if none). */
+    public String definitionId() { return entityData.get(DEF_ID); }
     public String modelType() { return entityData.get(MODEL_TYPE); }
     public String modelId() { return entityData.get(MODEL_ID); }
     public int phaseIndex() { return entityData.get(PHASE); }
@@ -300,6 +304,59 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
 
     void clearParticipants() { damageBy.clear(); }
 
+    // ---- scaling by player count (D8) ----
+
+    /** Applies the scaling for {@code players}, keeping the health percentage. Replaces any earlier scaling. */
+    public void applyScaling(int players) {
+        BossDefinition d = definition();
+        if (d == null) return;
+        double hp = ScalingDef.multiplier(d.scaling().healthPerPlayer(), players, d.scaling().maxPlayers());
+        double dmg = ScalingDef.multiplier(d.scaling().damagePerPlayer(), players, d.scaling().maxPlayers());
+        float fraction = getHealth() / getMaxHealth();
+        getAttribute(Attributes.MAX_HEALTH).addOrReplacePermanentModifier(new AttributeModifier(PLAYER_SCALING, hp - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        getAttribute(Attributes.ATTACK_DAMAGE).addOrReplacePermanentModifier(new AttributeModifier(PLAYER_SCALING, dmg - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        setHealth(getMaxHealth() * fraction);
+    }
+
+    /** The boss's damage multiplier from player scaling (1 when not scaled). Read from the saved attribute, so it survives a restart. */
+    public double damageScale() {
+        var mod = getAttribute(Attributes.ATTACK_DAMAGE).getModifier(PLAYER_SCALING);
+        return mod == null ? 1.0 : 1.0 + mod.amount();
+    }
+
+    /** An ability's damage after player scaling. */
+    public double abilityDamage(double base) {
+        return base * damageScale();
+    }
+
+    /** Removes the scaling, keeping the health percentage. */
+    public void clearScaling() {
+        float fraction = getHealth() / getMaxHealth();
+        getAttribute(Attributes.MAX_HEALTH).removeModifier(PLAYER_SCALING);
+        getAttribute(Attributes.ATTACK_DAMAGE).removeModifier(PLAYER_SCALING);
+        setHealth(getMaxHealth() * fraction);
+    }
+
+    /**
+     * Who took part (D9): every player who damaged the boss, plus party members of those players who are in the same world and
+     * within 128 blocks. Used for {@code per_player} loot and the Defeated event.
+     */
+    public java.util.Set<UUID> participants(ServerLevel level) {
+        java.util.Set<UUID> out = new java.util.LinkedHashSet<>(damageBy.keySet());
+        var book = com.ashraf.encounter.party.Parties.book(level.getServer());
+        if (book != null) {
+            for (UUID dealer : damageBy.keySet()) {
+                var party = book.partyOf(dealer);
+                if (party == null) continue;
+                for (UUID m : party.members()) {
+                    ServerPlayer p = level.getServer().getPlayerList().getPlayer(m);
+                    if (p != null && p.level() == level && p.isAlive() && p.distanceToSqr(this) <= 128 * 128) out.add(m);
+                }
+            }
+        }
+        return out;
+    }
+
     // ---- damage ----
 
     @Override
@@ -318,17 +375,18 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public void die(DamageSource source) {
+        boolean wasAlive = !isRemoved() && !dead;
         super.die(source);
-        if (level() instanceof ServerLevel sl && spawnerId != null) {
-            BossSpawners.get(sl.getServer()).onBossGone(sl.getServer(), spawnerId);
-        }
+        if (!(level() instanceof ServerLevel sl)) return;
+        if (wasAlive) net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new com.ashraf.encounter.core.events.BossFightEvent.Defeated(this, participants(sl)));
+        if (spawnerId != null) BossSpawners.get(sl.getServer()).onBossGone(sl.getServer(), spawnerId);
     }
 
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
         super.dropCustomDeathLoot(level, source, recentlyHit);
         BossDefinition d = definition();
-        if (d != null) BossLoot.award(this, level, d.loot(), damageBy);
+        if (d != null) BossLoot.award(this, level, d.loot(), participants(level));
     }
 
     @Override

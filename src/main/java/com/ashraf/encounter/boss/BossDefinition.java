@@ -16,7 +16,9 @@ import java.util.stream.Collectors;
  */
 public record BossDefinition(String name, double health, double armor, double speed, double attackDamage,
                              double followRange, double bodyMultiplier, boolean bodyHittable, ModelDef model, BarDef bar, List<PartDef> parts,
-                             ResetDef reset, RespawnDef respawn, LootDef loot, List<PhaseDef> phases) {
+                             ResetDef reset, RespawnDef respawn, LootDef loot, ScalingDef scaling, List<PhaseDef> phases) {
+
+    // NOTE: this record codec now has 16 fields, DFU's limit. The next top-level field needs the mapPair split used by AbilityDef.
 
     /** Hitbox slots per boss: the entity reserves this many part ids when it is created, on both sides. */
     public static final int MAX_PARTS = 12;
@@ -36,6 +38,7 @@ public record BossDefinition(String name, double health, double armor, double sp
             ResetDef.CODEC.optionalFieldOf("reset", ResetDef.DEFAULT).forGetter(BossDefinition::reset),
             RespawnDef.CODEC.optionalFieldOf("respawn", RespawnDef.NEVER).forGetter(BossDefinition::respawn),
             LootDef.CODEC.optionalFieldOf("loot", LootDef.NONE).forGetter(BossDefinition::loot),
+            ScalingDef.CODEC.optionalFieldOf("scaling", ScalingDef.DEFAULT).forGetter(BossDefinition::scaling),
             PhaseDef.CODEC.listOf().fieldOf("phases").forGetter(BossDefinition::phases)
     ).apply(i, BossDefinition::new)).validate(BossDefinition::check);
 

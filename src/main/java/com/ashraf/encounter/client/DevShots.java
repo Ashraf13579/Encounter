@@ -46,7 +46,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 /**
  * DEV ONLY. Active with {@code -Dencounter.shots=true} (see tools/shots.init.gradle). It creates a flat world and then, depending on
- * {@code -Dencounter.scenes} ({@code all}, {@code bosses}, {@code abilities}, {@code aim} or {@code models}):
+ * {@code -Dencounter.scenes} ({@code all}, {@code bosses}, {@code abilities}, {@code aim}, {@code models} or {@code alignment}):
  * <ul>
  * <li>bosses: spawns the sample bosses, pushes the warden through its phases and saves screenshots with hitboxes shown;</li>
  * <li>abilities: the ability lab. It forces each of the 13 abilities on a lab boss, one at a time, photographs the warning, the hit
@@ -134,6 +134,7 @@ final class DevShots {
         if (SCENES.equals("all") || SCENES.equals("abilities")) t = abilityLab(mc, t);
         if (SCENES.equals("all") || SCENES.equals("aim")) t = aimLab(mc, t);
         if (SCENES.equals("all") || SCENES.equals("models")) t = modelLab(mc, t);
+        if (SCENES.equals("all") || SCENES.equals("alignment")) t = alignmentLab(mc, t);
         at(t + 10, () -> {
             Encounter.LOG.info("[Shots] done, quitting");
             mc.stop();
@@ -585,6 +586,105 @@ final class DevShots {
             }
         }
         return n;
+    }
+
+    // ---- the alignment lab (0.2): real kills change faction points; a boss kill rewards the participant ----
+
+    private static final List<String> ALIGN_LOG = new CopyOnWriteArrayList<>();
+
+    private static int alignmentLab(Minecraft mc, int t) {
+        ResourceLocation faction = Encounter.id("light_and_shadow");
+        NeoForge.EVENT_BUS.addListener((com.ashraf.encounter.core.events.AlignmentChangedEvent e) -> {
+            String line = e.getFaction() + " " + e.getOldPoints() + " -> " + e.getNewPoints() + " (" + e.getOldTier() + " -> " + e.getNewTier() + ")";
+            ALIGN_LOG.add(line);
+            Encounter.LOG.info("[Align] {}", line);
+        });
+        NeoForge.EVENT_BUS.addListener((com.ashraf.encounter.core.events.BossFightEvent.Start e) ->
+                Encounter.LOG.info("[Align] fight start: {} player(s) counted, boss max health {}", e.getPlayers(), e.getBoss().getMaxHealth()));
+        NeoForge.EVENT_BUS.addListener((com.ashraf.encounter.core.events.BossFightEvent.Defeated e) ->
+                Encounter.LOG.info("[Align] boss defeated, participants {}", e.getParticipants().size()));
+        int s = t;
+        at(s, () -> {
+            unlook(mc);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            server(mc, (level, p) -> {
+                clearWorld(level);
+                p.removeAllEffects();
+                p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100000, 4, false, false));
+                p.setGameMode(GameType.SURVIVAL);
+                p.teleportTo(level, 0.5, groundY, 0.5, 0f, 0f);
+                p.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+                p.getInventory().selected = 0;
+                com.ashraf.encounter.faction.Factions.set(p, faction, 60);   // start as Trusted so the villager kill crosses a tier
+                var v = EntityType.VILLAGER.create(level);
+                v.moveTo(0.5, groundY, 2.0, 180f, 0);
+                v.setNoAi(true);
+                v.setHealth(1);
+                level.addFreshEntity(v);
+            });
+        });
+        at(s + 30, () -> aimAtEntity(mc, net.minecraft.world.entity.npc.Villager.class));
+        at(s + 35, () -> {
+            Entity picked = mc.crosshairPickEntity;
+            Encounter.LOG.info("[Align] crosshair on {}", picked == null ? "nothing" : picked.getType().toShortString());
+            if (picked != null) {
+                mc.gameMode.attack(mc.player, picked);
+                mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            }
+        });
+        at(s + 45, () -> shot(mc, "align_villager_kill"));
+        at(s + 50, () -> server(mc, (level, p) -> {
+            int pts = com.ashraf.encounter.faction.Factions.points(p, faction);
+            Encounter.LOG.info("[Align] RESULT villager kill {} (points {}, expected 35)", pts == 35 ? "PASS" : "FAIL", pts);
+        }));
+        // the boss: a warden with 1 health, killed through its torso part by the player
+        at(s + 55, () -> server(mc, (level, p) -> {
+            clearWorld(level);
+            BossEntity b = EncounterEntities.BOSS.get().create(level);
+            b.moveTo(0.5, groundY, 2.6, 180f, 0);
+            b.setDefinition(Encounter.id("test_warden"));
+            b.setHome(b.blockPosition());
+            b.setNoAi(true);
+            b.setYBodyRot(180f);
+            b.setYHeadRot(180f);
+            level.addFreshEntity(b);
+            b.fight().engage();
+            Encounter.LOG.info("[Align] boss scaled for {} player(s): max health {} (300 means x1)", b.fight().scaledPlayers(), b.getMaxHealth());
+            b.setHealth(1);
+        }));
+        at(s + 85, () -> aimAt(mc, 1, 0.65));
+        at(s + 90, () -> {
+            Entity picked = mc.crosshairPickEntity;
+            Encounter.LOG.info("[Align] crosshair on {}", picked == null ? "nothing" : picked.getClass().getSimpleName());
+            if (picked != null) {
+                mc.gameMode.attack(mc.player, picked);
+                mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            }
+        });
+        at(s + 110, () -> shot(mc, "align_boss_kill"));
+        at(s + 115, () -> server(mc, (level, p) -> {
+            int pts = com.ashraf.encounter.faction.Factions.points(p, faction);
+            boolean tiers = ALIGN_LOG.stream().anyMatch(l -> l.contains("Trusted -> Neutral")) && ALIGN_LOG.stream().anyMatch(l -> l.contains("Neutral -> Trusted"));
+            Encounter.LOG.info("[Align] RESULT boss kill {} (points {}, expected 135; tier changes seen both ways: {})", pts == 135 && tiers ? "PASS" : "FAIL", pts, tiers);
+        }));
+        return s + 125;
+    }
+
+    /** Points the view at the middle of the nearest entity of a class. */
+    private static void aimAtEntity(Minecraft mc, Class<? extends Entity> type) {
+        if (mc.level == null || mc.player == null) return;
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (type.isInstance(e)) {
+                Vec3 d = e.getBoundingBox().getCenter().subtract(mc.player.getEyePosition());
+                float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+                float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+                mc.player.setYRot(yaw);
+                mc.player.setXRot(pitch);
+                mc.player.yRotO = yaw;
+                mc.player.xRotO = pitch;
+                return;
+            }
+        }
     }
 
     // ---- helpers ----

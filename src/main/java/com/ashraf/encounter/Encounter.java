@@ -21,10 +21,13 @@ public final class Encounter {
 
     public Encounter(IEventBus modBus, ModContainer container) {
         LOG.info("Encounter {} loading", container.getModInfo().getVersion());
+        com.ashraf.encounter.core.EncounterConfig.register(container);
         EncounterEntities.register(modBus);
         BossRegistry.register();
         com.ashraf.encounter.boss.BossSpawners.register();
         EncounterCommands.register();
+        com.ashraf.encounter.party.Parties.register();   // parties, friendly fire (0.2, D6, D7)
+        com.ashraf.encounter.faction.Factions.register(modBus);   // alignment points and tiers (0.2, D10)
     }
 
     /** {@code encounter:<path>} */

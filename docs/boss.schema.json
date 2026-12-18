@@ -50,6 +50,15 @@
         }
       }
     },
+    "scaling": {
+      "type": "object", "additionalProperties": false,
+      "description": "How the boss grows with the number of players near its home when the fight starts (locked until the fight ends).",
+      "properties": {
+        "health_per_player": { "type": "number", "minimum": 0, "maximum": 10, "default": 0.5, "description": "0.5 = +50% max health for every player after the first." },
+        "damage_per_player": { "type": "number", "minimum": 0, "maximum": 10, "default": 0, "description": "The same for all the boss's damage (melee and abilities)." },
+        "max_players": { "type": "integer", "minimum": 1, "maximum": 64, "default": 6, "description": "Players beyond this do not add more." }
+      }
+    },
     "reset": {
       "type": "object", "additionalProperties": false,
       "description": "When a fight is lost: no living player within radius of the boss's home for grace_ticks, or the boss is dragged 1.5 x radius away.",
