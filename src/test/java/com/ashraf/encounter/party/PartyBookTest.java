@@ -122,4 +122,21 @@ class PartyBookTest {
         assertEquals(List.of(c), book.partyOf(c).members());
         assertTrue(book.partyOf(c).friendlyFire());
     }
+
+    @Test void promoteReportsNobodyJoining() {
+        PartyBook book = new PartyBook(6);
+        book.invite(a, b, 0); book.accept(b, 0);
+        assertTrue(book.promote(a, b).leftOrJoined().isEmpty(), "a promotion must not look like a join (review C25)");
+    }
+
+    @Test void aLeaderWhoGoesOfflineHandsOverToAnOnlineMember() {
+        PartyBook book = new PartyBook(6);
+        book.invite(a, b, 0); book.accept(b, 0);
+        book.invite(a, c, 0); book.accept(c, 0);
+        assertEquals(c, book.handOverFrom(a, id -> id.equals(c)), "b is offline, so c leads");
+        assertEquals(c, book.partyOf(a).leader());
+        assertNull(book.handOverFrom(b, id -> true), "b is not the leader: nothing changes");
+        assertNull(book.handOverFrom(c, id -> false), "nobody else online: the leader stays");
+        assertEquals(c, book.partyOf(a).leader());
+    }
 }

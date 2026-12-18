@@ -159,7 +159,23 @@ public final class PartyBook {
         if (!p.leader.equals(leader)) return Outcome.of(Status.NOT_LEADER);
         if (!p.members.contains(target)) return Outcome.of(Status.TARGET_NOT_IN_YOUR_PARTY);
         p.leader = target;
-        return Outcome.ok(p, List.of(target));
+        return Outcome.ok(p, List.of());   // nobody joined or left (review C25: listing the target here made a false Joined event)
+    }
+
+    /**
+     * When the leader goes offline: leadership passes to the first member for whom {@code online} is true. Returns the new leader,
+     * or null when the player was not a leader or no other member is online (then nothing changes).
+     */
+    public UUID handOverFrom(UUID leaver, java.util.function.Predicate<UUID> online) {
+        Party p = partyOf(leaver);
+        if (p == null || !p.leader.equals(leaver)) return null;
+        for (UUID m : p.members) {
+            if (!m.equals(leaver) && online.test(m)) {
+                p.leader = m;
+                return m;
+            }
+        }
+        return null;
     }
 
     /** The party an open invite is for, or null (expired invites count as none). */

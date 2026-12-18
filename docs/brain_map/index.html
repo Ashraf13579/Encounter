@@ -58,12 +58,12 @@ h2{font-family:var(--font-display);font-weight:700;font-size:26px;margin:0 0 12p
 .star circle{stroke:var(--bg);stroke-width:2}
 .star.dim{opacity:.12}
 .star.sel circle{stroke:var(--accent);stroke-width:3}
-.s-decided circle{fill:var(--decided)} .s-open circle{fill:var(--open)} .s-risk circle{fill:var(--risk)} .s-idea circle{fill:var(--idea)}
+.s-done circle{fill:var(--accent)} .s-decided circle{fill:var(--decided)} .s-open circle{fill:var(--open)} .s-risk circle{fill:var(--risk)} .s-idea circle{fill:var(--idea)}
 .panel{border:1px solid var(--line);background:var(--surface);padding:16px;display:flex;flex-direction:column;gap:10px;position:sticky;top:12px}
 .panel h3{margin:0;font-family:var(--font-display);font-size:24px;line-height:1.1}
 .panel p{margin:0;color:var(--muted);font-size:14px}
 .chip{display:inline-block;font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;white-space:nowrap}
-.chip.decided{background:var(--decided-bg);color:var(--decided)} .chip.open{background:var(--open-bg);color:var(--open)}
+.chip.done{background:var(--accent);color:var(--surface)} .chip.decided{background:var(--decided-bg);color:var(--decided)} .chip.open{background:var(--open-bg);color:var(--open)}
 .chip.risk{background:var(--risk-bg);color:var(--risk)} .chip.idea{background:var(--idea-bg);color:var(--idea)}
 .chip.ver{box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
 .row{display:flex;gap:6px;flex-wrap:wrap}
@@ -92,7 +92,7 @@ ol.qs li{background:var(--surface);border:1px solid var(--line);padding:12px 14p
 <body>
 <div class="wrap">
   <header>
-    <div class="eyebrow">NeoForge 1.21.1 · Java 21 · planning, nothing coded yet</div>
+    <div class="eyebrow">NeoForge 1.21.1 · Java 21 · 0.1 and 0.2 built</div>
     <h1>Encounter Mod <span>brain map</span></h1>
     <p class="lede">Working title. A shared encounter layer for map makers: data-driven boss fights, party PvE, new PvP, quests and lore, with GUI editors. WMD and Fantasia plug in through optional bridges.</p>
   </header>
@@ -110,7 +110,7 @@ ol.qs li{background:var(--surface);border:1px solid var(--line);padding:12px 14p
 
   <section>
     <h2>Versions</h2>
-    <p class="lede" style="margin-bottom:12px">Every version ends playable and testable in runClient and on a dedicated server, with tests green and a player-words CHANGELOG. The bar shows the share of that version's ideas that are decided.</p>
+    <p class="lede" style="margin-bottom:12px">Every version ends playable and testable in runClient and on a dedicated server, with tests green and a player-words CHANGELOG. The bar shows the share of that version's ideas that are done.</p>
     <div class="versions" id="versions"></div>
   </section>
 
@@ -124,7 +124,7 @@ ol.qs li{background:var(--surface);border:1px solid var(--line);padding:12px 14p
     <ol class="qs" id="qs"></ol>
   </section>
 
-  <div class="note"><strong>Sources.</strong> Built from the WMD docs (BOSS_PLAN, ADVENTURE_MODE), the Fantasia docs (ROADMAP, BOSSES, DUELS, WMD_LESSONS) and a Fantasia session summary of 18 Dec 2026. Fantasia D122 (drop duels, add found spell books) is proposed, not approved.</div>
+  <div class="note"><strong>Sources.</strong> Updated after 0.2 (18 Dec 2026) from the project's CHANGE.md and docs/VERSION_0.2.md. Fantasia D122 (drop duels, add found spell books) is proposed, not approved.</div>
 </div>
 
 <script>
@@ -132,91 +132,75 @@ const BRANCHES = [
   {k:'core',  n:'Core'},
   {k:'boss',  n:'Bosses'},
   {k:'party', n:'Party PvE'},
-  {k:'pvp',   n:'PvP'},
+  {k:'pvp',   n:'PvP + alignment'},
   {k:'quest', n:'Quests + lore'},
   {k:'tools', n:'Map tools'},
   {k:'integ', n:'Integrations'},
   {k:'fx',    n:'Spectacle'}
 ];
 const VERSIONS = [
-  {v:'0.1', n:'Foundation',      d:'Project, JSON loader, boss entity, 3 phases, first abilities, tests'},
-  {v:'0.2', n:'Ability library', d:'10+ abilities, telegraphs, hitboxes, wipe and reset'},
-  {v:'0.3', n:'Event bus + quests', d:'Flags, quest JSON, boss and kill objectives'},
-  {v:'0.4', n:'Board + dialogue', d:'Quest board block, dialogue trees, lore codex'},
-  {v:'0.5', n:'Party PvE',       d:'Parties, scaling, co-op mechanics, shared loot'},
-  {v:'0.6', n:'PvP',             d:'Arena dome, team modes, boss-assisted PvP'},
-  {v:'0.7', n:'Boss editor',     d:'Phase timeline GUI, test arena button'},
-  {v:'0.8', n:'Quest editor',    d:'Quest graph, dialogue editor, export and import packs'},
-  {v:'0.9', n:'Polish',          d:'WMD and Fantasia bridges, flagship boss, demo map, balance'},
+  {v:'0.1', n:'Combat core',     d:'Done: JSON bosses, 13 abilities, hitboxes, reset, respawn, loot, models, hot reload, AI authoring'},
+  {v:'0.2', n:'Parties + alignment', d:'Done: parties, scaling, shared kills, factions, fight events, two-player tests'},
+  {v:'0.3', n:'Quests',          d:'Quest JSON, objectives, quest board block, dialogue'},
+  {v:'0.4', n:'PvP',             d:'Arenas, team modes, boss-assisted PvP, alignment PvP rules'},
+  {v:'0.5', n:'Editors I',       d:'Boss editor GUI, test arena button, other mods\' mobs as models'},
+  {v:'0.6', n:'Editors II',      d:'Quest and dialogue editors, animation timeline and keyframes'},
+  {v:'0.7', n:'Content',         d:'Flagship bosses from the scripted Blender pipeline'},
+  {v:'0.8', n:'Integrations',    d:'WMD and Fantasia bridges'},
+  {v:'0.9', n:'Polish',          d:'Balance, performance, multiplayer rounds, docs'},
   {v:'1.0', n:'Release',         d:'CurseForge and Modrinth'},
   {v:'later', n:'Not scheduled', d:'Ideas with no version yet'}
 ];
 // [id, branch, version, status, title, note]
 const IDEAS = [
- ['c1','core','0.1','decided','Project and feature packages','NeoForge 1.21.1, Java 21, packages per feature, no class over about 600 lines (WMD_LESSONS).'],
- ['c2','core','0.1','decided','JSON loader with reload','Bosses, quests and balance are datapack JSON, reloadable in game.'],
- ['c3','core','0.1','decided','Server decides everything','Clients send intent only; server checks alive, range, line of sight, rate.'],
- ['c4','core','0.1','decided','Per-player state attachment','One attachment with cleanup on logout, death and dimension change (Fantasia pattern).'],
- ['c5','core','0.1','decided','Typed channels, clamped payloads','A few typed network channels; one helper clamps every list and string.'],
- ['c6','core','0.1','decided','JUnit and GameTests','Pure logic in JUnit, boss and party behaviour in GameTests, dedicated-server check each version.'],
- ['c7','core','0.9','idea','Balance in config','Health, damage and timers per boss in data, tweakable without recompiling.'],
+ ['c1','core','0.1','done','Project and feature packages','NeoForge 1.21.1, Java 21, packages per feature.'],
+ ['c2','core','0.1','done','JSON loader with reload','Bosses and factions are datapack JSON; /reload; /encounter errors shows bad files.'],
+ ['c3','core','0.1','done','Server decides everything','Clients only send input; all fight logic on the server.'],
+ ['c5','core','0.1','done','JUnit, GameTests, real-client harness','64 unit tests, 28 GameTests, scripted client scenes with screenshots.'],
+ ['c6','core','0.2','done','Two-player test rig','Two real clients on a LAN world; parties, friendly fire, scaling, shared kills checked.'],
+ ['c7','core','0.2','done','Fight events for other mods','Start, phase change, wipe, defeat; party join/leave; alignment change.'],
  ['c8','core','0.9','open','Performance budget per fight','Cap entities, particles and packets per encounter.'],
- ['b1','boss','0.1','decided','Boss entity from JSON','One entity class driven by a definition file: stats, model, boss bar.'],
- ['b2','boss','0.1','decided','Phase machine','Phases trigger on HP, timer, event or minion death. Phase survives restarts.'],
- ['b3','boss','0.1','decided','Boss bar and intro','Bar, name, intro line.'],
- ['b4','boss','0.2','decided','Ability library: strikes','Telegraphed AoE (circle, cone, line), projectiles (single, spread, homing), dash and leap.'],
- ['b5','boss','0.2','decided','Ability library: control','Summon waves, arena effects, shield gates that need an objective.'],
- ['b6','boss','0.2','idea','Per-limb hitboxes and weak points','WMD Warden has a hitbox per leg and a core; breaking a leg slows it.'],
- ['b7','boss','0.2','decided','Wipe, reset and respawn','Fight resets when everyone is dead or out; real-time respawn timer kept across restarts.'],
- ['b8','boss','0.2','idea','Targeting, threat, weighted picks','Nearest, random, highest threat; never repeat the same attack twice.'],
- ['b9','boss','0.2','idea','Command hook','Run any command or function from a phase, so WMD explosions and Fantasia spells work as abilities.'],
- ['b10','boss','0.9','idea','Flagship boss and demo arena','One showpiece boss proves the framework.'],
- ['b11','boss','later','idea','Crack-then-core rule','Fantasia: reactions crack the body, then the core takes full damage for a window.'],
- ['p1','party','0.5','decided','Parties','Create, invite, join, leave; party state shared with quests.'],
- ['p2','party','0.5','decided','Scaling by players in arena','WMD: +50% health per extra player (cap x5). Fantasia: +70% up to 6. Value lives in data.'],
- ['p3','party','0.5','idea','Roles and co-op mechanics','Mechanics that need two players: split switches, linked beams, taunt and cover.'],
- ['p4','party','0.5','decided','Shared loot and who took part','One crate per kill or per-player rolls; only players who took part are rewarded.'],
- ['p5','party','0.5','idea','Safe place for dropped items','Fantasia reliquary: items from a death in the arena are kept for that player.'],
- ['p6','party','0.5','open','Maximum party size','Fantasia counts up to 6; WMD caps scaling at x5.'],
- ['v1','pvp','0.6','decided','Arena dome and rules','Dome, countdown, time limit, rules as JSON (Fantasia duel model).'],
- ['v2','pvp','0.6','idea','Team modes','Reuse vanilla scoreboard teams as WMD Map mode does.'],
- ['v3','pvp','0.6','idea','Boss-assisted PvP','A neutral boss and objectives teams fight over.'],
- ['v4','pvp','0.6','idea','Spectators and anti-spam','Spectate, challenge cooldowns, one open challenge per player.'],
- ['v5','pvp','0.6','open','Rating system','Depends on Fantasia D122 (duel mode may be dropped).'],
- ['v6','pvp','0.6','risk','Shared "can A harm B" check','WMD and Fantasia each have their own protection rules; they must agree.'],
- ['q1','quest','0.3','decided','Event bus and flags','Bosses, quests, dialogue and boards read and write the same flags.'],
- ['q2','quest','0.3','decided','Quest JSON and objectives','Kill, collect, talk, enter region, defeat boss, custom flag.'],
- ['q3','quest','0.3','idea','Saved per player, party and world','Progress survives restarts; party quests share progress.'],
- ['q4','quest','0.4','decided','Quest board block','Place a board, pick up quests from it. No existing mod found for this.'],
- ['q5','quest','0.4','decided','Dialogue trees','Branching dialogue with conditions on flags.'],
- ['q6','quest','0.4','idea','Lore codex','Books and a codex that unlock as flags are set.'],
- ['q7','quest','0.4','idea','Cutscene moments','Camera shots and text for stage changes and story beats (skippable).'],
- ['q8','quest','later','open','FTB Quests bridge','Optional bridge if map makers already use FTB Quests.'],
- ['t1','tools','0.7','decided','Boss editor GUI','Phase timeline: add a phase, drag abilities in, set the trigger.'],
- ['t2','tools','0.7','idea','Test arena button','Spawn the boss next to you to iterate fast.'],
- ['t3','tools','0.8','decided','Quest graph editor','Node view linking quests, bosses and dialogue.'],
- ['t4','tools','0.8','idea','Dialogue editor','Tree editor with preview.'],
- ['t5','tools','0.8','idea','Export and import packs','Share bosses and quests as packs.'],
- ['t6','tools','0.7','idea','Live reload while editing','Edit a JSON or GUI value and see it on the next attack.'],
- ['i1','integ','0.9','decided','WMD bridge','Optional: Warden-style stage fights, Map mode teams, WMD explosions as abilities.'],
- ['i2','integ','0.9','decided','Fantasia bridge','Optional: boss behaviours, spell damage and loot supplied by Fantasia.'],
- ['i3','integ','0.9','open','Port the Warden onto the core?','WMD is bugfix-only, so this may never happen.'],
- ['i4','integ','later','idea','KubeJS hook','Script abilities and events for modpack authors.'],
- ['f1','fx','0.2','decided','Telegraph visuals','Every big attack shows a ground marker, particles and sound at least 0.6 s ahead.'],
- ['f2','fx','0.2','open','Custom GeckoLib models or vanilla first','Models cost time; framework can start on vanilla and mod models.'],
- ['f3','fx','0.9','idea','Music layers per phase','One track, a layer added per phase (WMD Warden, Fantasia themes).'],
- ['f4','fx','0.9','idea','Stage cinematics','A short skippable shot at each stage change.'],
- ['f5','fx','0.2','idea','Sound standard','One loudness, sound classes decided up front.']
+ ['b1','boss','0.1','done','Boss entity from JSON','Stats, model, bar, phases.'],
+ ['b2','boss','0.1','done','Phase machine','HP thresholds, on_enter commands, messages, bar colour per phase.'],
+ ['b4','boss','0.1','done','13 abilities with telegraphs','aoe, shockwave, projectile, beam, pull, dash, leap, teleport, summon, effect, heal, shield, command; max_uses.'],
+ ['b6','boss','0.1','done','Hitbox parts and weak points','Up to 12 parts, breakable, phase-exposed, body_hittable; tested with a real crosshair.'],
+ ['b7','boss','0.1','done','Wipe, reset, respawn','Lost fight resets; placed bosses return by rules.'],
+ ['b9','boss','0.1','done','Command hook','Commands as abilities, on_enter and on part break.'],
+ ['b10','boss','0.7','decided','Flagship bosses (20 to 25)','Scripted Blender pipeline, highly animated.'],
+ ['b11','boss','later','idea','Validate commands at load','Typos in commands should show in /encounter errors.'],
+ ['p1','party','0.2','done','Parties','Create, invite, accept, leave, kick, promote, disband; saved; max 6.'],
+ ['p2','party','0.2','done','Scaling by players','+50% health per extra player at fight start, optional damage, capped.'],
+ ['p4','party','0.2','done','Shared kills','Damage dealers plus nearby party get loot and boss points.'],
+ ['p5','party','later','idea','Safe place for dropped items','Fantasia reliquary idea.'],
+ ['p6','party','0.2','done','Friendly fire','Off in parties by default; /party ff on.'],
+ ['a1','pvp','0.2','done','Alignment factions','Point rules (kill, tag, boss, player by standing), tiers, kept through death.'],
+ ['v1','pvp','0.4','decided','Arena dome and rules','Dome, countdown, time limit, rules as JSON.'],
+ ['v2','pvp','0.4','idea','Team modes','Scoreboard teams.'],
+ ['v3','pvp','0.4','idea','Boss-assisted PvP','A neutral boss teams fight over.'],
+ ['q1','quest','0.3','decided','Quest JSON and objectives','Kill, collect, boss, talk, region, faction tier.'],
+ ['q4','quest','0.3','decided','Quest board block','No existing mod has one.'],
+ ['q5','quest','0.3','decided','Dialogue trees','Conditions on flags and faction tiers.'],
+ ['q6','quest','0.3','idea','Lore codex','Unlocks as flags are set.'],
+ ['t1','tools','0.5','decided','Boss editor GUI','Phase timeline, drag abilities in.'],
+ ['t3','tools','0.6','decided','Quest graph editor','Node view of quests and dialogue.'],
+ ['t5','tools','0.1','done','AI authoring','JSON schema, prompt guide, blind-tested.'],
+ ['t6','tools','0.1','done','Model hot reload','encounter_models folder, /encounter_models reload, about 1 s.'],
+ ['t7','tools','0.6','decided','Animation timeline and keyframes','Writes into encounter_models; reload proven.'],
+ ['i1','integ','0.8','decided','WMD bridge','Optional.'],
+ ['i2','integ','0.8','decided','Fantasia bridge','Optional.'],
+ ['i5','integ','0.5','idea','Other mods\' mobs as models','Client-side proxy entity, allow list.'],
+ ['f1','fx','0.1','done','Telegraph visuals','Rings, lines, sparks, all photographed in game.'],
+ ['f2','fx','0.1','done','Vanilla and GeckoLib models','Chosen per boss.'],
+ ['f3','fx','0.9','idea','Music layers per phase','One track, a layer per phase.'],
+ ['f4','fx','0.9','idea','Stage cinematics','Skippable shots at stage changes.']
 ];
 const QUESTIONS = [
- ['Q1','Own quest system, or an optional FTB Quests bridge?','Own gives tight links between quests and bosses. The bridge saves work for map makers who already use FTB Quests.'],
- ['Q2','Custom GeckoLib models from day one, or vanilla models first?','Vanilla first keeps 0.1 to 0.5 fast; models can follow with the flagship boss.'],
- ['Q3','Mod name, mod id and package?','Needed before scaffolding. Suggested package shape: com.ashraf.&lt;name&gt;.'],
- ['Q4','Fantasia D122: duels dropped?','Decides whether the PvP framework owns challenges and arenas outright.'],
- ['Q5','Port WMD Warden and Fantasia bosses onto the core later?','Both are built or designed on their own stage machines.'],
- ['Q6','How big can a party get?','Fantasia scales to 6; WMD caps health scaling at x5.']
+ ['Q1','Push the latest work to GitHub?','0.1 follow-ups and 0.2 are committed locally; pushes wait for Ashraf.'],
+ ['Q2','Which 3 flagship bosses first for the Blender pipeline (0.7)?','Sets the quality bar for the 20 to 25 bosses.'],
+ ['Q3','Fantasia D122: duels dropped?','Decides whether 0.4 PvP owns challenges and arenas outright.'],
+ ['Q4','Quest rewards and the quest board look (0.3)?','Claude proposes in the 0.3 plan; Ashraf can overrule.']
 ];
-const STATUS = ['decided','idea','open','risk'];
+const STATUS = ['done','decided','idea','open','risk'];
 
 const state = {branch:null,status:null,q:'',sel:null};
 const $ = id => document.getElementById(id);
@@ -226,7 +210,7 @@ const verIdx = v => VERSIONS.findIndex(x => x.v === v);
 
 function stats(){
   const c = s => IDEAS.filter(i => i[3] === s).length;
-  $('stats').innerHTML = [[IDEAS.length,'ideas'],[c('decided'),'decided'],[c('idea'),'ideas to decide'],[c('open'),'open'],[c('risk'),'risks']]
+  $('stats').innerHTML = [[IDEAS.length,'ideas'],[c('done'),'done'],[c('decided'),'decided'],[c('idea'),'ideas to decide'],[c('open'),'open'],[c('risk'),'risks']]
     .map(([n,l]) => '<div class="stat"><b>'+n+'</b><span>'+l+'</span></div>').join('');
 }
 
@@ -323,7 +307,7 @@ function select(id){ state.sel = id; draw(); panel(); }
 function versions(){
   $('versions').innerHTML = VERSIONS.map(v => {
     const list = IDEAS.filter(i => i[2] === v.v);
-    const d = list.filter(i => i[3] === 'decided').length;
+    const d = list.filter(i => i[3] === 'done').length;
     const pct = list.length ? Math.round(100 * d / list.length) : 0;
     return '<div class="vcard"><h3>' + (v.v === 'later' ? 'Later' : v.v) + ' ' + v.n + '<span>' + d + '/' + list.length + '</span></h3><p>' + v.d + '</p><div class="bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div></div>';
   }).join('');

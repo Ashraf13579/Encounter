@@ -10,10 +10,10 @@ Format of an entry:
 
 ## State at a glance (update this block whenever it changes)
 
-- **Version in progress:** 0.1.0 (combat core). Not released.
+- **Version:** 0.2.0 COMPLETE (C26): parties, scaling, shared kills, alignment, fight events. 0.1 complete (C1 to C21). Next: 0.3 quests.
 - **GitHub:** https://github.com/Ashraf13579/Encounter (branch `main`, first push `af280b4`, C16).
 - **Project path:** `C:\Users\Ashraf\Desktop\Encounter` (moved from `C:\Users\Ashraf\Encounter` on 2026-12-18).
-- **Tests:** 39 JUnit tests, 22 GameTests, all passing (C21). Real-client labs run together (`-DencounterScenes=all`): bosses, abilities (13/13), aim, models: all PASS, no errors in the log (C21). Client harness runs completed without crashes (C11, C13). Ability lab: all 13 abilities PASS in the real client (C15).
+- **Tests:** 64 JUnit tests, 28 GameTests, all passing (C25). Two-player rig: 6/6 PASS (C24). Real-client labs run together (`-DencounterScenes=all`): bosses, abilities (13/13), aim, models: all PASS, no errors in the log (C21). Client harness runs completed without crashes (C11, C13). Ability lab: all 13 abilities PASS in the real client (C15).
 - **Seen working in the real client (C13, C15):** boss bar colours per phase, hitbox parts, phase messages, vanilla scaled model, GeckoLib model, and all 13 abilities (warning, effect, aftermath; contact sheet `docs/ability_lab_contact_sheet.png`). Aiming with a real crosshair and a real attack (C17) and model hot reload (C18) also confirmed. **Not yet seen:** GeckoLib animation quality; a real in-game editor (not built).
 - **Next up:** see "Open work" at the bottom.
 
@@ -221,9 +221,52 @@ Format of an entry:
 - **Not verified:** the `max_uses` loop test used a pig as target; a real player fight with `max_uses` was not run; `on_enter` for the first phase has no game test (only the code path is shared); commands that fail are silent (output is suppressed on purpose), so a typo in an `on_enter` command does nothing and shows no error.
 - **Idea, not built:** validate `on_enter` and ability commands when the boss file loads (parse them with the command dispatcher) so a typo shows in `/encounter errors`.
 
+### C22 (2026-12-18) 0.2 planned and decided by Claude as coordinator
+- **Files:** `docs/VERSION_0.2.md` (new), `CLAUDE.md` (decisions D5 to D11, new roadmap pointer).
+- **What:** Ashraf asked Claude to coordinate and make decisions with reasons, and to report when a version is fully done. The plan, the new roadmap (0.3 quests, 0.4 PvP, 0.5/0.6 editors, 0.7 flagship content, 0.8 WMD/Fantasia bridges, 0.9 polish) and seven decisions with their reasons are in `docs/VERSION_0.2.md`:
+  D5 fight events on the NeoForge bus; D6 parties saved with the world, max 6 (Fantasia's number), config; D7 friendly fire off inside parties; D8 boss scaling +50% health per extra player (WMD Warden's approved number), locked at fight start (anti-exploit); D9 participants = damage dealers plus nearby party (healers get loot); D10 data-driven alignment factions with kill rules and tiers (Ashraf's "good and evil, kill things to gain or lose points"); D11 every version ends with tests, a real-client run and an independent review.
+- **Coordination choice:** no parallel sessions for 0.2, because all parts touch the same central files (`Encounter.java`, `BossFight`, `BossEntity`, commands, CHANGE.md) and would collide. Independent work (the review, the blind guide test) goes to separate agents.
+
+### C23 (2026-12-18) 0.2 built: events, parties, scaling, participants, factions
+- **Files (new):** `core/events/BossFightEvent`, `PartyEvent`, `AlignmentChangedEvent`; `core/EncounterConfig`; `party/PartyBook` (pure rules), `PartyData` (SavedData), `Parties` (commands, friendly fire); `boss/ScalingDef`; `faction/FactionDef` (pure), `FactionRegistry`, `FactionPoints` (player attachment), `Factions` (kill handling, commands); `data/encounter/encounter/faction/light_and_shadow.json`; `gametest/AllianceGameTests`; unit tests `PartyBookTest`, `ScalingDefTest`, `FactionDefTest`; `docs/PARTIES_AND_ALIGNMENT.md`.
+- **Files (changed):** `BossDefinition` (`scaling`, now at the 16-field codec limit, noted in the code), `BossEntity` (`applyScaling`, `clearScaling`, `damageScale`, `abilityDamage`, `participants`, `definitionId`, Defeated event), `BossFight` (counts players and scales on engage, events, removes scaling on reset), `AbilityType` and `BossProjectile` paths use scaled damage, `BossLoot` (participants), `EncounterCommands` (operator check per subcommand; `errors` also lists factions), `Encounter.java`, schema, BOSS_JSON, AI guide, `test_warden.json` (scaling block), `gradle.properties` (0.2.0).
+- **Details worth knowing:**
+  - Brigadier keeps the FIRST requirement set on a literal, so the old operator-only `/encounter` root would have locked players out of `/encounter party` and `/encounter faction show`. The root is now open and every operator subcommand checks permission 2 itself.
+  - Points from a boss kill go to every participant via the Defeated event; ordinary kills go to the killer via `LivingDeathEvent` (bosses are skipped there so nobody gets points twice).
+  - Scaling modifiers are saved with the entity; `damageScale()` reads the attribute, so it is right after a restart even though `engaged` is not saved.
+- **Verified:**
+  - 62 unit tests (13 party rules, 5 scaling, 6 faction, plus the earlier ones), 26 GameTests (new: scaling up, cap, percentage kept and removal; all four fight events including participants; zombie and villager kills change points and cross a tier, clamp; sample faction loads). The GameTest server is a dedicated-server environment, so it doubles as the dedicated-server check (a full `runServer` needs the Minecraft EULA accepted, which Claude does not do for Ashraf).
+  - **Real client (`-DencounterScenes=alignment`): PASS.** A real sword kill of a villager took the player from 60 to 35 points (Trusted to Neutral, message shown); the warden fight counted 1 player (health stays x1); a real killing blow through the torso part made the player a participant: +100 to 135 (Neutral to Trusted), per-player loot (diamonds) went into the inventory, XP awarded.
+- **Not verified at C23 (done later in C24):** anything that needs two real players. Still not verified: PvP `kill_player` rules between real players.
+
+### C24 (2026-12-18) Two-player rig: real players on a LAN world
+- **Files:** `client/DevMpPair.java` (new, dev only), `client/EncounterClient` (registers it), `tools/mp_pair.py`, `tools/mp_pair.init.gradle` (new).
+- **What:** adapted from Fantasia's rig, but without a dedicated server (that needs the Minecraft EULA accepted, which Claude does not do for Ashraf): player "Dev" makes a flat world and opens it to LAN on port 25599 with authentication off (offline dev accounts); the script copies Dev's java command line and starts "Dev2" as a plain java process (two Gradle `runClient` at once are not safe) joining localhost:25599, with `MOD_CLASSES` set by hand. Everything is driven through real chat commands (`/party invite Dev2`, `/party accept` sent by Dev2's client when the invite arrives in its chat, `/party ff on`, `/party leave`) and real attacks through the crosshair.
+- **Result (first run and again after the C25 fixes): all 6 PASS.** Invite and accept between two real players (party size 2); friendly fire OFF blocks the hit (attempt seen, Dev2 health 20); friendly fire ON lets it through (19.83); the warden scales for 2 players (450 = 300 x 1.5); Dev kills it, and Dev2, who never hit it, gets per-player loot (2 diamonds) and +100 points like Dev; Dev leaves and Dev2 leads. Run: `python tools/mp_pair.py` (about 1 minute plus game start-up).
+- **Not covered:** 3+ players, a dedicated server, ping/lag (Fantasia's rig has a latency proxy option; not ported).
+
+### C25 (2026-12-18) Independent review of 0.2 and the fixes
+- **How:** a separate agent that had not seen the build read the 0.2 commit for correctness bugs (D11). Verdict: nothing serious (no crash, nothing that breaks a dedicated server, no NBT mismatch, no double rewards). Seven smaller findings, all fixed:
+  1. `/party promote` posted a false `PartyEvent.Joined` and told the party the new leader "joined". Promote now reports nobody joining and sends a "now leads the party" message. Unit test.
+  2. The `party.shortCommand` setting could never work: commands register before per-world SERVER configs load, so it always read the default. It is now a COMMON (startup) setting in `config/encounter-common.toml`. **Proved:** with the file set to false the server logged "/encounter party only" and with true "/encounter party and /party".
+  3. `BossFightEvent.Defeated` (and the respawn clock, an older bug) fired even when another mod cancelled the boss's death. Both now need the death to really happen. GameTest `aCancelledDeathPostsNoDefeatedEvent`.
+  4. A party made by `/party invite` posted no Joined event for its creator. Fixed.
+  5. Offline members could not be kicked or promoted (the command took online players only), and a party whose leader never came back could not be managed. Kick and promote now take a name (offline works), and a leader who logs out hands over to the first member still online. Unit test for the hand-over rule.
+  6. `/encounter faction add` with a huge number wrapped around and clamped to the wrong end. Now summed as a long. GameTest `hugePointChangesDoNotWrapAround`.
+  7. Creative-mode players near the boss counted for scaling (an operator watching made the boss 50% tougher). Spectators and creative players no longer count.
+- **Verified:** 64 unit tests, 28 GameTests; the two-player rig and all single-player scenes rerun (C26).
+
+### C26 (2026-12-18) 0.2 complete: final verification and brain map
+- **Final runs after the review fixes (C25):** 64 unit tests and 28 GameTests green; two-player rig 6/6 PASS (Dev2 got 5 diamonds this time: loot rolls 2 to 5); all single-player scenes in one client run (`-DencounterScenes=all`): bosses, 13/13 abilities, aim (17.5 / 7.0 / 0.7 / 7.0 / 7.0), nested parts both ways, model hot reload (1066 ms), alignment (villager kill 35, boss kill 135, tier changes both ways); 0 errors or exceptions in the log.
+- **Brain map** (`docs/brain_map/index.html` and the artifact https://claude.ai/artifact/3FjRnpZ2zdZv5N7heZhxH6): rebuilt on the new roadmap; ideas now have a "done" status; 0.1 and 0.2 work marked done; open questions refreshed. Not looked at after the update (the browser pane is not signed in to claude.ai); the change is data only.
+- **Version** `gradle.properties` 0.2.0; `CHANGELOG.md` has 0.1.0 and 0.2.0 sections.
+- **GitHub:** not pushed. 0.1 follow-ups (C17 to C21) and all of 0.2 are local commits waiting for Ashraf's go-ahead.
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
+0a. (done in C24) two-player rig. Still open: 3+ players, dedicated server, lag.
+0b. 0.3 Quests: quest JSON, objectives (kill, collect, boss, talk, region, faction tier), quest board block, dialogue (`docs/VERSION_0.2.md` roadmap).
 
 1. (done in C17) aiming at hitbox parts with a real crosshair.
 2. IntelliJ: confirm Gradle sync and the generated run configs inside the IDE (C14: opened, sync not confirmed).

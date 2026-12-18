@@ -75,7 +75,7 @@ public final class BossFight {
         Vec3 home = Vec3.atBottomCenterOf(boss.home());
         double r = d.reset().radius();
         int n = 0;
-        for (ServerPlayer p : level.players()) if (p.isAlive() && !p.isSpectator() && p.position().distanceToSqr(home) <= r * r) n++;
+        for (ServerPlayer p : level.players()) if (p.isAlive() && !p.isSpectator() && !p.isCreative() && p.position().distanceToSqr(home) <= r * r) n++;   // creative watchers do not scale the boss (review C25)
         return n;
     }
 

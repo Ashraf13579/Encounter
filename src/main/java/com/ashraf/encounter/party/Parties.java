@@ -11,6 +11,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.GameProfileArgument;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -29,10 +31,13 @@ public final class Parties {
 
     public static void register() {
         NeoForge.EVENT_BUS.addListener(Parties::onDamage);
+        NeoForge.EVENT_BUS.addListener(Parties::onLogout);
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> {
             CommandDispatcher<CommandSourceStack> d = e.getDispatcher();
             d.register(Commands.literal("encounter").then(tree(Commands.literal("party"))));
-            if (EncounterConfig.partyShortCommand()) d.register(tree(Commands.literal("party")));
+            boolean shortForm = EncounterConfig.partyShortCommand();
+            com.ashraf.encounter.Encounter.LOG.info("Party commands: /encounter party{}", shortForm ? " and /party" : " only (short form off in config)");
+            if (shortForm) d.register(tree(Commands.literal("party")));
         });
     }
 
@@ -54,13 +59,16 @@ public final class Parties {
                 .then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player()).executes(Parties::invite)))
                 .then(Commands.literal("accept").executes(c -> run(c, (b, me, now) -> b.accept(me, now), "You joined the party.")))
                 .then(Commands.literal("leave").executes(c -> run(c, (b, me, now) -> b.leave(me), "You left the party.")))
-                .then(Commands.literal("kick").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
-                    ServerPlayer target = EntityArgument.getPlayer(c, "player");
-                    return run(c, (b, me, now) -> b.kick(me, target.getUUID()), "Removed " + target.getName().getString() + " from the party.");
+                // by name, so members who are offline can still be kicked or promoted (review C25)
+                .then(Commands.literal("kick").then(Commands.argument("player", GameProfileArgument.gameProfile()).executes(c -> {
+                    GameProfile target = oneProfile(c);
+                    return run(c, (b, me, now) -> b.kick(me, target.getId()), "Removed " + target.getName() + " from the party.");
                 })))
-                .then(Commands.literal("promote").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
-                    ServerPlayer target = EntityArgument.getPlayer(c, "player");
-                    return run(c, (b, me, now) -> b.promote(me, target.getUUID()), target.getName().getString() + " now leads the party.");
+                .then(Commands.literal("promote").then(Commands.argument("player", GameProfileArgument.gameProfile()).executes(c -> {
+                    GameProfile target = oneProfile(c);
+                    int r = run(c, (b, me, now) -> b.promote(me, target.getId()), target.getName() + " now leads the party.");
+                    if (r > 0) tellParty(c.getSource().getServer(), target.getId(), target.getName() + " now leads the party.", c.getSource().getPlayer());
+                    return r;
                 })))
                 .then(Commands.literal("disband").executes(c -> run(c, (b, me, now) -> b.disband(me), "The party is disbanded.")))
                 .then(Commands.literal("ff")
@@ -105,12 +113,14 @@ public final class Parties {
         ServerPlayer me = c.getSource().getPlayerOrException();
         ServerPlayer target = EntityArgument.getPlayer(c, "player");
         PartyData data = PartyData.get(c.getSource().getServer());
+        boolean hadParty = data.book().partyOf(me.getUUID()) != null;
         PartyBook.Outcome out = data.book().invite(me.getUUID(), target.getUUID(), System.currentTimeMillis());
         if (!out.ok()) {
             c.getSource().sendFailure(Component.literal(explain(out.status())));
             return 0;
         }
         data.setDirty();
+        if (!hadParty) NeoForge.EVENT_BUS.post(new PartyEvent.Joined(out.party().id, me.getUUID()));   // the invite made the party (review C25)
         String accept = EncounterConfig.partyShortCommand() ? "/party accept" : "/encounter party accept";
         MutableComponent button = Component.literal("[Accept]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, accept)));
@@ -136,6 +146,33 @@ public final class Parties {
             c.getSource().sendSuccess(() -> Component.literal(line), false);
         }
         return p.size();
+    }
+
+    private static GameProfile oneProfile(CommandContext<CommandSourceStack> c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var profiles = GameProfileArgument.getGameProfiles(c, "player");
+        if (profiles.size() != 1) throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(Component.literal("Name exactly one player.")).create();
+        return profiles.iterator().next();
+    }
+
+    private static void tellParty(MinecraftServer server, UUID member, String text, ServerPlayer except) {
+        PartyBook.Party p = PartyData.get(server).book().partyOf(member);
+        if (p == null) return;
+        for (UUID m : p.members()) {
+            ServerPlayer sp = server.getPlayerList().getPlayer(m);
+            if (sp != null && sp != except) sp.sendSystemMessage(Component.literal(text).withStyle(ChatFormatting.YELLOW));
+        }
+    }
+
+    /** A leader who logs out hands the party to the first member still online (review C25: otherwise nobody could manage it). */
+    private static void onLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer leaver) || leaver.getServer() == null) return;
+        MinecraftServer server = leaver.getServer();
+        PartyData data = PartyData.get(server);
+        UUID next = data.book().handOverFrom(leaver.getUUID(), id -> server.getPlayerList().getPlayer(id) != null && !id.equals(leaver.getUUID()));
+        if (next != null) {
+            data.setDirty();
+            tellParty(server, next, leaver.getName().getString() + " logged out; " + nameOf(server, next) + " now leads the party.", leaver);
+        }
     }
 
     private static String nameOf(MinecraftServer server, UUID id) {

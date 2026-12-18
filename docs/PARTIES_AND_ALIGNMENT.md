@@ -13,10 +13,12 @@ Design and reasons: `docs/VERSION_0.2.md` (decisions D5 to D11).
 | `/party invite <player>` | leader (or anyone, which makes a party) | sends a clickable [Accept]; it lasts 60 s |
 | `/party accept` | invited player | joins |
 | `/party leave` | member | leaves; a leaving leader hands over to the next member; the last one out ends the party |
-| `/party kick <player>`, `promote <player>`, `disband` | leader | remove someone, hand over leadership, end the party |
+| `/party kick <name>`, `promote <name>`, `disband` | leader | remove someone (works for offline members too), hand over leadership, end the party |
 | `/party ff on` / `off` | leader | friendly fire between members (off by default) |
 
-- At most 6 players (server config `party.maxSize`, `serverconfig/encounter-server.toml`).
+- At most 6 players (server config `party.maxSize`, `serverconfig/encounter-server.toml` in the world).
+- The short `/party` can be turned off in `config/encounter-common.toml` (`party.shortCommand`), read at startup.
+- When the leader logs out, the first member still online becomes leader.
 - Parties are saved with the world and survive restarts. Invites are not saved.
 - Mods can listen to `PartyEvent.Joined` and `PartyEvent.Left`.
 
@@ -25,7 +27,7 @@ Design and reasons: `docs/VERSION_0.2.md` (decisions D5 to D11).
 ```json
 "scaling": { "health_per_player": 0.5, "damage_per_player": 0.1, "max_players": 6 }
 ```
-When the fight starts the boss counts living players within `reset.radius` of its home. Max health becomes x(1 + health_per_player x (players - 1)) and all its damage (melee and abilities) the same with `damage_per_player`, capped at `max_players`. The health percentage is kept. The count is locked until the fight ends; a lost fight removes it. Defaults: +50% health per extra player, no damage scaling, 6 players. Without a `scaling` block a boss still scales with the defaults; set `"health_per_player": 0` to turn it off.
+When the fight starts the boss counts living players within `reset.radius` of its home (spectators and creative-mode players do not count). Max health becomes x(1 + health_per_player x (players - 1)) and all its damage (melee and abilities) the same with `damage_per_player`, capped at `max_players`. The health percentage is kept. The count is locked until the fight ends; a lost fight removes it. Defaults: +50% health per extra player, no damage scaling, 6 players. Without a `scaling` block a boss still scales with the defaults; set `"health_per_player": 0` to turn it off.
 
 ## Who took part in a boss kill
 
@@ -72,6 +74,6 @@ Mods (and the 0.3 quests) can listen to `AlignmentChangedEvent` (old and new poi
 
 On `NeoForge.EVENT_BUS`, server side: `BossFightEvent.Start` (players counted), `PhaseChange` (from, to, phase id), `Wiped`, `Defeated` (participants); `PartyEvent.Joined` / `Left`; `AlignmentChangedEvent`.
 
-## Not tested with two real players yet
+## Tested with two real players
 
-Party commands, invites, friendly fire between two real players and party loot sharing were tested as rules (unit tests) and on the server with stand-in players, but not with two real clients. Scaling with several real players is the same: the count logic is tested, a 2+ player fight is not.
+`python tools/mp_pair.py` starts two real game clients ("Dev" hosts a LAN world, "Dev2" joins) and checks, with real chat commands and real attacks: invite and accept, friendly fire off then on, the boss scaling to 2 players, a party member who never hit the boss sharing loot and points, and leader handover. Not covered yet: more than 2 players, a dedicated server with real players, ping and lag.

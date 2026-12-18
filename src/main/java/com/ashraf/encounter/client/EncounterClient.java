@@ -17,6 +17,7 @@ public final class EncounterClient {
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
         if (DevShots.ENABLED) DevShots.register();   // dev only: -Dencounter.shots=true
+        if (DevMpPair.ENABLED) DevMpPair.register();   // dev only: -Dencounter.mp=host|guest (tools/mp_pair.py)
     }
 
     @SubscribeEvent

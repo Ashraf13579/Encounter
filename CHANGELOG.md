@@ -1,6 +1,6 @@
 # Encounter changelog
 
-## Next release (0.1.0, in development)
+## 0.1.0
 - Bosses are defined in JSON: stats, model, boss bar, phases, abilities, hitboxes, loot, reset and respawn. Edit and `/reload`.
 - Thirteen abilities, each with a warning first: aoe_circle, shockwave, projectile, beam, pull, dash, leap, teleport, summon, effect, heal, shield, command.
 - Our own projectile (particle trail, gravity, homing, explosion); the vanilla fireball is still available.
@@ -19,3 +19,10 @@
 - Model folder `encounter_models` with `/encounter_models reload`: change a boss's model, texture or animations and see it without restarting.
 - A JSON schema (`docs/boss.schema.json`) and a guide for writing bosses with ChatGPT or Claude (`docs/AI_BOSS_PROMPT.md`).
 - Abilities can be limited with `max_uses` (1 = once per fight, e.g. a single heal), and phases can run commands when they start with `on_enter`.
+
+## 0.2.0
+- Parties: `/party create | invite | accept | leave | kick | promote | disband | list | ff`. Up to 6 players, saved with the world, clickable invites, friendly fire off by default. A leader who logs out hands the party to an online member.
+- Bosses grow with the group: +50% health per extra player near the boss when the fight starts (set per boss with `scaling`, optional damage scaling).
+- Party members share boss kills: everyone who hurt the boss, plus their nearby party, gets per-player loot and boss points.
+- Alignment: factions from datapacks (the example is "Light and Shadow"). Killing things gains or loses points, tiers like Fallen, Neutral, Hero, and killing heroes or villains changes your standing. `/encounter faction show` for players.
+- Events for other mods and the coming quests: boss fight start, phase change, wipe, defeat, party join/leave, alignment change.

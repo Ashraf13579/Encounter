@@ -378,7 +378,8 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         boolean wasAlive = !isRemoved() && !dead;
         super.die(source);
         if (!(level() instanceof ServerLevel sl)) return;
-        if (wasAlive) net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new com.ashraf.encounter.core.events.BossFightEvent.Defeated(this, participants(sl)));
+        if (!wasAlive || !dead) return;   // another mod cancelled the death: no Defeated event, no respawn clock (review C25)
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new com.ashraf.encounter.core.events.BossFightEvent.Defeated(this, participants(sl)));
         if (spawnerId != null) BossSpawners.get(sl.getServer()).onBossGone(sl.getServer(), spawnerId);
     }
 

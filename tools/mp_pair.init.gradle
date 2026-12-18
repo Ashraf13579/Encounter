@@ -1,0 +1,9 @@
+// DEV: player "Dev" of the two-player rig (client/DevMpPair). Started by tools/mp_pair.py, which also starts player "Dev2".
+allprojects {
+    afterEvaluate {
+        runs.client {
+            arguments.addAll('--width', '960', '--height', '540', '--username', 'Dev')
+            systemProperty 'encounter.mp', 'host'
+        }
+    }
+}

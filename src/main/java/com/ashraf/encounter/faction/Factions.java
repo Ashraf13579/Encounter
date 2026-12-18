@@ -63,7 +63,8 @@ public final class Factions {
     public static int add(ServerPlayer player, ResourceLocation faction, int delta) {
         FactionDef def = FactionRegistry.get(faction).orElse(null);
         if (def == null) return 0;
-        return set(player, faction, points(player, faction) + delta);
+        long sum = (long) points(player, faction) + delta;   // long: a huge delta must not wrap around (review C25)
+        return set(player, faction, (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, sum)));
     }
 
     public static int set(ServerPlayer player, ResourceLocation faction, int value) {

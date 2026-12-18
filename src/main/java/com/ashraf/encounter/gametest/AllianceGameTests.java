@@ -152,6 +152,38 @@ public final class AllianceGameTests {
     }
 
     @GameTest(template = ARENA)
+    public static void aCancelledDeathPostsNoDefeatedEvent(GameTestHelper h) {
+        BossDefinition d = parse("{\"name\":\"T\",\"health\":50,\"phases\":[{\"id\":\"a\"}]}");
+        BossEntity boss = spawn(h, "cancel_test", d);
+        Consumer<net.neoforged.neoforge.event.entity.living.LivingDeathEvent> veto = e -> { if (e.getEntity() == boss) e.setCanceled(true); };
+        NeoForge.EVENT_BUS.addListener(veto);
+        Recorder<BossFightEvent.Defeated> defeated = new Recorder<>(BossFightEvent.Defeated.class);
+        try (defeated) {
+            boss.hurt(h.getLevel().damageSources().playerAttack(fake(h, "Hero2")), 1000);
+            h.assertTrue(defeated.seen.stream().noneMatch(e -> e.getBoss() == boss), "another mod cancelled the death: no Defeated event (review C25)");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(veto);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = ARENA)
+    public static void hugePointChangesDoNotWrapAround(GameTestHelper h) {
+        ResourceLocation id = Encounter.id("overflow_faction");
+        FactionDef f = FactionDef.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                "{\"name\":\"O\",\"min\":-100,\"max\":100,\"start\":50,\"tiers\":[{\"name\":\"x\",\"from\":-100}]}")).getOrThrow(IllegalStateException::new);
+        FactionRegistry.putForTest(id, f);
+        try {
+            FakePlayer p = fake(h, "Big");
+            Factions.add(p, id, Integer.MAX_VALUE);
+            h.assertTrue(Factions.points(p, id) == 100, "a huge gain clamps to max, not wraps to min (review C25), got " + Factions.points(p, id));
+            h.succeed();
+        } finally {
+            FactionRegistry.removeForTest(id);
+        }
+    }
+
+    @GameTest(template = ARENA)
     public static void theSampleFactionLoadsFromData(GameTestHelper h) {
         var f = FactionRegistry.get(Encounter.id("light_and_shadow")).orElse(null);
         h.assertTrue(f != null && f.name().equals("Light and Shadow") && f.tiers().size() == 5, "light_and_shadow loaded");
