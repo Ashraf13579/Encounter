@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Encounter Mod brain map</title>
+<meta name="claude:search" content="An interactive brain map of a planned NeoForge 1.21.1 Minecraft mod for boss fights, party PvE, PvP, quests and map-maker tools. A radial star chart places every idea on its version ring and branch wedge; click a star for details, filter by branch or status, and read the version plan and open questions. Also called a roadmap or mind map.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout idea: ops board. Radial star chart (rings = versions, wedges = branches) on top, then version strip, idea list, open questions. */
+:root{
+  --bg:#eef0ea; --surface:#f8f9f5; --ink:#1d2320; --muted:#5d665f; --line:#c9cec4; --accent:#c4561e;
+  --decided:#2f6b4a; --open:#b7791f; --risk:#b3261e; --idea:#3d5f8a;
+  --decided-bg:#dcebe1; --open-bg:#f4e7cf; --risk-bg:#f5d9d6; --idea-bg:#dce5f0;
+  --font-display:"Saira Condensed","Arial Narrow",sans-serif;
+  --font-body:"IBM Plex Sans",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#141816; --surface:#1c211e; --ink:#e3e7e1; --muted:#9aa49c; --line:#323a35; --accent:#e57a3f;
+    --decided:#6fbf8e; --open:#e2a94a; --risk:#f07b70; --idea:#8fb2df;
+    --decided-bg:#1f3328; --open-bg:#3a2f1a; --risk-bg:#3d2220; --idea-bg:#1f2a3a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141816; --surface:#1c211e; --ink:#e3e7e1; --muted:#9aa49c; --line:#323a35; --accent:#e57a3f;
+  --decided:#6fbf8e; --open:#e2a94a; --risk:#f07b70; --idea:#8fb2df;
+  --decided-bg:#1f3328; --open-bg:#3a2f1a; --risk-bg:#3d2220; --idea-bg:#1f2a3a; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5;padding:24px 16px 48px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+.eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--font-display);font-weight:700;font-size:clamp(32px,5vw,48px);line-height:1;margin:4px 0 6px;text-wrap:balance}
+h1 span{color:var(--accent)}
+h2{font-family:var(--font-display);font-weight:700;font-size:26px;margin:0 0 12px;text-wrap:balance}
+.lede{margin:0;max-width:68ch;color:var(--muted)}
+.stats{display:flex;flex-wrap:wrap;gap:10px}
+.stat{display:flex;align-items:baseline;gap:8px;padding:8px 12px;border:1px solid var(--line);background:var(--surface)}
+.stat b{font-family:var(--font-display);font-size:24px;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--muted)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.toolbar button,.toolbar input{font:inherit;font-size:13px;padding:6px 12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.toolbar button{cursor:pointer}
+.toolbar button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.toolbar button:focus-visible,.toolbar input:focus-visible,.star:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.toolbar .sep{width:1px;height:22px;background:var(--line)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+@media (max-width:860px){.stage{grid-template-columns:1fr}}
+.chart{border:1px solid var(--line);background:var(--surface);overflow:hidden}
+.chart svg{display:block;width:100%;height:auto}
+.ring{fill:none;stroke:var(--line);stroke-width:1}
+.spoke{stroke:var(--line);stroke-width:1}
+.rlabel{font-family:var(--font-mono);font-size:11px;fill:var(--muted)}
+.blabel{font-family:var(--font-display);font-weight:700;font-size:16px;fill:var(--ink)}
+.star{cursor:pointer}
+.star circle{stroke:var(--bg);stroke-width:2}
+.star.dim{opacity:.12}
+.star.sel circle{stroke:var(--accent);stroke-width:3}
+.s-decided circle{fill:var(--decided)} .s-open circle{fill:var(--open)} .s-risk circle{fill:var(--risk)} .s-idea circle{fill:var(--idea)}
+.panel{border:1px solid var(--line);background:var(--surface);padding:16px;display:flex;flex-direction:column;gap:10px;position:sticky;top:12px}
+.panel h3{margin:0;font-family:var(--font-display);font-size:24px;line-height:1.1}
+.panel p{margin:0;color:var(--muted);font-size:14px}
+.chip{display:inline-block;font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;white-space:nowrap}
+.chip.decided{background:var(--decided-bg);color:var(--decided)} .chip.open{background:var(--open-bg);color:var(--open)}
+.chip.risk{background:var(--risk-bg);color:var(--risk)} .chip.idea{background:var(--idea-bg);color:var(--idea)}
+.chip.ver{box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.versions{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.vcard{background:var(--surface);border:1px solid var(--line);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.vcard h3{margin:0;font-family:var(--font-display);font-size:20px;display:flex;justify-content:space-between;gap:8px}
+.vcard h3 span{font-family:var(--font-mono);font-size:11px;color:var(--muted);font-weight:400;align-self:center}
+.vcard p{margin:0;font-size:13.5px;color:var(--muted)}
+.bar{height:6px;background:var(--line)}
+.bar i{display:block;height:100%;background:var(--decided)}
+.tablebox{overflow-x:auto;border:1px solid var(--line);background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:700px;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+tr:last-child td{border-bottom:0}
+tr.hit{cursor:pointer}
+tr.hit:hover{background:var(--bg)}
+ol.qs{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+ol.qs li{background:var(--surface);border:1px solid var(--line);padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.qid{font-family:var(--font-mono);font-size:12px;color:var(--accent)}
+.q{font-weight:600}
+.qs .why{font-size:13.5px;color:var(--muted)}
+.note{border-left:4px solid var(--accent);background:var(--surface);padding:12px 16px;max-width:80ch}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">NeoForge 1.21.1 · Java 21 · planning, nothing coded yet</div>
+    <h1>Encounter Mod <span>brain map</span></h1>
+    <p class="lede">Working title. A shared encounter layer for map makers: data-driven boss fights, party PvE, new PvP, quests and lore, with GUI editors. WMD and Fantasia plug in through optional bridges.</p>
+  </header>
+
+  <div class="stats" id="stats"></div>
+
+  <section>
+    <h2>Star chart</h2>
+    <div class="toolbar" id="toolbar" role="group" aria-label="Filters"></div>
+    <div class="stage" style="margin-top:12px">
+      <div class="chart"><svg id="svg" viewBox="0 0 900 900" role="img" aria-label="Star chart: rings are versions, wedges are branches"></svg></div>
+      <aside class="panel" id="panel" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <section>
+    <h2>Versions</h2>
+    <p class="lede" style="margin-bottom:12px">Every version ends playable and testable in runClient and on a dedicated server, with tests green and a player-words CHANGELOG. The bar shows the share of that version's ideas that are decided.</p>
+    <div class="versions" id="versions"></div>
+  </section>
+
+  <section>
+    <h2>Every idea</h2>
+    <div class="tablebox"><table><thead><tr><th>Version</th><th>Branch</th><th>Idea</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Open questions</h2>
+    <ol class="qs" id="qs"></ol>
+  </section>
+
+  <div class="note"><strong>Sources.</strong> Built from the WMD docs (BOSS_PLAN, ADVENTURE_MODE), the Fantasia docs (ROADMAP, BOSSES, DUELS, WMD_LESSONS) and a Fantasia session summary of 18 Dec 2026. Fantasia D122 (drop duels, add found spell books) is proposed, not approved.</div>
+</div>
+
+<script>
+const BRANCHES = [
+  {k:'core',  n:'Core'},
+  {k:'boss',  n:'Bosses'},
+  {k:'party', n:'Party PvE'},
+  {k:'pvp',   n:'PvP'},
+  {k:'quest', n:'Quests + lore'},
+  {k:'tools', n:'Map tools'},
+  {k:'integ', n:'Integrations'},
+  {k:'fx',    n:'Spectacle'}
+];
+const VERSIONS = [
+  {v:'0.1', n:'Foundation',      d:'Project, JSON loader, boss entity, 3 phases, first abilities, tests'},
+  {v:'0.2', n:'Ability library', d:'10+ abilities, telegraphs, hitboxes, wipe and reset'},
+  {v:'0.3', n:'Event bus + quests', d:'Flags, quest JSON, boss and kill objectives'},
+  {v:'0.4', n:'Board + dialogue', d:'Quest board block, dialogue trees, lore codex'},
+  {v:'0.5', n:'Party PvE',       d:'Parties, scaling, co-op mechanics, shared loot'},
+  {v:'0.6', n:'PvP',             d:'Arena dome, team modes, boss-assisted PvP'},
+  {v:'0.7', n:'Boss editor',     d:'Phase timeline GUI, test arena button'},
+  {v:'0.8', n:'Quest editor',    d:'Quest graph, dialogue editor, export and import packs'},
+  {v:'0.9', n:'Polish',          d:'WMD and Fantasia bridges, flagship boss, demo map, balance'},
+  {v:'1.0', n:'Release',         d:'CurseForge and Modrinth'},
+  {v:'later', n:'Not scheduled', d:'Ideas with no version yet'}
+];
+// [id, branch, version, status, title, note]
+const IDEAS = [
+ ['c1','core','0.1','decided','Project and feature packages','NeoForge 1.21.1, Java 21, packages per feature, no class over about 600 lines (WMD_LESSONS).'],
+ ['c2','core','0.1','decided','JSON loader with reload','Bosses, quests and balance are datapack JSON, reloadable in game.'],
+ ['c3','core','0.1','decided','Server decides everything','Clients send intent only; server checks alive, range, line of sight, rate.'],
+ ['c4','core','0.1','decided','Per-player state attachment','One attachment with cleanup on logout, death and dimension change (Fantasia pattern).'],
+ ['c5','core','0.1','decided','Typed channels, clamped payloads','A few typed network channels; one helper clamps every list and string.'],
+ ['c6','core','0.1','decided','JUnit and GameTests','Pure logic in JUnit, boss and party behaviour in GameTests, dedicated-server check each version.'],
+ ['c7','core','0.9','idea','Balance in config','Health, damage and timers per boss in data, tweakable without recompiling.'],
+ ['c8','core','0.9','open','Performance budget per fight','Cap entities, particles and packets per encounter.'],
+ ['b1','boss','0.1','decided','Boss entity from JSON','One entity class driven by a definition file: stats, model, boss bar.'],
+ ['b2','boss','0.1','decided','Phase machine','Phases trigger on HP, timer, event or minion death. Phase survives restarts.'],
+ ['b3','boss','0.1','decided','Boss bar and intro','Bar, name, intro line.'],
+ ['b4','boss','0.2','decided','Ability library: strikes','Telegraphed AoE (circle, cone, line), projectiles (single, spread, homing), dash and leap.'],
+ ['b5','boss','0.2','decided','Ability library: control','Summon waves, arena effects, shield gates that need an objective.'],
+ ['b6','boss','0.2','idea','Per-limb hitboxes and weak points','WMD Warden has a hitbox per leg and a core; breaking a leg slows it.'],
+ ['b7','boss','0.2','decided','Wipe, reset and respawn','Fight resets when everyone is dead or out; real-time respawn timer kept across restarts.'],
+ ['b8','boss','0.2','idea','Targeting, threat, weighted picks','Nearest, random, highest threat; never repeat the same attack twice.'],
+ ['b9','boss','0.2','idea','Command hook','Run any command or function from a phase, so WMD explosions and Fantasia spells work as abilities.'],
+ ['b10','boss','0.9','idea','Flagship boss and demo arena','One showpiece boss proves the framework.'],
+ ['b11','boss','later','idea','Crack-then-core rule','Fantasia: reactions crack the body, then the core takes full damage for a window.'],
+ ['p1','party','0.5','decided','Parties','Create, invite, join, leave; party state shared with quests.'],
+ ['p2','party','0.5','decided','Scaling by players in arena','WMD: +50% health per extra player (cap x5). Fantasia: +70% up to 6. Value lives in data.'],
+ ['p3','party','0.5','idea','Roles and co-op mechanics','Mechanics that need two players: split switches, linked beams, taunt and cover.'],
+ ['p4','party','0.5','decided','Shared loot and who took part','One crate per kill or per-player rolls; only players who took part are rewarded.'],
+ ['p5','party','0.5','idea','Safe place for dropped items','Fantasia reliquary: items from a death in the arena are kept for that player.'],
+ ['p6','party','0.5','open','Maximum party size','Fantasia counts up to 6; WMD caps scaling at x5.'],
+ ['v1','pvp','0.6','decided','Arena dome and rules','Dome, countdown, time limit, rules as JSON (Fantasia duel model).'],
+ ['v2','pvp','0.6','idea','Team modes','Reuse vanilla scoreboard teams as WMD Map mode does.'],
+ ['v3','pvp','0.6','idea','Boss-assisted PvP','A neutral boss and objectives teams fight over.'],
+ ['v4','pvp','0.6','idea','Spectators and anti-spam','Spectate, challenge cooldowns, one open challenge per player.'],
+ ['v5','pvp','0.6','open','Rating system','Depends on Fantasia D122 (duel mode may be dropped).'],
+ ['v6','pvp','0.6','risk','Shared "can A harm B" check','WMD and Fantasia each have their own protection rules; they must agree.'],
+ ['q1','quest','0.3','decided','Event bus and flags','Bosses, quests, dialogue and boards read and write the same flags.'],
+ ['q2','quest','0.3','decided','Quest JSON and objectives','Kill, collect, talk, enter region, defeat boss, custom flag.'],
+ ['q3','quest','0.3','idea','Saved per player, party and world','Progress survives restarts; party quests share progress.'],
+ ['q4','quest','0.4','decided','Quest board block','Place a board, pick up quests from it. No existing mod found for this.'],
+ ['q5','quest','0.4','decided','Dialogue trees','Branching dialogue with conditions on flags.'],
+ ['q6','quest','0.4','idea','Lore codex','Books and a codex that unlock as flags are set.'],
+ ['q7','quest','0.4','idea','Cutscene moments','Camera shots and text for stage changes and story beats (skippable).'],
+ ['q8','quest','later','open','FTB Quests bridge','Optional bridge if map makers already use FTB Quests.'],
+ ['t1','tools','0.7','decided','Boss editor GUI','Phase timeline: add a phase, drag abilities in, set the trigger.'],
+ ['t2','tools','0.7','idea','Test arena button','Spawn the boss next to you to iterate fast.'],
+ ['t3','tools','0.8','decided','Quest graph editor','Node view linking quests, bosses and dialogue.'],
+ ['t4','tools','0.8','idea','Dialogue editor','Tree editor with preview.'],
+ ['t5','tools','0.8','idea','Export and import packs','Share bosses and quests as packs.'],
+ ['t6','tools','0.7','idea','Live reload while editing','Edit a JSON or GUI value and see it on the next attack.'],
+ ['i1','integ','0.9','decided','WMD bridge','Optional: Warden-style stage fights, Map mode teams, WMD explosions as abilities.'],
+ ['i2','integ','0.9','decided','Fantasia bridge','Optional: boss behaviours, spell damage and loot supplied by Fantasia.'],
+ ['i3','integ','0.9','open','Port the Warden onto the core?','WMD is bugfix-only, so this may never happen.'],
+ ['i4','integ','later','idea','KubeJS hook','Script abilities and events for modpack authors.'],
+ ['f1','fx','0.2','decided','Telegraph visuals','Every big attack shows a ground marker, particles and sound at least 0.6 s ahead.'],
+ ['f2','fx','0.2','open','Custom GeckoLib models or vanilla first','Models cost time; framework can start on vanilla and mod models.'],
+ ['f3','fx','0.9','idea','Music layers per phase','One track, a layer added per phase (WMD Warden, Fantasia themes).'],
+ ['f4','fx','0.9','idea','Stage cinematics','A short skippable shot at each stage change.'],
+ ['f5','fx','0.2','idea','Sound standard','One loudness, sound classes decided up front.']
+];
+const QUESTIONS = [
+ ['Q1','Own quest system, or an optional FTB Quests bridge?','Own gives tight links between quests and bosses. The bridge saves work for map makers who already use FTB Quests.'],
+ ['Q2','Custom GeckoLib models from day one, or vanilla models first?','Vanilla first keeps 0.1 to 0.5 fast; models can follow with the flagship boss.'],
+ ['Q3','Mod name, mod id and package?','Needed before scaffolding. Suggested package shape: com.ashraf.&lt;name&gt;.'],
+ ['Q4','Fantasia D122: duels dropped?','Decides whether the PvP framework owns challenges and arenas outright.'],
+ ['Q5','Port WMD Warden and Fantasia bosses onto the core later?','Both are built or designed on their own stage machines.'],
+ ['Q6','How big can a party get?','Fantasia scales to 6; WMD caps health scaling at x5.']
+];
+const STATUS = ['decided','idea','open','risk'];
+
+const state = {branch:null,status:null,q:'',sel:null};
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const byId = Object.fromEntries(IDEAS.map(i => [i[0], i]));
+const verIdx = v => VERSIONS.findIndex(x => x.v === v);
+
+function stats(){
+  const c = s => IDEAS.filter(i => i[3] === s).length;
+  $('stats').innerHTML = [[IDEAS.length,'ideas'],[c('decided'),'decided'],[c('idea'),'ideas to decide'],[c('open'),'open'],[c('risk'),'risks']]
+    .map(([n,l]) => '<div class="stat"><b>'+n+'</b><span>'+l+'</span></div>').join('');
+}
+
+function toolbar(){
+  const t = $('toolbar'); t.innerHTML = '';
+  const mk = (label, group, val) => {
+    const b = document.createElement('button');
+    b.textContent = label; b.setAttribute('aria-pressed', state[group] === val);
+    b.onclick = () => { state[group] = state[group] === val ? null : val; render(); };
+    t.appendChild(b);
+  };
+  BRANCHES.forEach(b => mk(b.n, 'branch', b.k));
+  const s = document.createElement('span'); s.className = 'sep'; t.appendChild(s);
+  STATUS.forEach(x => mk(x, 'status', x));
+  const inp = document.createElement('input');
+  inp.type = 'search'; inp.id = 'search'; inp.placeholder = 'Search ideas'; inp.value = state.q;
+  inp.setAttribute('aria-label','Search ideas');
+  inp.oninput = () => { state.q = inp.value; draw(); table(); };
+  t.appendChild(inp);
+}
+
+function visible(i){
+  if (state.branch && i[1] !== state.branch) return false;
+  if (state.status && i[3] !== state.status) return false;
+  const q = state.q.trim().toLowerCase();
+  if (q && !(i[4] + ' ' + i[5]).toLowerCase().includes(q)) return false;
+  return true;
+}
+
+function el(name, attrs, parent){
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+const CX = 450, CY = 450;
+function ringR(vi){ // 0.1 outermost, 1.0 near centre, later beyond 0.1
+  if (VERSIONS[vi].v === 'later') return 432;
+  return 380 - vi * (300 / 9);
+}
+
+function draw(){
+  const svg = $('svg'); svg.innerHTML = '';
+  // rings
+  VERSIONS.forEach((v, vi) => {
+    el('circle', {cx:CX, cy:CY, r:ringR(vi), class:'ring'}, svg);
+    const t = el('text', {x:CX + 4, y:CY - ringR(vi) + 12, class:'rlabel'}, svg);
+    t.textContent = v.v === 'later' ? 'later' : v.v;
+  });
+  const n = BRANCHES.length, wedge = 360 / n;
+  const pt = (deg, r) => [CX + r * Math.cos(deg * Math.PI/180), CY + r * Math.sin(deg * Math.PI/180)];
+  BRANCHES.forEach((b, bi) => {
+    const a0 = -90 + bi * wedge;
+    const [x, y] = pt(a0, 440);
+    el('line', {x1:CX, y1:CY, x2:x, y2:y, class:'spoke'}, svg);
+    const [lx, ly] = pt(a0 + wedge/2, 410);
+    const lab = el('text', {x:lx, y:ly, class:'blabel', 'text-anchor':'middle'}, svg);
+    lab.textContent = b.n;
+  });
+  // stars
+  BRANCHES.forEach((b, bi) => {
+    const a0 = -90 + bi * wedge;
+    VERSIONS.forEach((v, vi) => {
+      const group = IDEAS.filter(i => i[1] === b.k && i[2] === v.v);
+      group.forEach((i, gi) => {
+        const ang = a0 + wedge * (gi + 1) / (group.length + 1);
+        const rr = ringR(vi) - (v.v === 'later' ? 10 : 0);
+        const [x, y] = pt(ang, rr);
+        const g = el('g', {class:'star s-' + i[3] + (visible(i) ? '' : ' dim') + (state.sel === i[0] ? ' sel' : ''), tabindex:0, role:'button',
+          'aria-label': i[4] + ', version ' + v.v + ', ' + i[3], transform:'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')'}, svg);
+        el('circle', {r:9}, g);
+        g.addEventListener('click', () => select(i[0]));
+        g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i[0]); } });
+        const tt = el('title', {}, g); tt.textContent = i[4];
+      });
+    });
+  });
+  const c = el('text', {x:CX, y:CY + 5, 'text-anchor':'middle', class:'blabel'}, svg); c.textContent = '1.0';
+}
+
+function panel(){
+  const p = $('panel');
+  const i = state.sel ? byId[state.sel] : null;
+  if (!i){ p.innerHTML = '<h3>Pick a star</h3><p>Rings are versions: 0.1 outermost, 1.0 in the centre, later beyond the outer ring. Wedges are branches. Click a star or a table row for details.</p><div class="row"><span class="chip decided">decided</span><span class="chip idea">idea</span><span class="chip open">open</span><span class="chip risk">risk</span></div>'; return; }
+  const br = BRANCHES.find(b => b.k === i[1]).n;
+  p.innerHTML = '<div class="row"><span class="chip ' + i[3] + '">' + i[3] + '</span><span class="chip ver">' + (i[2] === 'later' ? 'later' : 'v' + i[2]) + '</span><span class="chip ver">' + br + '</span></div><h3></h3><p></p>';
+  p.querySelector('h3').textContent = i[4];
+  p.querySelector('p').textContent = i[5];
+}
+
+function select(id){ state.sel = id; draw(); panel(); }
+
+function versions(){
+  $('versions').innerHTML = VERSIONS.map(v => {
+    const list = IDEAS.filter(i => i[2] === v.v);
+    const d = list.filter(i => i[3] === 'decided').length;
+    const pct = list.length ? Math.round(100 * d / list.length) : 0;
+    return '<div class="vcard"><h3>' + (v.v === 'later' ? 'Later' : v.v) + ' ' + v.n + '<span>' + d + '/' + list.length + '</span></h3><p>' + v.d + '</p><div class="bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div></div>';
+  }).join('');
+}
+
+function table(){
+  const rows = IDEAS.filter(visible).sort((a, b) => verIdx(a[2]) - verIdx(b[2]));
+  $('rows').innerHTML = rows.map(i =>
+    '<tr class="hit" data-id="' + i[0] + '"><td>' + i[2] + '</td><td>' + BRANCHES.find(b => b.k === i[1]).n + '</td><td><strong>' + i[4] + '</strong><br><span style="color:var(--muted)">' + i[5] + '</span></td><td><span class="chip ' + i[3] + '">' + i[3] + '</span></td></tr>').join('');
+  document.querySelectorAll('#rows tr').forEach(r => r.onclick = () => { select(r.dataset.id); window.scrollTo({top:0, behavior:'smooth'}); });
+}
+
+function questions(){
+  $('qs').innerHTML = QUESTIONS.map(q => '<li><span class="qid">' + q[0] + '</span><span class="q">' + q[1] + '</span><span class="why">' + q[2] + '</span></li>').join('');
+}
+
+function render(){ toolbar(); draw(); panel(); table(); }
+stats(); versions(); questions(); render();
+</script>
+</body>
+</html>

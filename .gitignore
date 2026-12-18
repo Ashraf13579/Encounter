@@ -1,0 +1,9 @@
+.idea
+out
+*.iml
+build
+.gradle
+run
+runs
+run-data
+repo

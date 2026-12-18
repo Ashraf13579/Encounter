@@ -1,0 +1,229 @@
+package com.ashraf.encounter.boss;
+
+import com.ashraf.encounter.boss.ability.AbilityContext;
+import com.ashraf.encounter.boss.ability.AbilityType;
+import java.util.List;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The server-side fight state of one boss: the phase machine, the ability loop, dash, leap, shield and the reset when a fight
+ * is lost. The entity owns one of these and calls {@link #tick} every server tick.
+ */
+public final class BossFight {
+    private final BossEntity boss;
+
+    private int abilityDelay;
+    private AbilityDef active;
+    private AbilityContext context;
+    private int telegraphLeft;
+    private AbilityType last;
+
+    private double dashDamage, dashSpeed;
+    private Vec3 dashDir = Vec3.ZERO;
+    private int dashTicks;
+
+    private boolean slamPending;
+    private double slamDamage, slamRadius;
+    private int airTicks;
+
+    private int shieldTicks;
+    private double shieldReduction;
+
+    private boolean engaged;
+    private int idleTicks;
+
+    BossFight(BossEntity boss) {
+        this.boss = boss;
+    }
+
+    public boolean engaged() { return engaged; }
+    public int shieldTicks() { return shieldTicks; }
+    public double shieldReduction() { return shieldReduction; }
+
+    /** Marks the fight as started; normally set when the boss gets a target with a player in range. */
+    public void engage() {
+        engaged = true;
+        idleTicks = 0;
+    }
+
+    /** A lunge along {@code dir}: the speed is held for about 10 ticks (friction would stop it after 3 or 4 blocks), so it covers about speed x 10 blocks. */
+    public void startDash(double damage, Vec3 dir, double speed) {
+        dashDamage = damage;
+        dashDir = dir;
+        dashSpeed = speed;
+        dashTicks = 10;
+    }
+
+    public void startSlam(double damage, double radius) {
+        slamPending = true;
+        slamDamage = damage;
+        slamRadius = radius;
+        airTicks = 0;
+    }
+
+    public void startShield(int ticks, double reduction) {
+        shieldTicks = ticks;
+        shieldReduction = reduction;
+    }
+
+    void tick(BossDefinition d, ServerLevel level) {
+        if (shieldTicks > 0) {
+            shieldTicks--;
+            if (shieldTicks % 10 == 0) level.sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANT, boss.getX(), boss.getY() + boss.getBbHeight() / 2, boss.getZ(), 6, 0.6, 0.8, 0.6, 0.3);
+        }
+        int phase = PhaseSelector.phaseFor(d.thresholds(), boss.getHealth() / boss.getMaxHealth(), boss.phaseIndex());
+        if (phase != boss.phaseIndex()) enterPhase(d, phase);
+
+        if (dashTicks > 0) tickDash(level);
+        if (slamPending) tickSlam(level);
+        tickReset(d, level);
+        tickAbilities(d.phases().get(boss.phaseIndex()), level);
+    }
+
+    private void enterPhase(BossDefinition d, int phase) {
+        boss.setPhase(phase);
+        clearAbility();
+        abilityDelay = 20;
+        PhaseDef p = d.phases().get(phase);
+        boss.applyBar(p.barColor().isEmpty() ? d.bar().color() : p.barColor());
+        if (phase > 0 && !p.message().isBlank() && boss.level() instanceof ServerLevel sl) {
+            for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, boss.getBoundingBox().inflate(64))) {
+                sp.displayClientMessage(Component.literal(p.message()), true);
+            }
+        }
+    }
+
+    private void clearAbility() {
+        active = null;
+        context = null;
+        telegraphLeft = 0;
+    }
+
+    private void tickAbilities(PhaseDef phase, ServerLevel level) {
+        if (active != null) {
+            AbilityType type = AbilityType.byName(active.type());
+            if (telegraphLeft > 0) {
+                type.telegraph(context, telegraphLeft);
+                telegraphLeft--;
+            } else {
+                type.execute(context);
+                abilityDelay = Math.max(active.cooldown(), phase.abilityDelay());
+                last = type;
+                clearAbility();
+            }
+            return;
+        }
+        LivingEntity target = boss.getTarget();
+        if (target == null || phase.abilities().isEmpty()) return;
+        if (abilityDelay > 0) {
+            abilityDelay--;
+            return;
+        }
+        AbilityDef chosen = pick(phase.abilities());
+        if (chosen == null) return;
+        begin(chosen, target, level);
+    }
+
+    /** Starts one ability now: the warning first, then the effect. Used by the loop, and by tests and tools to try an ability on its own. */
+    public void force(AbilityDef def, LivingEntity target, ServerLevel level) {
+        boss.setTarget(target);
+        begin(def, target, level);
+    }
+
+    private void begin(AbilityDef chosen, LivingEntity target, ServerLevel level) {
+        Vec3 anchor = chosen.atTarget() ? target.position() : boss.position();
+        Vec3 dir = target.position().subtract(boss.position()).multiply(1, 0, 1).normalize();
+        active = chosen;
+        context = new AbilityContext(boss, level, chosen, anchor, dir);
+        telegraphLeft = chosen.telegraph();
+        if (!engaged) engage();
+    }
+
+    /** Weighted pick that never repeats the same ability type twice in a row when there is a choice. */
+    private AbilityDef pick(List<AbilityDef> list) {
+        int total = 0;
+        for (AbilityDef a : list) if (list.size() == 1 || AbilityType.byName(a.type()) != last) total += a.weight();
+        if (total <= 0) return list.get(0);
+        int roll = boss.getRandom().nextInt(total);
+        for (AbilityDef a : list) {
+            if (list.size() > 1 && AbilityType.byName(a.type()) == last) continue;
+            roll -= a.weight();
+            if (roll < 0) return a;
+        }
+        return list.get(0);
+    }
+
+    private void tickDash(ServerLevel level) {
+        dashTicks--;
+        Vec3 m = boss.getDeltaMovement();
+        boss.setDeltaMovement(dashDir.x * dashSpeed, m.y, dashDir.z * dashSpeed);
+        boss.hurtMarked = true;
+        AABB box = boss.getBoundingBox().inflate(0.6);
+        for (Player p : level.getEntitiesOfClass(Player.class, box, x -> !x.isSpectator())) {
+            p.hurt(level.damageSources().mobAttack(boss), (float) dashDamage);
+            dashTicks = 0;
+        }
+    }
+
+    private void tickSlam(ServerLevel level) {
+        airTicks++;
+        if (airTicks > 4 && boss.onGround()) {
+            slamPending = false;
+            AbilityDef slam = AbilityDef.basic("aoe_circle", 1, slamRadius, slamDamage);
+            AbilityType.AOE_CIRCLE.execute(new AbilityContext(boss, level, slam, boss.position(), Vec3.ZERO));
+        } else if (airTicks > 100) {
+            slamPending = false;
+        }
+    }
+
+    // ---- losing a fight ----
+
+    private void tickReset(BossDefinition d, ServerLevel level) {
+        ResetDef r = d.reset();
+        Vec3 home = Vec3.atBottomCenterOf(boss.home());
+        double rad = r.radius();
+        boolean anyone = false;
+        for (ServerPlayer p : level.players()) {
+            if (p.isAlive() && !p.isSpectator() && p.position().distanceToSqr(home) <= rad * rad) {
+                anyone = true;
+                break;
+            }
+        }
+        if (boss.getTarget() != null && anyone && !engaged) engage();
+        if (!engaged) return;
+        idleTicks = anyone ? 0 : idleTicks + 1;
+        boolean dragged = boss.position().distanceToSqr(home) > (rad * 1.5) * (rad * 1.5);
+        if (idleTicks >= r.graceTicks() || dragged) resetFight(d, level);
+    }
+
+    /** The fight is lost: back to a clean start. Public so commands and tests can trigger it. */
+    public void resetFight(BossDefinition d, ServerLevel level) {
+        ResetDef r = d.reset();
+        if (r.heal()) boss.setHealth(boss.getMaxHealth());
+        boss.setPhase(0);
+        boss.applyBar(d.bar().color());
+        clearAbility();
+        dashTicks = 0;
+        slamPending = false;
+        shieldTicks = 0;
+        engaged = false;
+        idleTicks = 0;
+        abilityDelay = 60;
+        last = null;
+        boss.setTarget(null);
+        boss.resetParts();
+        boss.clearParticipants();
+        Vec3 home = Vec3.atBottomCenterOf(boss.home());
+        boss.teleportTo(home.x, home.y, home.z);
+        boss.setDeltaMovement(Vec3.ZERO);
+        AABB area = new AABB(home, home).inflate(r.radius() * 1.5, 32, r.radius() * 1.5);
+        for (Mob m : level.getEntitiesOfClass(Mob.class, area, e -> Allies.isMinionOf(boss, e))) m.discard();
+    }
+}

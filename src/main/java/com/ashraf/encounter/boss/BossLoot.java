@@ -1,0 +1,51 @@
+package com.ashraf.encounter.boss;
+
+import com.ashraf.encounter.Encounter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+/** Rolls and hands out a boss's loot. */
+final class BossLoot {
+    private BossLoot() {}
+
+    /** Rolls every entry once. Unknown items are skipped with a warning. */
+    static List<ItemStack> roll(LootDef loot, RandomSource random) {
+        List<ItemStack> out = new ArrayList<>();
+        for (LootDef.Entry e : loot.entries()) {
+            if (random.nextDouble() >= e.chance()) continue;
+            ResourceLocation id = ResourceLocation.tryParse(e.item());
+            Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+            if (item == null) {
+                Encounter.LOG.warn("loot: unknown item {}", e.item());
+                continue;
+            }
+            int count = e.min() + (e.max() > e.min() ? random.nextInt(e.max() - e.min() + 1) : 0);
+            out.add(new ItemStack(item, count));
+        }
+        return out;
+    }
+
+    /** {@code drop}: everything falls at the boss. {@code per_player}: each player who hurt it gets their own roll. */
+    static void award(BossEntity boss, ServerLevel level, LootDef loot, Map<UUID, Float> damageBy) {
+        if (loot.mode().equals("per_player")) {
+            for (UUID id : damageBy.keySet()) {
+                ServerPlayer p = level.getServer().getPlayerList().getPlayer(id);
+                if (p == null || p.level() != level || p.distanceToSqr(boss) > 128 * 128) continue;
+                for (ItemStack s : roll(loot, boss.getRandom())) {
+                    if (!p.getInventory().add(s)) p.drop(s, false);
+                }
+            }
+        } else {
+            for (ItemStack s : roll(loot, boss.getRandom())) boss.spawnAtLocation(s);
+        }
+    }
+}

@@ -1,0 +1,14 @@
+// Dev screenshot run: starts the client, makes a flat world and saves screenshots (hitboxes shown) to runs/client/screenshots/encounter_*.png,
+// then quits. Look for [Shots] and [Abilities] lines in the log.
+//   ./gradlew runClient -I tools/shots.init.gradle --console=plain                          (all scenes)
+//   ./gradlew runClient -I tools/shots.init.gradle -DencounterScenes=abilities --console=plain   (the ability lab only: forces all 13 abilities and checks each)
+//   ./gradlew runClient -I tools/shots.init.gradle -DencounterScenes=bosses --console=plain      (sample bosses and phases only)
+allprojects {
+    afterEvaluate {
+        runs.client {
+            arguments.addAll('--width', '1280', '--height', '720')
+            systemProperty 'encounter.shots', 'true'
+            systemProperty 'encounter.scenes', System.getProperty('encounterScenes', 'all')
+        }
+    }
+}

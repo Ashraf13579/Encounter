@@ -1,0 +1,29 @@
+{
+  "name": "Test Golem (GeckoLib)",
+  "health": 200,
+  "model": { "type": "geckolib", "id": "encounter:sample_geo", "scale": 1.5 },
+  "bar": { "color": "green" },
+  "parts": [
+    { "id": "head", "size": [0.9, 0.9], "offset": [0, 2.6, 0], "multiplier": 2.0 }
+  ],
+  "phases": [
+    {
+      "id": "calm",
+      "hp_below": 100,
+      "abilities": [
+        { "type": "aoe_circle", "radius": 4, "telegraph": 20, "damage": 6 },
+        { "type": "projectile", "count": 1, "damage": 5 }
+      ]
+    },
+    {
+      "id": "angry",
+      "hp_below": 50,
+      "bar_color": "red",
+      "message": "The golem cracks open!",
+      "abilities": [
+        { "type": "aoe_circle", "radius": 6, "telegraph": 14, "damage": 9, "at_target": true },
+        { "type": "dash", "telegraph": 14, "damage": 8 }
+      ]
+    }
+  ]
+}

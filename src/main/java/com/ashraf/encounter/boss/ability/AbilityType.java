@@ -1,0 +1,356 @@
+package com.ashraf.encounter.boss.ability;
+
+import com.ashraf.encounter.Encounter;
+import com.ashraf.encounter.boss.Allies;
+import com.ashraf.encounter.boss.BossEntity;
+import com.ashraf.encounter.boss.BossProjectile;
+import com.ashraf.encounter.boss.ProjectileDef;
+import com.ashraf.encounter.core.EncounterEntities;
+import java.util.Arrays;
+import java.util.List;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.SmallFireball;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The ability library. Each type warns first ({@link #telegraph}) and then lands ({@link #execute}).
+ * Everything runs on the server; telegraphs are server-sent particles, so no client code is needed.
+ * New types are added here and nowhere else. Damage only reaches players unless the ability says {@code "targets": "all"},
+ * and never the boss, its parts or anything it summoned.
+ */
+public enum AbilityType {
+    /** A circle of damage around the boss, or around the target's spot if {@code at_target}. radius, damage. */
+    AOE_CIRCLE("aoe_circle") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            ring(c, c.anchor(), c.def().radius(), ParticleTypes.FLAME);
+            double fill = 1.0 - (double) ticksLeft / Math.max(1, c.def().telegraph());
+            ring(c, c.anchor(), c.def().radius() * fill, ParticleTypes.SMOKE);
+        }
+
+        @Override public void execute(AbilityContext c) {
+            double r = c.def().radius();
+            for (LivingEntity e : victims(c, boxAround(c.anchor(), r))) {
+                if (e.position().distanceTo(c.anchor()) <= r + 0.5) hit(c, e, c.def().damage());
+            }
+            c.level().sendParticles(ParticleTypes.EXPLOSION, c.anchor().x, c.anchor().y + 0.5, c.anchor().z, 6, r / 3, 0.3, r / 3, 0);
+            sound(c, SoundEvents.GENERIC_EXPLODE.value(), 1.0F, 0.9F);
+        }
+    },
+
+    /** A blast that only hurts players who are standing on the ground (jump it) and knocks them back. radius, damage, speed. */
+    SHOCKWAVE("shockwave") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            ring(c, c.anchor(), c.def().radius(), ParticleTypes.CRIT);
+        }
+
+        @Override public void execute(AbilityContext c) {
+            double r = c.def().radius();
+            for (LivingEntity e : victims(c, boxAround(c.anchor(), r))) {
+                if (e.position().distanceTo(c.anchor()) > r + 0.5 || !e.onGround()) continue;
+                hit(c, e, c.def().damage());
+                Vec3 away = e.position().subtract(c.anchor()).multiply(1, 0, 1).normalize().scale(c.def().speed());
+                e.setDeltaMovement(away.x, 0.45, away.z);
+                e.hurtMarked = true;
+            }
+            for (int i = 0; i < 24; i++) {
+                double a = Math.PI * 2 * i / 24;
+                c.level().sendParticles(ParticleTypes.CLOUD, c.anchor().x + Math.cos(a) * r, c.anchor().y + 0.2, c.anchor().z + Math.sin(a) * r, 2, 0.2, 0.1, 0.2, 0.02);
+            }
+            sound(c, SoundEvents.GENERIC_EXPLODE.value(), 0.8F, 0.6F);
+        }
+    },
+
+    /** Shots toward the target. count (spread), speed, damage, and a nested "projectile" (kind, particle, lifetime, gravity, homing, explode_radius). */
+    PROJECTILE("projectile") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            Vec3 from = c.boss().getEyePosition();
+            for (int i = 1; i <= 6; i++) {
+                Vec3 p = from.add(c.direction().scale(i * 0.8));
+                c.level().sendParticles(ParticleTypes.CRIT, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+            }
+        }
+
+        @Override public void execute(AbilityContext c) {
+            LivingEntity target = c.boss().getTarget();
+            Vec3 from = c.boss().getEyePosition().add(0, -0.2, 0);
+            Vec3 aim = target != null ? target.getEyePosition().subtract(from).normalize() : c.direction();
+            int n = c.def().count();
+            ProjectileDef pd = c.def().projectile();
+            for (int i = 0; i < n; i++) {
+                double spread = n == 1 ? 0 : (i - (n - 1) / 2.0) * 0.18;
+                Vec3 dir = aim.yRot((float) spread);
+                if (pd.kind().equals("fireball")) {
+                    SmallFireball ball = new SmallFireball(c.level(), c.boss(), dir.scale(c.def().speed() * 0.5));
+                    ball.setPos(from.x + dir.x, from.y, from.z + dir.z);
+                    c.level().addFreshEntity(ball);
+                } else {
+                    BossProjectile p = EncounterEntities.PROJECTILE.get().create(c.level());
+                    p.configure(c.boss(), pd, c.def().damage(), dir.scale(c.def().speed() * 0.5));
+                    p.setPos(from.x + dir.x, from.y, from.z + dir.z);
+                    c.level().addFreshEntity(p);
+                }
+            }
+            sound(c, SoundEvents.BLAZE_SHOOT, 1.0F, 1.0F);
+        }
+    },
+
+    /** An instant line of damage along the locked direction. radius = length, damage. Stops at walls. */
+    BEAM("beam") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            Vec3 from = c.boss().getEyePosition();
+            Vec3 to = end(c, from);
+            line(c, from, to, ParticleTypes.ELECTRIC_SPARK, 1.0);
+        }
+
+        @Override public void execute(AbilityContext c) {
+            Vec3 from = c.boss().getEyePosition();
+            Vec3 to = end(c, from);
+            for (LivingEntity e : victims(c, new AABB(from, to).inflate(1.5))) {
+                if (e.getBoundingBox().inflate(0.4).clip(from, to).isPresent()) hit(c, e, c.def().damage());
+            }
+            line(c, from, to, ParticleTypes.END_ROD, 0.4);
+            sound(c, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.5F, 1.8F);
+        }
+
+        private Vec3 end(AbilityContext c, Vec3 from) {
+            Vec3 to = from.add(c.direction().scale(c.def().radius()));
+            var clip = c.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.boss()));
+            return clip.getType() == HitResult.Type.MISS ? to : clip.getLocation();
+        }
+    },
+
+    /** Drags players toward the boss. radius, speed, damage (0 for none). */
+    PULL("pull") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            double fill = (double) ticksLeft / Math.max(1, c.def().telegraph());
+            ring(c, c.boss().position(), c.def().radius() * fill, ParticleTypes.PORTAL);
+        }
+
+        @Override public void execute(AbilityContext c) {
+            Vec3 centre = c.boss().position();
+            for (LivingEntity e : victims(c, boxAround(centre, c.def().radius()))) {
+                if (e.position().distanceTo(centre) > c.def().radius()) continue;
+                // damage first: a hit applies its own knockback, which would halve the pull and push the victim away
+                if (c.def().damage() > 0) hit(c, e, c.def().damage());
+                Vec3 in = centre.subtract(e.position()).multiply(1, 0, 1).normalize().scale(c.def().speed());
+                e.setDeltaMovement(in.x, 0.2, in.z);
+                e.hurtMarked = true;
+            }
+            sound(c, SoundEvents.ENDERMAN_TELEPORT, 1.0F, 0.5F);
+        }
+    },
+
+    /** The boss blinks to a spot just behind its target. */
+    TELEPORT("teleport") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            c.level().sendParticles(ParticleTypes.PORTAL, c.boss().getX(), c.boss().getY() + 1, c.boss().getZ(), 12, 0.5, 1, 0.5, 0.2);
+        }
+
+        @Override public void execute(AbilityContext c) {
+            LivingEntity t = c.boss().getTarget();
+            if (t == null) return;
+            Vec3 back = t.getLookAngle().multiply(1, 0, 1).normalize().scale(-2.5);
+            Vec3 dest = t.position().add(back);
+            AABB moved = c.boss().getBoundingBox().move(dest.subtract(c.boss().position()));
+            if (!c.level().noCollision(c.boss(), moved)) dest = t.position();   // blocked: appear on the target instead
+            c.level().sendParticles(ParticleTypes.PORTAL, c.boss().getX(), c.boss().getY() + 1, c.boss().getZ(), 20, 0.5, 1, 0.5, 0.3);
+            c.boss().teleportTo(dest.x, dest.y, dest.z);
+            c.level().sendParticles(ParticleTypes.PORTAL, dest.x, dest.y + 1, dest.z, 20, 0.5, 1, 0.5, 0.3);
+            sound(c, SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F);
+        }
+    },
+
+    /** Jumps to the locked spot and slams on landing. radius, damage, speed. */
+    LEAP("leap") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            ring(c, c.anchor(), c.def().radius(), ParticleTypes.FLAME);
+        }
+
+        @Override public void execute(AbilityContext c) {
+            Vec3 to = c.anchor().subtract(c.boss().position()).multiply(1, 0, 1);
+            double dist = to.length();
+            Vec3 v = dist < 0.5 ? Vec3.ZERO : to.normalize().scale(Math.min(c.def().speed(), dist / 14.0));
+            c.boss().setDeltaMovement(v.x, 0.75, v.z);
+            c.boss().hurtMarked = true;
+            c.boss().fight().startSlam(c.def().damage(), c.def().radius());
+        }
+    },
+
+    /** Heals the boss by "amount" (a fraction of max health, 0.25 = 25 %). */
+    HEAL("heal") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            c.level().sendParticles(ParticleTypes.HEART, c.boss().getX(), c.boss().getY() + c.boss().getBbHeight(), c.boss().getZ(), 2, 0.5, 0.3, 0.5, 0);
+        }
+
+        @Override public void execute(AbilityContext c) {
+            c.boss().heal((float) (c.boss().getMaxHealth() * Math.min(1.0, c.def().amount())));
+        }
+    },
+
+    /** Damage reduction for "duration" ticks. amount = the fraction removed (0.8 = takes 20 %). */
+    SHIELD("shield") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            c.level().sendParticles(ParticleTypes.ENCHANT, c.boss().getX(), c.boss().getY() + 1, c.boss().getZ(), 10, 0.6, 1, 0.6, 0.5);
+        }
+
+        @Override public void execute(AbilityContext c) {
+            c.boss().fight().startShield(c.def().duration(), Math.min(1.0, c.def().amount()));
+            sound(c, SoundEvents.BEACON_ACTIVATE, 1.0F, 1.2F);
+        }
+    },
+
+    /** A potion effect on everyone in range. radius, nested "effect" (id, duration, amplifier). */
+    EFFECT("effect") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            ring(c, c.boss().position(), c.def().radius(), ParticleTypes.WITCH);
+        }
+
+        @Override public void execute(AbilityContext c) {
+            ResourceLocation id = ResourceLocation.tryParse(c.def().effect().id());
+            var effect = id == null ? java.util.Optional.<net.minecraft.core.Holder.Reference<net.minecraft.world.effect.MobEffect>>empty()
+                    : BuiltInRegistries.MOB_EFFECT.getHolder(id);
+            if (effect.isEmpty()) {
+                Encounter.LOG.warn("effect: unknown effect {}", c.def().effect().id());
+                return;
+            }
+            for (LivingEntity e : victims(c, boxAround(c.boss().position(), c.def().radius()))) {
+                if (e.position().distanceTo(c.boss().position()) <= c.def().radius()) {
+                    e.addEffect(new MobEffectInstance(effect.get(), c.def().effect().duration(), c.def().effect().amplifier()));
+                }
+            }
+        }
+    },
+
+    /** A fast lunge along the locked line that hurts players it passes; covers about speed x 10 blocks. speed, damage. */
+    DASH("dash") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            line(c, c.boss().position().add(0, 0.1, 0), c.boss().position().add(c.direction().scale(9)), ParticleTypes.SOUL_FIRE_FLAME, 0.9);
+        }
+
+        @Override public void execute(AbilityContext c) {
+            Vec3 v = c.direction().scale(c.def().speed());
+            c.boss().setDeltaMovement(v.x, 0.25, v.z);
+            c.boss().hurtMarked = true;
+            c.boss().fight().startDash(c.def().damage(), c.direction(), c.def().speed());
+        }
+    },
+
+    /** Spawns helpers around the boss that the boss's attacks never hurt. mob, count. */
+    SUMMON("summon") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            c.level().sendParticles(ParticleTypes.PORTAL, c.boss().getX(), c.boss().getY() + 1, c.boss().getZ(), 20, 2, 1, 2, 0.1);
+        }
+
+        @Override public void execute(AbilityContext c) {
+            ResourceLocation id = ResourceLocation.tryParse(c.def().mob());
+            if (id == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(id)) {
+                Encounter.LOG.warn("summon: unknown mob {}", c.def().mob());
+                return;
+            }
+            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(id);
+            for (int i = 0; i < c.def().count(); i++) {
+                double a = Math.PI * 2 * i / c.def().count();
+                Entity e = type.create(c.level());
+                if (e == null) continue;
+                e.moveTo(c.boss().getX() + Math.cos(a) * 3, c.boss().getY(), c.boss().getZ() + Math.sin(a) * 3, c.boss().getYRot(), 0);
+                Allies.markMinion(c.boss(), e);
+                if (e instanceof Mob m) {
+                    m.finalizeSpawn(c.level(), c.level().getCurrentDifficultyAt(m.blockPosition()), MobSpawnType.MOB_SUMMONED, null);
+                    if (c.boss().getTarget() != null) m.setTarget(c.boss().getTarget());
+                }
+                c.level().addFreshEntity(e);
+            }
+        }
+    },
+
+    /** Runs a command as the boss with permission 2. The hook for anything else (WMD, Fantasia, vanilla effects). */
+    COMMAND("command") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {}
+
+        @Override public void execute(AbilityContext c) {
+            if (c.def().command().isBlank() || c.level().getServer() == null) return;
+            var source = c.boss().createCommandSourceStack().withPermission(2).withSuppressedOutput();
+            c.level().getServer().getCommands().performPrefixedCommand(source, c.def().command());
+        }
+    };
+
+    private final String id;
+
+    AbilityType(String id) {
+        this.id = id;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public abstract void telegraph(AbilityContext c, int ticksLeft);
+
+    public abstract void execute(AbilityContext c);
+
+    public static AbilityType byName(String name) {
+        for (AbilityType t : values()) if (t.id.equals(name)) return t;
+        return null;
+    }
+
+    public static List<String> names() {
+        return Arrays.stream(values()).map(AbilityType::id).toList();
+    }
+
+    // ---- shared helpers ----
+
+    /** Everyone the ability may hurt in a box: players, or every living thing with {@code "targets": "all"}; never the boss's side. */
+    public static List<LivingEntity> victims(AbilityContext c, AABB box) {
+        boolean all = "all".equals(c.def().targets());
+        return c.level().getEntitiesOfClass(LivingEntity.class, box, e -> {
+            if (Allies.isFriendly(c.boss(), e)) return false;
+            if (e instanceof Player p) return !p.isSpectator();
+            return all;
+        });
+    }
+
+    private static void hit(AbilityContext c, LivingEntity e, double damage) {
+        e.hurt(c.level().damageSources().mobAttack(c.boss()), (float) damage);
+    }
+
+    private static AABB boxAround(Vec3 centre, double r) {
+        return new AABB(centre.subtract(r, 2, r), centre.add(r, 4, r));
+    }
+
+    private static void sound(AbilityContext c, net.minecraft.sounds.SoundEvent s, float vol, float pitch) {
+        c.level().playSound(null, c.boss().getX(), c.boss().getY(), c.boss().getZ(), s, SoundSource.HOSTILE, vol, pitch);
+    }
+
+    static void ring(AbilityContext c, Vec3 centre, double r, ParticleOptions p) {
+        if (r < 0.2) return;
+        int points = (int) Math.max(12, r * 6);
+        for (int i = 0; i < points; i++) {
+            double a = Math.PI * 2 * i / points;
+            c.level().sendParticles(p, centre.x + Math.cos(a) * r, centre.y + 0.1, centre.z + Math.sin(a) * r, 1, 0, 0, 0, 0);
+        }
+    }
+
+    static void line(AbilityContext c, Vec3 from, Vec3 to, ParticleOptions p, double step) {
+        Vec3 d = to.subtract(from);
+        int n = (int) Math.max(1, d.length() / step);
+        for (int i = 0; i <= n; i++) {
+            Vec3 at = from.add(d.scale((double) i / n));
+            c.level().sendParticles(p, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+        }
+    }
+}

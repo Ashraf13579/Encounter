@@ -1,0 +1,74 @@
+# Boss definition format (v0.1)
+
+File: `data/<namespace>/encounter/boss/<name>.json`. Boss id is `<namespace>:<name>`. `/reload` picks up edits. See `test_warden.json` for every feature.
+A wrong file is skipped and the exact problem is written to the server log.
+
+```json
+{
+  "name": "Test Warden", "health": 300, "armor": 4, "speed": 0.26, "attack_damage": 10, "follow_range": 40, "body_multiplier": 1.0,
+  "model": { "type": "vanilla", "id": "minecraft:textures/entity/zombie/zombie.png", "scale": 2.0 },
+  "bar": { "color": "purple", "style": "notched_10" },
+  "reset": { "radius": 48, "grace_ticks": 200, "heal": true },
+  "respawn": { "cooldown_seconds": 86400, "real_time": true, "min_players": 0, "radius": 64, "time_of_day": "any" },
+  "loot": { "mode": "per_player", "xp": 200, "table": "", "entries": [ { "item": "minecraft:diamond", "min": 2, "max": 5, "chance": 1.0 } ] },
+  "parts": [ { "id": "head", "size": [1.0, 1.0], "offset": [0, 3.4, 0], "multiplier": 2.5 } ],
+  "phases": [ { "id": "siege", "hp_below": 100, "abilities": [ { "type": "aoe_circle", "radius": 5, "telegraph": 20, "damage": 8 } ] } ]
+}
+```
+
+## Boss bar
+`color`: pink, blue, red, green, yellow, purple, white. `style`: progress, notched_6, notched_10, notched_12, notched_20.
+A phase can set `bar_color` to change colour when it starts.
+
+## Phases
+- The first has `hp_below` 100, then falling values. A phase starts when health reaches its percent; a boss never goes back a phase.
+- `message` shows on the action bar of players within 64 blocks when the phase starts (not phase 0).
+- `ability_delay` is the pause between abilities. An ability's own `cooldown` also applies; the longer one wins. The same ability type never runs twice in a row when there is another choice. `weight` = pick chance.
+
+## Abilities (13)
+Every ability has `type`, `telegraph` (warning ticks), `cooldown`, `weight`. Damage reaches **players only** unless `"targets": "all"`, and never the boss, its parts or anything it summoned.
+
+| type | fields used | what it does |
+|---|---|---|
+| `aoe_circle` | radius, damage, at_target | ring warning, then damage in the circle (around the boss, or the target's spot, locked when the warning starts) |
+| `shockwave` | radius, damage, speed | hurts and knocks back players standing on the ground; jump it |
+| `projectile` | count, speed, damage, `projectile` | shots toward the target, spread if count > 1 |
+| `beam` | radius (length), damage | instant line of damage along the locked direction; stops at walls |
+| `pull` | radius, speed, damage | drags players toward the boss |
+| `dash` | speed, damage | lunge along the locked line, holding its speed for 10 ticks (covers about speed x 10 blocks), hurts the first player it touches |
+| `leap` | radius, damage, speed, at_target | jumps to the locked spot and slams on landing |
+| `teleport` | none | blinks behind the target |
+| `summon` | mob, count | spawns helpers the boss's attacks never hurt; they are removed when the fight resets |
+| `effect` | radius, `effect` | potion effect on players in range |
+| `heal` | amount | heals that fraction of max health (0.25 = 25 %) |
+| `shield` | duration, amount | for duration ticks the boss takes only (1 - amount) of damage |
+| `command` | command | runs a command as the boss (permission 2): the hook for WMD, Fantasia and vanilla effects |
+
+`projectile` object: `kind` (`custom` or `fireball`), `particle` (trail), `lifetime` (ticks), `gravity` (0 to 1), `homing` (0 to 1), `explode_radius`.
+Speed 1.0 is about 10 blocks a second. `effect` object: `id`, `duration`, `amplifier`.
+
+## Hitbox parts (up to 12) and weak points
+Each part is a box on the boss. Hits on it count against the boss, times `multiplier`: above 1 is a weak point, below 1 is armour. `size` is [width, height] and `offset` is [x, y, z]
+from the boss's feet to the centre of the box, in world blocks (so it does not shrink or grow with the model scale); the offset turns with the boss. The body itself uses `body_multiplier`.
+- `hp` above 0 makes it breakable: after that much damage it breaks, uses `broken_multiplier`, slows the boss by `break_slow` (0 to 1), shows `on_break_message` and runs `on_break_command`. A reset repairs it.
+- `exposed_in`: phase ids where the part is open. In other phases it uses `closed_multiplier` (default 0.25). Empty list = always open.
+
+## Wipe and reset
+Once the boss has a target, if no living player is within `reset.radius` of its home for `grace_ticks` (everyone died or ran), or the boss is pulled 1.5 x that far from home,
+it resets: heals (if `heal`), phase 0, parts repaired, back home, summons removed. `/encounter reset` does it by hand.
+
+## Respawn
+Only for bosses made with `/encounter place <boss>` (a spawner, saved with the world). When it dies the clock starts; it returns when `cooldown_seconds` have passed
+(`real_time` true counts real seconds, even with the server off; false counts game time) and at least `min_players` are within `radius` and `time_of_day` (any, day, night) fits.
+Negative or missing `cooldown_seconds` = never. It waits until its chunk is loaded and never loads one.
+
+## Loot
+`mode` `drop`: all entries are rolled once and fall at the boss. `per_player`: each player who hurt the boss (within 128 blocks) gets their own roll. `table` (optional) also runs a normal loot table. `xp` is experience.
+
+## Models
+- `vanilla`: `id` is a texture path (default zombie). `scale` sets size. No model files.
+- `geckolib`: `id` like `encounter:sample_geo` reads `assets/encounter/geo/entity/sample_geo.geo.json`, `textures/entity/sample_geo.png`,
+  `animations/entity/sample_geo.animation.json` (animations `idle` and `walk`). See `test_geo.json`.
+
+## Commands (operators)
+`/encounter list`, `spawn <boss>` (one-off), `place <boss>` (comes back by its respawn rules), `spawners`, `respawn <spawner>`, `unplace <spawner>`, `reset`, `kill` (removes bosses, no loot).

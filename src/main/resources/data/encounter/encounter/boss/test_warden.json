@@ -1,0 +1,69 @@
+{
+  "name": "Test Warden",
+  "health": 300,
+  "armor": 4,
+  "speed": 0.26,
+  "attack_damage": 10,
+  "model": { "type": "vanilla", "scale": 2.0 },
+  "bar": { "color": "purple", "style": "notched_10" },
+  "reset": { "radius": 48, "grace_ticks": 200, "heal": true },
+  "respawn": { "cooldown_seconds": 300, "real_time": true, "min_players": 0 },
+  "loot": {
+    "mode": "per_player",
+    "xp": 200,
+    "entries": [
+      { "item": "minecraft:diamond", "min": 2, "max": 5 },
+      { "item": "minecraft:netherite_scrap", "min": 1, "max": 2, "chance": 0.5 }
+    ]
+  },
+  "parts": [
+    { "id": "head", "size": [1.0, 1.0], "offset": [0, 3.4, 0], "multiplier": 2.5 },
+    { "id": "left_leg", "size": [0.9, 1.6], "offset": [-0.6, 0.8, 0], "hp": 40, "break_slow": 0.3,
+      "broken_multiplier": 1.5, "on_break_message": "The Warden's leg buckles!" },
+    { "id": "core", "size": [0.9, 0.9], "offset": [0, 2.4, 0], "multiplier": 3.0,
+      "exposed_in": ["meltdown"], "closed_multiplier": 0.1 }
+  ],
+  "phases": [
+    {
+      "id": "siege",
+      "hp_below": 100,
+      "ability_delay": 50,
+      "abilities": [
+        { "type": "aoe_circle", "radius": 5, "telegraph": 20, "damage": 8, "cooldown": 60 },
+        { "type": "projectile", "count": 3, "telegraph": 14, "speed": 1.4, "damage": 5, "cooldown": 50,
+          "projectile": { "particle": "minecraft:flame", "lifetime": 80, "explode_radius": 2 } },
+        { "type": "dash", "telegraph": 18, "speed": 1.6, "damage": 10, "cooldown": 80, "weight": 6 }
+      ]
+    },
+    {
+      "id": "overdrive",
+      "hp_below": 60,
+      "ability_delay": 35,
+      "bar_color": "red",
+      "message": "The Warden's armour tears away!",
+      "abilities": [
+        { "type": "shockwave", "radius": 7, "telegraph": 20, "damage": 9, "speed": 1.0 },
+        { "type": "beam", "radius": 16, "telegraph": 24, "damage": 10 },
+        { "type": "projectile", "count": 5, "telegraph": 12, "speed": 1.6, "damage": 5,
+          "projectile": { "particle": "minecraft:soul_fire_flame", "homing": 0.5 } },
+        { "type": "summon", "mob": "minecraft:zombie", "count": 3, "telegraph": 30, "cooldown": 200, "weight": 5 }
+      ]
+    },
+    {
+      "id": "meltdown",
+      "hp_below": 25,
+      "ability_delay": 25,
+      "bar_color": "pink",
+      "message": "Meltdown!",
+      "abilities": [
+        { "type": "leap", "radius": 6, "telegraph": 20, "damage": 14, "speed": 1.2, "at_target": true },
+        { "type": "pull", "radius": 14, "telegraph": 24, "speed": 0.9, "damage": 4 },
+        { "type": "effect", "radius": 10, "telegraph": 10,
+          "effect": { "id": "minecraft:slowness", "duration": 80, "amplifier": 1 } },
+        { "type": "shield", "telegraph": 6, "duration": 80, "amount": 0.7, "cooldown": 300, "weight": 3 },
+        { "type": "heal", "amount": 0.05, "telegraph": 30, "cooldown": 400, "weight": 2 },
+        { "type": "command", "command": "particle minecraft:explosion_emitter ~ ~1 ~", "telegraph": 0, "cooldown": 100, "weight": 3 }
+      ]
+    }
+  ]
+}

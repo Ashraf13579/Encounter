@@ -1,0 +1,34 @@
+package com.ashraf.encounter;
+
+import com.ashraf.encounter.boss.BossRegistry;
+import com.ashraf.encounter.command.EncounterCommands;
+import com.ashraf.encounter.core.EncounterEntities;
+import com.mojang.logging.LogUtils;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import org.slf4j.Logger;
+
+/**
+ * Encounter entry point (both sides). Every feature package registers itself from here with one call,
+ * so this class stays a short table of contents. Client-only setup lives in {@code client}.
+ */
+@Mod(Encounter.MOD_ID)
+public final class Encounter {
+    public static final String MOD_ID = "encounter";
+    public static final Logger LOG = LogUtils.getLogger();
+
+    public Encounter(IEventBus modBus, ModContainer container) {
+        LOG.info("Encounter {} loading", container.getModInfo().getVersion());
+        EncounterEntities.register(modBus);
+        BossRegistry.register();
+        com.ashraf.encounter.boss.BossSpawners.register();
+        EncounterCommands.register();
+    }
+
+    /** {@code encounter:<path>} */
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+    }
+}

@@ -1,0 +1,27 @@
+package com.ashraf.encounter.client;
+
+import com.ashraf.encounter.Encounter;
+import com.ashraf.encounter.core.EncounterEntities;
+import net.minecraft.client.renderer.entity.EntityRenderers;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+
+/** Client-only setup. Only this package touches client classes. */
+@EventBusSubscriber(modid = Encounter.MOD_ID, value = Dist.CLIENT)
+public final class EncounterClient {
+    private EncounterClient() {}
+
+    @SubscribeEvent
+    public static void setup(FMLClientSetupEvent event) {
+        if (DevShots.ENABLED) DevShots.register();   // dev only: -Dencounter.shots=true
+    }
+
+    @SubscribeEvent
+    public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(EncounterEntities.BOSS.get(), BossRenderer::new);
+        event.registerEntityRenderer(EncounterEntities.PROJECTILE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+    }
+}

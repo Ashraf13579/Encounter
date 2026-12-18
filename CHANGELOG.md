@@ -1,0 +1,16 @@
+# Encounter changelog
+
+## Next release (0.1.0, in development)
+- Bosses are defined in JSON: stats, model, boss bar, phases, abilities, hitboxes, loot, reset and respawn. Edit and `/reload`.
+- Thirteen abilities, each with a warning first: aoe_circle, shockwave, projectile, beam, pull, dash, leap, teleport, summon, effect, heal, shield, command.
+- Our own projectile (particle trail, gravity, homing, explosion); the vanilla fireball is still available.
+- Attacks never hurt the boss's own summons.
+- Boss bar colour and style per boss, and per phase.
+- Hitbox parts with weak points, armour, breakable parts and phase-only exposure.
+- A lost fight resets the boss (heal, phase 0, parts repaired, summons removed).
+- Placed bosses come back by rules: cooldown (real or game time), players nearby, day or night.
+- Loot: drop at the boss or a roll for every player who hurt it, plus normal loot tables.
+- Two model styles: a scaled vanilla humanoid, or GeckoLib files.
+- Commands: `/encounter list | spawn | place | spawners | respawn | unplace | reset | kill`.
+- Dash now really lunges (about speed x 10 blocks); pull really pulls even when it also damages.
+- A tool to try one ability on its own: `BossFight.force` (used by the dev ability lab, which checks all 13 abilities in the real game).
