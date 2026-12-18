@@ -92,7 +92,7 @@ ol.qs li{background:var(--surface);border:1px solid var(--line);padding:12px 14p
 <body>
 <div class="wrap">
   <header>
-    <div class="eyebrow">NeoForge 1.21.1 · Java 21 · 0.1 to 0.3 built</div>
+    <div class="eyebrow">NeoForge 1.21.1 · Java 21 · 0.1 to 0.4 built</div>
     <h1>Encounter Mod <span>brain map</span></h1>
     <p class="lede">Working title. A shared encounter layer for map makers: data-driven boss fights, party PvE, new PvP, quests and lore, with GUI editors. WMD and Fantasia plug in through optional bridges.</p>
   </header>
@@ -124,7 +124,7 @@ ol.qs li{background:var(--surface);border:1px solid var(--line);padding:12px 14p
     <ol class="qs" id="qs"></ol>
   </section>
 
-  <div class="note"><strong>Sources.</strong> Updated after 0.3 (18 Dec 2026) from CHANGE.md and docs/VERSION_0.2.md to 0.4.md. Fantasia is independent of Encounter. Fantasia D122 (drop duels, add found spell books) is proposed, not approved.</div>
+  <div class="note"><strong>Sources.</strong> Updated after 0.4 (18 Dec 2026) from CHANGE.md and docs/VERSION_0.2.md to 0.4.md. Fantasia is independent of Encounter. Fantasia D122 (drop duels, add found spell books) is proposed, not approved.</div>
 </div>
 
 <script>
@@ -142,7 +142,7 @@ const VERSIONS = [
   {v:'0.1', n:'Combat core',     d:'Done: JSON bosses, 13 abilities, hitboxes, reset, respawn, loot, models, hot reload, AI authoring'},
   {v:'0.2', n:'Parties + alignment', d:'Done: parties, scaling, shared kills, factions, fight events, two-player tests'},
   {v:'0.3', n:'Party II',        d:'Done: party screen (key O), party XP and levels 1-10, data-driven perks'},
-  {v:'0.4', n:'Boss tech',       d:'Climbing, hitboxes on bones, ability/phase/death animations, flying, boss music; Blender pipeline (done)'},
+  {v:'0.4', n:'Boss tech',       d:'Done: climbing, hitboxes on bones, fight-driven animations, glow, flying, boss music, Music Triggers bridge, Blender pipeline'},
   {v:'0.5', n:'First flagship',  d:'The biped knight-king, end to end, judged in game'},
   {v:'0.6', n:'Quests',          d:'Quest JSON, objectives, quest board, dialogue, party quests give party XP'},
   {v:'0.7', n:'Flagships 2 + 3', d:'Quadruped siege beast (climbing showcase), flyer'},
@@ -168,8 +168,8 @@ const IDEAS = [
  ['b9','boss','0.1','done','Command hook','Commands as abilities, on_enter and on part break.'],
  ['b10','boss','0.5','decided','Flagship 1: knight-king (biped)','First flagship, end to end.'],
  ['b12','boss','0.7','decided','Flagships 2 and 3','Quadruped siege beast, flyer.'],
- ['b13','boss','0.4','decided','Climbing on bosses','Grip points on bones, stamina, shake_off, climb-only weak points.'],
- ['b14','boss','0.4','decided','Hitboxes on animated bones','Weak points move with the animation.'],
+ ['b13','boss','0.4','done','Climbing on bosses','Grip points on bones, stamina, shake_off, climb-only weak points.'],
+ ['b14','boss','0.4','done','Hitboxes on animated bones','Weak points move with the animation.'],
  ['b15','boss','0.4','done','Blender pipeline','Kit, rig contracts, quality gates, silhouette test; biped knight template in game.'],
  ['b11','boss','later','idea','Validate commands at load','Typos in commands should show in /encounter errors.'],
  ['p1','party','0.2','done','Parties','Create, invite, accept, leave, kick, promote, disband; saved; max 6.'],
@@ -197,11 +197,12 @@ const IDEAS = [
  ['i5','integ','0.9','idea','Other mods\' mobs as models','Client-side proxy entity, allow list.'],
  ['f1','fx','0.1','done','Telegraph visuals','Rings, lines, sparks, all photographed in game.'],
  ['f2','fx','0.1','done','Vanilla and GeckoLib models','Chosen per boss.'],
- ['f3','fx','0.9','idea','Music layers per phase','One track, a layer per phase.'],
+ ['f3','fx','0.4','done','Boss music per phase','Built-in tracks per phase plus a Music Triggers bridge.'],
+ ['f5','fx','0.4','done','Fight-driven animations and glow','Windup/release, phase enter, death; glowmask layer.'],
  ['f4','fx','0.9','idea','Stage cinematics','Skippable shots at stage changes.']
 ];
 const QUESTIONS = [
- ['Q1','Push 0.3 and the Blender pipeline to GitHub?','Committed locally; 0.1 and 0.2 are pushed.'],
+ ['Q1','Push 0.4 to GitHub?','Committed locally; 0.1 to 0.3 are pushed.'],
  ['Q2','Knight-king look and story (0.5)?','Claude proposes from the biped template; Ashraf can redirect.']
 ];
 const STATUS = ['done','decided','idea','open','risk'];
