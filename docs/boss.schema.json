@@ -101,6 +101,7 @@
           "ability_delay": { "type": "integer", "minimum": 0, "maximum": 6000, "default": 40, "description": "Ticks between abilities (20 ticks = 1 second)." },
           "message": { "type": "string", "description": "Action-bar text for players within 64 blocks when the phase starts (not shown for the first phase)." },
           "bar_color": { "enum": ["pink", "blue", "red", "green", "yellow", "purple", "white"], "description": "Changes the boss bar colour for this phase." },
+          "on_enter": { "type": "array", "items": { "type": "string" }, "description": "Commands (no leading slash) run as the boss at its position when the phase starts; for the first phase, when the fight starts. Examples: playsound, title, particle, summon, effect give @a[distance=..30] minecraft:darkness 5." },
           "abilities": {
             "type": "array",
             "items": {
@@ -120,6 +121,7 @@
                 "targets": { "enum": ["players", "all"], "default": "players", "description": "all: also hurts other living things, never the boss's own summons." },
                 "amount": { "type": "number", "minimum": 0, "maximum": 1000, "default": 0.25, "description": "heal: fraction of max health. shield: fraction of damage removed." },
                 "duration": { "type": "integer", "minimum": 1, "maximum": 72000, "default": 100, "description": "shield length in ticks." },
+                "max_uses": { "type": "integer", "minimum": 0, "maximum": 1000, "default": 0, "description": "Above 0: the ability can run at most this many times in one fight (1 = once, for example a single heal). A lost fight resets the count. 0 = unlimited." },
                 "projectile": {
                   "type": "object", "additionalProperties": false,
                   "properties": {

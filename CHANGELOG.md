@@ -18,3 +18,4 @@
 - `/encounter errors` shows which boss files failed to load and why.
 - Model folder `encounter_models` with `/encounter_models reload`: change a boss's model, texture or animations and see it without restarting.
 - A JSON schema (`docs/boss.schema.json`) and a guide for writing bosses with ChatGPT or Claude (`docs/AI_BOSS_PROMPT.md`).
+- Abilities can be limited with `max_uses` (1 = once per fight, e.g. a single heal), and phases can run commands when they start with `on_enter`.

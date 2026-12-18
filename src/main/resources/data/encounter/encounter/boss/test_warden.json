@@ -58,13 +58,14 @@
       "ability_delay": 25,
       "bar_color": "pink",
       "message": "Meltdown!",
+      "on_enter": ["playsound minecraft:entity.generic.explode hostile @a ~ ~ ~ 2 0.6", "particle minecraft:explosion_emitter ~ ~1 ~"],
       "abilities": [
         { "type": "leap", "radius": 6, "telegraph": 20, "damage": 14, "speed": 1.2, "at_target": true },
         { "type": "pull", "radius": 14, "telegraph": 24, "speed": 0.9, "damage": 4 },
         { "type": "effect", "radius": 10, "telegraph": 10,
           "effect": { "id": "minecraft:slowness", "duration": 80, "amplifier": 1 } },
         { "type": "shield", "telegraph": 6, "duration": 80, "amount": 0.7, "cooldown": 300, "weight": 3 },
-        { "type": "heal", "amount": 0.05, "telegraph": 30, "cooldown": 400, "weight": 2 },
+        { "type": "heal", "amount": 0.05, "telegraph": 30, "cooldown": 400, "weight": 2, "max_uses": 1 },
         { "type": "command", "command": "particle minecraft:explosion_emitter ~ ~1 ~", "telegraph": 0, "cooldown": 100, "weight": 3 }
       ]
     }

@@ -208,6 +208,38 @@ public final class BossGameTests {
     }
 
     @GameTest(template = ARENA)
+    public static void maxUsesLimitsAnAbilityToOncePerFightAndResetRestoresIt(GameTestHelper h) {
+        BossDefinition d = parse("{\"name\":\"T\",\"health\":1000,\"reset\":{\"radius\":50,\"grace_ticks\":72000},\"phases\":[{\"id\":\"a\",\"ability_delay\":0,"
+                + "\"abilities\":[{\"type\":\"heal\",\"amount\":0.1,\"telegraph\":0,\"cooldown\":0,\"max_uses\":1}]}]}");
+        BossEntity boss = spawn(h, Encounter.id("uses_test"), d);
+        AbilityDef heal = d.phases().get(0).abilities().get(0);
+        boss.setHealth(500);
+        Pig target = h.spawn(EntityType.PIG, new BlockPos(1, 2, 1));
+        boss.setTarget(target);
+        h.runAfterDelay(60, () -> {
+            h.assertTrue(boss.getHealth() == 600, "the heal ran exactly once (500 + 10% of 1000), hp is " + boss.getHealth());
+            h.assertTrue(boss.fight().exhausted(heal) && boss.fight().usesOf(heal) == 1, "the fight counts one use");
+            boss.fight().resetFight(d, h.getLevel());
+            h.assertTrue(!boss.fight().exhausted(heal), "a lost fight resets the count");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA)
+    public static void onEnterCommandsRunWhenAPhaseStarts(GameTestHelper h) {
+        BossDefinition d = parse("{\"name\":\"T\",\"health\":100,\"phases\":[{\"id\":\"a\"},"
+                + "{\"id\":\"b\",\"hp_below\":50,\"on_enter\":[\"summon minecraft:pig ~ ~ ~\",\"summon minecraft:pig ~ ~ ~\"]}]}");
+        BossEntity boss = spawn(h, Encounter.id("enter_test"), d);
+        h.assertTrue(h.getLevel().getEntitiesOfClass(Pig.class, new AABB(boss.blockPosition()).inflate(6)).isEmpty(), "nothing yet in phase a");
+        boss.setHealth(40);
+        h.runAfterDelay(5, () -> {
+            int pigs = h.getLevel().getEntitiesOfClass(Pig.class, new AABB(boss.blockPosition()).inflate(6)).size();
+            h.assertTrue(pigs == 2, "entering phase b ran both commands, pigs: " + pigs);
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA)
     public static void summonSpawnsHelpers(GameTestHelper h) {
         BossEntity boss = spawnBoss(h, WARDEN);
         AbilityType.SUMMON.execute(ctx(h, boss, AbilityDef.basic("summon", 3, 1.0, 0.0)));

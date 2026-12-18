@@ -23,10 +23,11 @@ A phase can set `bar_color` to change colour when it starts.
 ## Phases
 - The first has `hp_below` 100, then falling values. A phase starts when health reaches its percent; a boss never goes back a phase.
 - `message` shows on the action bar of players within 64 blocks when the phase starts (not phase 0).
+- `on_enter`: a list of commands (no leading slash) run as the boss when the phase starts (for the first phase, when the fight starts): a sound, a particle burst, a title, a summon.
 - `ability_delay` is the pause between abilities. An ability's own `cooldown` also applies; the longer one wins. The same ability type never runs twice in a row when there is another choice. `weight` = pick chance.
 
 ## Abilities (13)
-Every ability has `type`, `telegraph` (warning ticks), `cooldown`, `weight`. Damage reaches **players only** unless `"targets": "all"`, and never the boss, its parts or anything it summoned.
+Every ability has `type`, `telegraph` (warning ticks), `cooldown`, `weight`, and optionally `max_uses` (above 0: at most that many times per fight; 1 = once; a lost fight resets the count). Damage reaches **players only** unless `"targets": "all"`, and never the boss, its parts or anything it summoned.
 
 | type | fields used | what it does |
 |---|---|---|

@@ -13,7 +13,7 @@ Format of an entry:
 - **Version in progress:** 0.1.0 (combat core). Not released.
 - **GitHub:** https://github.com/Ashraf13579/Encounter (branch `main`, first push `af280b4`, C16).
 - **Project path:** `C:\Users\Ashraf\Desktop\Encounter` (moved from `C:\Users\Ashraf\Encounter` on 2026-12-18).
-- **Tests:** 37 JUnit tests, 20 GameTests, all passing (C17 to C20). Real-client labs: abilities (13/13), aim, models (all PASS). Client harness runs completed without crashes (C11, C13). Ability lab: all 13 abilities PASS in the real client (C15).
+- **Tests:** 39 JUnit tests, 22 GameTests, all passing (C21). Real-client labs run together (`-DencounterScenes=all`): bosses, abilities (13/13), aim, models: all PASS, no errors in the log (C21). Client harness runs completed without crashes (C11, C13). Ability lab: all 13 abilities PASS in the real client (C15).
 - **Seen working in the real client (C13, C15):** boss bar colours per phase, hitbox parts, phase messages, vanilla scaled model, GeckoLib model, and all 13 abilities (warning, effect, aftermath; contact sheet `docs/ability_lab_contact_sheet.png`). Aiming with a real crosshair and a real attack (C17) and model hot reload (C18) also confirmed. **Not yet seen:** GeckoLib animation quality; a real in-game editor (not built).
 - **Next up:** see "Open work" at the bottom.
 
@@ -209,9 +209,21 @@ Format of an entry:
 - **Also:** `build.gradle` now lists `docs/examples`, the schema and the boss data as inputs of the `test` task, so unit tests that read those files are rerun when they change (a stale pass was possible).
 - **Lesson for the next session:** after editing tests with a script, compare the test COUNT (now 20 GameTests, 37 unit tests) as well as pass/fail.
 
+### C21 (2026-12-18) `max_uses`, `on_enter`, and the ability codec limit removed
+- **Files:** `boss/AbilityDef` (codec rebuilt), `boss/PhaseDef`, `boss/BossFight`, `docs/boss.schema.json`, `docs/BOSS_JSON.md`, `docs/AI_BOSS_PROMPT.md`, `data/.../test_warden.json`, tests.
+- **Why:** the blind test of the AI guide (C19) showed two real gaps: no way to make an ability run once per fight ("heals once") and no phase-start hook.
+- **What:**
+  - `max_uses` on an ability (0 = unlimited, 1 = once): counted per fight by object identity, skipped by the picker when used up (if every ability of the phase is used up the boss simply waits), reset by a lost fight. `BossFight.exhausted(def)` and `usesOf(def)` expose it. Forced abilities count too.
+  - `on_enter` on a phase: commands run as the boss when the phase starts; for the first phase when the fight starts (the first time it becomes engaged after spawn or reset).
+  - **The 16-field limit is gone:** `AbilityDef` is now built from two halves joined with `Codec.mapPair`, JSON still flat, 17 fields. New settings go into the second half. Unit test `abilityCodecRoundTripsAllSeventeenFields` round-trips every field.
+  - Sample `test_warden` uses both (meltdown phase: two `on_enter` commands, the heal has `max_uses: 1`). Schema, docs and the AI guide updated (the guide's old "no once-per-fight setting yet" note is replaced).
+- **Verified:** 39 unit tests, 22 GameTests (new: `maxUsesLimitsAnAbilityToOncePerFightAndResetRestoresIt` (500 hp + exactly one 10% heal = 600 over 60 ticks, then reset restores it), `onEnterCommandsRunWhenAPhaseStarts`). Real client, all scenes in one run (`-DencounterScenes=all`): 13/13 abilities PASS, aim PASS (17.5 / 7.0 / 0.7 / 7.0 / 7.0), nested parts PASS both ways, model hot reload PASS (1067 ms). The screenshot of phase 3 shows the `on_enter` explosion particles and the "Meltdown!" message.
+- **Not verified:** the `max_uses` loop test used a pig as target; a real player fight with `max_uses` was not run; `on_enter` for the first phase has no game test (only the code path is shared); commands that fail are silent (output is suppressed on purpose), so a typo in an `on_enter` command does nothing and shows no error.
+- **Idea, not built:** validate `on_enter` and ability commands when the boss file loads (parse them with the command dispatcher) so a typo shows in `/encounter errors`.
+
 ## Open work (keep this list current)
 
-0. Ability `max_uses` (once per fight) and phase `on_enter` commands (found by the blind test, C19). Needs a nested options object in `AbilityDef` (at the 16-field codec limit).
+0. (done in C21) ability `max_uses` and phase `on_enter`.
 
 1. (done in C17) aiming at hitbox parts with a real crosshair.
 2. IntelliJ: confirm Gradle sync and the generated run configs inside the IDE (C14: opened, sync not confirmed).

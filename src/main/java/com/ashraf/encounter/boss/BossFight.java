@@ -2,7 +2,9 @@ package com.ashraf.encounter.boss;
 
 import com.ashraf.encounter.boss.ability.AbilityContext;
 import com.ashraf.encounter.boss.ability.AbilityType;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,6 +40,8 @@ public final class BossFight {
 
     private boolean engaged;
     private int idleTicks;
+    /** How many times each ability object has run in this fight (identity, not equality: two identical-looking abilities are separate). */
+    private final Map<AbilityDef, Integer> uses = new IdentityHashMap<>();
 
     BossFight(BossEntity boss) {
         this.boss = boss;
@@ -49,8 +53,28 @@ public final class BossFight {
 
     /** Marks the fight as started; normally set when the boss gets a target with a player in range. */
     public void engage() {
+        boolean starting = !engaged;
         engaged = true;
         idleTicks = 0;
+        BossDefinition d = boss.definition();
+        if (starting && d != null && boss.phaseIndex() == 0) runOnEnter(d.phases().get(0));
+    }
+
+    /** True when {@code max_uses} says this ability has run enough times in this fight. */
+    public boolean exhausted(AbilityDef a) {
+        return a.maxUses() > 0 && uses.getOrDefault(a, 0) >= a.maxUses();
+    }
+
+    public int usesOf(AbilityDef a) {
+        return uses.getOrDefault(a, 0);
+    }
+
+    private void runOnEnter(PhaseDef phase) {
+        if (phase.onEnter().isEmpty() || !(boss.level() instanceof ServerLevel sl) || sl.getServer() == null) return;
+        var source = boss.createCommandSourceStack().withPermission(2).withSuppressedOutput();
+        for (String cmd : phase.onEnter()) {
+            if (!cmd.isBlank()) sl.getServer().getCommands().performPrefixedCommand(source, cmd);
+        }
     }
 
     /** A lunge along {@code dir}: the speed is held for about 10 ticks (friction would stop it after 3 or 4 blocks), so it covers about speed x 10 blocks. */
@@ -92,6 +116,7 @@ public final class BossFight {
         clearAbility();
         abilityDelay = 20;
         PhaseDef p = d.phases().get(phase);
+        runOnEnter(p);
         boss.applyBar(p.barColor().isEmpty() ? d.bar().color() : p.barColor());
         if (phase > 0 && !p.message().isBlank() && boss.level() instanceof ServerLevel sl) {
             for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, boss.getBoundingBox().inflate(64))) {
@@ -114,6 +139,7 @@ public final class BossFight {
                 telegraphLeft--;
             } else {
                 type.execute(context);
+                uses.merge(active, 1, Integer::sum);
                 abilityDelay = Math.max(active.cooldown(), phase.abilityDelay());
                 last = type;
                 clearAbility();
@@ -148,16 +174,18 @@ public final class BossFight {
 
     /** Weighted pick that never repeats the same ability type twice in a row when there is a choice. */
     private AbilityDef pick(List<AbilityDef> list) {
+        List<AbilityDef> usable = list.stream().filter(a -> !exhausted(a)).toList();
+        if (usable.isEmpty()) return null;
         int total = 0;
-        for (AbilityDef a : list) if (list.size() == 1 || AbilityType.byName(a.type()) != last) total += a.weight();
-        if (total <= 0) return list.get(0);
+        for (AbilityDef a : usable) if (usable.size() == 1 || AbilityType.byName(a.type()) != last) total += a.weight();
+        if (total <= 0) return usable.get(0);
         int roll = boss.getRandom().nextInt(total);
-        for (AbilityDef a : list) {
-            if (list.size() > 1 && AbilityType.byName(a.type()) == last) continue;
+        for (AbilityDef a : usable) {
+            if (usable.size() > 1 && AbilityType.byName(a.type()) == last) continue;
             roll -= a.weight();
             if (roll < 0) return a;
         }
-        return list.get(0);
+        return usable.get(0);
     }
 
     private void tickDash(ServerLevel level) {
@@ -217,6 +245,7 @@ public final class BossFight {
         idleTicks = 0;
         abilityDelay = 60;
         last = null;
+        uses.clear();
         boss.setTarget(null);
         boss.resetParts();
         boss.clearParticipants();

@@ -123,4 +123,22 @@ class BossDefinitionTest {
         assertTrue(parse(M + "\"phases\":[{\"id\":\"a\"}]}").result().get().bodyHittable());
         assertTrue(!parse(M + "\"body_hittable\":false,\"phases\":[{\"id\":\"a\"}]}").result().get().bodyHittable());
     }
+
+    @Test void maxUsesAndOnEnterParse() {
+        var r = parse(M + "\"phases\":[{\"id\":\"a\",\"on_enter\":[\"say hi\",\"particle minecraft:flame ~ ~ ~\"],\"abilities\":[{\"type\":\"heal\",\"max_uses\":1}]}]}");
+        assertTrue(r.result().isPresent(), () -> r.error().toString());
+        assertEquals(1, r.result().get().phases().get(0).abilities().get(0).maxUses());
+        assertEquals(2, r.result().get().phases().get(0).onEnter().size());
+        assertEquals(0, parse(M + "\"phases\":[{\"id\":\"a\",\"abilities\":[{\"type\":\"heal\"}]}]}").result().get().phases().get(0).abilities().get(0).maxUses(), "unlimited by default");
+    }
+
+    @Test void abilityCodecRoundTripsAllSeventeenFields() {
+        var full = AbilityDef.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"type\":\"projectile\",\"cooldown\":7,\"telegraph\":8,\"weight\":9,\"damage\":10,\"radius\":11,\"speed\":1.5,\"count\":3,"
+                + "\"mob\":\"minecraft:husk\",\"command\":\"say x\",\"at_target\":true,\"targets\":\"all\",\"projectile\":{\"kind\":\"fireball\"},"
+                + "\"effect\":{\"id\":\"minecraft:weakness\"},\"amount\":0.5,\"duration\":20,\"max_uses\":4}")).result().orElseThrow();
+        var again = AbilityDef.CODEC.encodeStart(JsonOps.INSTANCE, full).result().orElseThrow();
+        assertEquals(full, AbilityDef.CODEC.parse(JsonOps.INSTANCE, again).result().orElseThrow());
+        assertEquals(4, full.maxUses());
+        assertEquals("minecraft:husk", full.mob());
+    }
 }
