@@ -8,9 +8,14 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** A boss as map makers write it: {@code data/<ns>/encounter/boss/<name>.json}. */
+/**
+ * A boss as map makers write it: {@code data/<ns>/encounter/boss/<name>.json}.
+ * {@code body_hittable} false makes the main body box invisible to crosshairs and arrows, so only the hitbox parts can be aimed at
+ * (needed when weak points sit inside the body: the body box is bigger and would always be hit first). Area damage, commands and
+ * explosions still hurt the boss.
+ */
 public record BossDefinition(String name, double health, double armor, double speed, double attackDamage,
-                             double followRange, double bodyMultiplier, ModelDef model, BarDef bar, List<PartDef> parts,
+                             double followRange, double bodyMultiplier, boolean bodyHittable, ModelDef model, BarDef bar, List<PartDef> parts,
                              ResetDef reset, RespawnDef respawn, LootDef loot, List<PhaseDef> phases) {
 
     /** Hitbox slots per boss: the entity reserves this many part ids when it is created, on both sides. */
@@ -24,6 +29,7 @@ public record BossDefinition(String name, double health, double armor, double sp
             Codec.doubleRange(0, 1000).optionalFieldOf("attack_damage", 8.0).forGetter(BossDefinition::attackDamage),
             Codec.doubleRange(8, 128).optionalFieldOf("follow_range", 40.0).forGetter(BossDefinition::followRange),
             Codec.doubleRange(0, 100).optionalFieldOf("body_multiplier", 1.0).forGetter(BossDefinition::bodyMultiplier),
+            Codec.BOOL.optionalFieldOf("body_hittable", true).forGetter(BossDefinition::bodyHittable),
             ModelDef.CODEC.optionalFieldOf("model", ModelDef.DEFAULT).forGetter(BossDefinition::model),
             BarDef.CODEC.optionalFieldOf("bar", BarDef.DEFAULT).forGetter(BossDefinition::bar),
             PartDef.CODEC.listOf().optionalFieldOf("parts", List.of()).forGetter(BossDefinition::parts),

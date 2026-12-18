@@ -149,7 +149,7 @@ public final class BossGameTests {
     public static void customProjectileHurtsStrangersButNotTheBossSide(GameTestHelper h) {
         BossEntity boss = spawnBoss(h, WARDEN);
         Pig stranger = h.spawn(EntityType.PIG, new BlockPos(4, 2, 6));
-        Zombie minion = h.spawn(EntityType.ZOMBIE, new BlockPos(2, 2, 4));
+        Pig minion = h.spawn(EntityType.PIG, new BlockPos(2, 2, 4));   // a pig: a zombie in the open arena can burn in daylight and fail this test for the wrong reason
         Allies.markMinion(boss, minion);
         BossProjectile shot = EncounterEntities.PROJECTILE.get().create(h.getLevel());
         shot.configure(boss, ProjectileDef.DEFAULT, 5.0, new Vec3(0, 0, 0.5));
@@ -182,14 +182,29 @@ public final class BossGameTests {
     public static void pullDragsVictimsTowardTheBossEvenWhenItHurtsThem(GameTestHelper h) {
         BossEntity boss = spawnBoss(h, WARDEN);
         Pig pig = h.spawn(EntityType.PIG, new BlockPos(4, 2, 0));
-        double before = pig.position().distanceTo(boss.position());
+        float hp = pig.getHealth();
         AbilityDef pull = AbilityDef.basic("pull", 1, 12.0, 2.0).withTargets("all").withSpeed(0.9);
         AbilityType.PULL.execute(ctx(h, boss, pull));
-        h.runAfterDelay(12, () -> {
-            double after = pig.position().distanceTo(boss.position());
-            h.assertTrue(before - after > 1.5, "the pig was pulled at least 1.5 blocks closer (damage knockback must not cancel it), " + before + " -> " + after);
-            h.succeed();
-        });
+        // Checked right after the pull, before any tick: a hurt pig panics and runs off, so waiting made this test flaky.
+        // The old bug (velocity set, then damage knockback applied on top) left about 0.05 toward the boss; the fix leaves about 0.9.
+        Vec3 toBoss = boss.position().subtract(pig.position()).multiply(1, 0, 1).normalize();
+        double speedTowardBoss = pig.getDeltaMovement().multiply(1, 0, 1).dot(toBoss);
+        h.assertTrue(pig.getHealth() < hp, "the pull also damaged the pig");
+        h.assertTrue(speedTowardBoss > 0.5, "the pig leaves the pull moving toward the boss at more than 0.5 blocks/tick (damage knockback must not cancel it), got " + speedTowardBoss);
+        h.succeed();
+    }
+
+    @GameTest(template = ARENA)
+    public static void bodyHittableFalseLetsCrosshairsPassThroughTheBody(GameTestHelper h) {
+        BossDefinition solid = parse("{\"name\":\"T\",\"health\":100,\"phases\":[{\"id\":\"a\"}]}");
+        BossDefinition ghost = parse("{\"name\":\"T\",\"health\":100,\"body_hittable\":false,\"phases\":[{\"id\":\"a\"}]}");
+        h.assertTrue(spawn(h, Encounter.id("solid_body"), solid).isPickable(), "by default the body can be aimed at");
+        BossEntity b = spawn(h, Encounter.id("ghost_body"), ghost);
+        h.assertTrue(!b.isPickable(), "body_hittable false: the body is skipped by crosshairs");
+        float hp = b.getHealth();
+        b.hurt(h.getLevel().damageSources().generic(), 5);
+        h.assertTrue(b.getHealth() < hp, "area damage and commands still hurt a body that cannot be aimed at");
+        h.succeed();
     }
 
     @GameTest(template = ARENA)

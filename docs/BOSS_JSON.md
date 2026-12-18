@@ -1,7 +1,7 @@
 # Boss definition format (v0.1)
 
 File: `data/<namespace>/encounter/boss/<name>.json`. Boss id is `<namespace>:<name>`. `/reload` picks up edits. See `test_warden.json` for every feature.
-A wrong file is skipped and the exact problem is written to the server log.
+A wrong file is skipped; the exact problem is in the server log and `/encounter errors` shows it in game. Machine-readable format: `docs/boss.schema.json`. Writing bosses with an AI: `docs/AI_BOSS_PROMPT.md`.
 
 ```json
 {
@@ -52,6 +52,10 @@ Each part is a box on the boss. Hits on it count against the boss, times `multip
 from the boss's feet to the centre of the box, in world blocks (so it does not shrink or grow with the model scale); the offset turns with the boss. The body itself uses `body_multiplier`.
 - `hp` above 0 makes it breakable: after that much damage it breaks, uses `broken_multiplier`, slows the boss by `break_slow` (0 to 1), shows `on_break_message` and runs `on_break_command`. A reset repairs it.
 - `exposed_in`: phase ids where the part is open. In other phases it uses `closed_multiplier` (default 0.25). Empty list = always open.
+- **Aiming:** crosshairs, arrows and our projectiles hit the NEAREST box along the line. Two things follow (both checked in the real game):
+  1. A part nested inside the main body box can never be aimed at, because the body box is hit first. Set **`"body_hittable": false`** and the body box is skipped, so only parts can be aimed at (area damage, commands and explosions still hurt the boss). Then cover the whole boss with parts (a torso part with multiplier 1.0, legs, head).
+  2. Parts that overlap along the line of sight shadow each other. Keep boxes apart, and make a weak point that must be reachable stick out from the body (for example a core at z +0.7).
+- A sword's sweep attack also hits the main body for 1.0 whatever the parts say (vanilla behaviour, same for the Ender Dragon).
 
 ## Wipe and reset
 Once the boss has a target, if no living player is within `reset.radius` of its home for `grace_ticks` (everyone died or ran), or the boss is pulled 1.5 x that far from home,
@@ -66,9 +70,10 @@ Negative or missing `cooldown_seconds` = never. It waits until its chunk is load
 `mode` `drop`: all entries are rolled once and fall at the boss. `per_player`: each player who hurt the boss (within 128 blocks) gets their own roll. `table` (optional) also runs a normal loot table. `xp` is experience.
 
 ## Models
+- **Model folder:** `encounter_models` in the game folder is an always-on resource pack made by the mod. Put (or overwrite) `assets/<ns>/geo/entity/<id>.geo.json`, `textures/entity/<id>.png`, `animations/entity/<id>.animation.json` there and run `/encounter_models reload` (client command, same as F3+T, about 1 second). Living bosses change look; no restart. `/encounter_models folder` prints the path.
 - `vanilla`: `id` is a texture path (default zombie). `scale` sets size. No model files.
 - `geckolib`: `id` like `encounter:sample_geo` reads `assets/encounter/geo/entity/sample_geo.geo.json`, `textures/entity/sample_geo.png`,
   `animations/entity/sample_geo.animation.json` (animations `idle` and `walk`). See `test_geo.json`.
 
 ## Commands (operators)
-`/encounter list`, `spawn <boss>` (one-off), `place <boss>` (comes back by its respawn rules), `spawners`, `respawn <spawner>`, `unplace <spawner>`, `reset`, `kill` (removes bosses, no loot).
+`/encounter list`, `errors` (boss files that failed to load and why), `spawn <boss>` (one-off), `place <boss>` (comes back by its respawn rules), `spawners`, `respawn <spawner>`, `unplace <spawner>`, `reset`, `kill` (removes bosses, no loot).

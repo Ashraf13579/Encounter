@@ -53,6 +53,9 @@ dependencies {
 
 tasks.named('test', Test) {
     useJUnitPlatform()
+    // AuthoringDocsTest reads these files: rerun the tests when they change
+    inputs.files(fileTree('docs/examples'), file('docs/boss.schema.json'))
+    inputs.files(fileTree('src/main/resources/data'))
 }
 
 tasks.withType(ProcessResources).configureEach {

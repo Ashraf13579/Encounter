@@ -9,6 +9,7 @@ import com.ashraf.encounter.boss.BossRegistry;
 import com.ashraf.encounter.core.EncounterEntities;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -45,11 +46,15 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 /**
  * DEV ONLY. Active with {@code -Dencounter.shots=true} (see tools/shots.init.gradle). It creates a flat world and then, depending on
- * {@code -Dencounter.scenes} ({@code all}, {@code bosses} or {@code abilities}):
+ * {@code -Dencounter.scenes} ({@code all}, {@code bosses}, {@code abilities}, {@code aim} or {@code models}):
  * <ul>
  * <li>bosses: spawns the sample bosses, pushes the warden through its phases and saves screenshots with hitboxes shown;</li>
  * <li>abilities: the ability lab. It forces each of the 13 abilities on a lab boss, one at a time, photographs the warning, the hit
  * and the aftermath from the side, and checks the effect itself ({@code [Abilities] RESULT <type> PASS|FAIL ...}).</li>
+ * <li>aim: the aiming lab. The real crosshair is pointed at each hitbox part of the warden and the player really attacks; it checks which entity
+ * the crosshair picks and the damage multiplier that arrives ({@code [Aim] RESULT});</li>
+ * <li>models: the model hot-reload spike. It changes the golem's texture and model in the {@code encounter_models} folder, reloads resources while the
+ * game runs and compares screenshots before, after and after undoing ({@code [Models] RESULT}).</li>
  * </ul>
  * Screenshots go to {@code screenshots/encounter_*.png}; {@code [Shots]} and {@code [Abilities]} lines log what server and client see. Then it quits.
  */
@@ -127,6 +132,8 @@ final class DevShots {
         t += 10;
         if (SCENES.equals("all") || SCENES.equals("bosses")) t = bossScenes(mc, t);
         if (SCENES.equals("all") || SCENES.equals("abilities")) t = abilityLab(mc, t);
+        if (SCENES.equals("all") || SCENES.equals("aim")) t = aimLab(mc, t);
+        if (SCENES.equals("all") || SCENES.equals("models")) t = modelLab(mc, t);
         at(t + 10, () -> {
             Encounter.LOG.info("[Shots] done, quitting");
             mc.stop();
@@ -211,7 +218,14 @@ final class DevShots {
     private static volatile Vec3 playerBefore = Vec3.ZERO, bossBefore = Vec3.ZERO;
     private static volatile float bossHpBefore;
 
+    private static final List<Float> AIM_HITS = new CopyOnWriteArrayList<>();
+
     private static void onDamage(LivingIncomingDamageEvent e) {
+        if (e.getEntity() instanceof BossEntity && e.getSource().getEntity() instanceof ServerPlayer sp) {
+            AIM_HITS.add(e.getAmount());
+            Encounter.LOG.info("[Aim] server saw a player hit: amount {} (attack attribute {}, charge {}, held {})", e.getAmount(),
+                    sp.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE), sp.getAttackStrengthScale(0), sp.getMainHandItem());
+        }
         if (labType.isEmpty() || !(e.getEntity() instanceof ServerPlayer)) return;
         if (e.getSource().getEntity() instanceof BossEntity) HITS.add(String.format("%.1f", e.getAmount()));
     }
@@ -343,6 +357,234 @@ final class DevShots {
         List<Entity> gone = new ArrayList<>();
         for (Entity e : level.getAllEntities()) if (e != null && !(e instanceof ServerPlayer)) gone.add(e);
         gone.forEach(Entity::discard);
+    }
+
+    // ---- the aiming lab: a real crosshair, a real attack ----
+
+    /** {@code aimUp} moves the aim point up from the box centre (a real player aims at the visible top of a head, not through the torso below it). */
+    private record AimTarget(String name, int slot, double expectedMultiplier, double aimUp) {}
+
+    private static final String NESTED = "{\"name\":\"Nested\",\"health\":1000,\"body_hittable\":%s,\"parts\":[{\"id\":\"head\",\"size\":[0.4,0.4],\"offset\":[0,1.5,0]}],\"phases\":[{\"id\":\"a\"}]}";
+
+    private static int aimLab(Minecraft mc, int t) {
+        List<AimTarget> targets = List.of(new AimTarget("head", 0, 2.5, 0.35), new AimTarget("torso", 1, 1.0, 0.65), new AimTarget("core_closed", 2, 0.1, 0.0),
+                new AimTarget("left_leg", 3, 1.0, 0.0), new AimTarget("right_leg", 4, 1.0, 0.0));
+        List<Double> dealt = new CopyOnWriteArrayList<>();
+        List<String> picks = new CopyOnWriteArrayList<>();
+        ResourceLocation wardenId = Encounter.id("test_warden");
+        at(t, () -> {
+            unlook(mc);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            AIM_HITS.clear();
+            Encounter.LOG.info("[Aim] lab start");
+            server(mc, (level, p) -> {
+                clearWorld(level);
+                p.removeAllEffects();
+                p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100000, 4, false, false));
+                p.teleportTo(level, 0.5, groundY, 0.5, 0f, 0f);
+                p.setGameMode(GameType.SURVIVAL);
+                p.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+                p.getInventory().selected = 0;
+                p.containerMenu.broadcastChanges();
+                Encounter.LOG.info("[Aim] player holds {}", p.getMainHandItem());
+                BossEntity b = EncounterEntities.BOSS.get().create(level);
+                b.moveTo(0.5, groundY, 2.6, 180f, 0);
+                b.setDefinition(wardenId);
+                b.setHome(b.blockPosition());
+                b.setNoAi(true);
+                b.setYBodyRot(180f);   // a mob without AI never turns its body, and the parts follow the body
+                b.setYHeadRot(180f);
+                level.addFreshEntity(b);
+            });
+        });
+        t += 40;
+        for (AimTarget target : targets) {
+            int s = t;
+            at(s, () -> aimAt(mc, target.slot(), target.aimUp()));
+            at(s + 5, () -> {
+                Entity picked = mc.crosshairPickEntity;
+                String what = picked == null ? "nothing" : picked instanceof com.ashraf.encounter.boss.BossPart bp ? "BossPart slot" + bp.slot : picked.getClass().getSimpleName();
+                boolean ok = picked instanceof com.ashraf.encounter.boss.BossPart bp && bp.slot == target.slot();
+                picks.add(target.name() + (ok ? " ok" : " WRONG(" + what + ")"));
+                Encounter.LOG.info("[Aim] crosshair on {}: picked {}", target.name(), what);
+                if (ok) {
+                    int before = AIM_HITS.size();
+                    mc.gameMode.attack(mc.player, picked);
+                    mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                    at(clock + 4, () -> {
+                        if (AIM_HITS.size() > before) dealt.add((double) AIM_HITS.get(before));   // the first event is the real hit; a sword's sweep adds a 1.0 hit on the body right after
+                        else dealt.add(-1.0);
+                    });
+                } else dealt.add(-1.0);
+            });
+            at(s + 8, () -> shot(mc, "aim_" + target.name()));
+            t = s + 30;   // wait so the sword is fully charged for the next hit
+        }
+        at(t, () -> {
+            String fail = null;
+            double torso = dealt.size() > 1 ? dealt.get(1) : -1;
+            for (int i = 0; i < targets.size() && fail == null; i++) {
+                double got = dealt.size() > i ? dealt.get(i) : -1;
+                if (got < 0) fail = targets.get(i).name() + ": no hit arrived (" + picks + ")";
+                else if (torso > 0 && Math.abs(got / torso - targets.get(i).expectedMultiplier()) > 0.06 * Math.max(1, targets.get(i).expectedMultiplier()))
+                    fail = targets.get(i).name() + ": damage " + got + " vs torso " + torso + " is x" + String.format("%.2f", got / torso) + ", expected x" + targets.get(i).expectedMultiplier();
+            }
+            Encounter.LOG.info("[Aim] RESULT part aiming {} (damage dealt {}, picks {})", fail == null ? "PASS" : "FAIL - " + fail, dealt, picks);
+        });
+        t += 5;
+        // the nested case: a part fully inside the body box. With a hittable body the crosshair hits the body; with body_hittable false it hits the part.
+        for (boolean hittable : new boolean[] {true, false}) {
+            ResourceLocation id = Encounter.id("nested_" + hittable);
+            BossDefinition def = BossDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(String.format(NESTED, hittable))).getOrThrow(IllegalStateException::new);
+            int s = t;
+            at(s, () -> {
+                BossRegistry.putForTest(id, def);
+                server(mc, (level, p) -> {
+                    clearWorld(level);
+                    p.teleportTo(level, 0.5, groundY, 0.5, 0f, 0f);
+                    BossEntity b = EncounterEntities.BOSS.get().create(level);
+                    b.moveTo(0.5, groundY, 2.2, 180f, 0);
+                    b.setDefinition(id);
+                    b.setNoAi(true);
+                    b.setYBodyRot(180f);
+                    b.setYHeadRot(180f);
+                    level.addFreshEntity(b);
+                });
+            });
+            at(s + 30, () -> aimAt(mc, 0, 0.0));
+            at(s + 36, () -> {
+                Entity picked = mc.crosshairPickEntity;
+                boolean part = picked instanceof com.ashraf.encounter.boss.BossPart;
+                boolean pass = part == !hittable;
+                Encounter.LOG.info("[Aim] RESULT nested part, body_hittable={}: crosshair picked {} {}", hittable,
+                        picked == null ? "nothing" : picked instanceof com.ashraf.encounter.boss.BossPart ? "the part" : "the body", pass ? "PASS" : "FAIL");
+                shot(mc, "aim_nested_body_hittable_" + hittable);
+            });
+            t = s + 50;
+        }
+        return t;
+    }
+
+    /** Points the player's view at the centre of a hitbox part of the nearest boss, as the real mouse would. */
+    private static void aimAt(Minecraft mc, int slot, double up) {
+        if (mc.level == null || mc.player == null) return;
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (e instanceof BossEntity b && b.getParts()[slot] instanceof com.ashraf.encounter.boss.BossPart part && part.isActive()) {
+                Vec3 centre = part.getBoundingBox().getCenter().add(0, up, 0);
+                Vec3 d = centre.subtract(mc.player.getEyePosition());
+                float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+                float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+                mc.player.setYRot(yaw);
+                mc.player.setXRot(pitch);
+                mc.player.yRotO = yaw;
+                mc.player.xRotO = pitch;
+                mc.player.setYHeadRot(yaw);
+                return;
+            }
+        }
+    }
+
+    // ---- the model hot-reload spike ----
+
+    private static volatile long reloadMs = -1;
+
+    private static int modelLab(Minecraft mc, int t) {
+        Path root = ModelPack.folder().resolve("assets/encounter");
+        Path tex = root.resolve("textures/entity/sample_geo.png"), geo = root.resolve("geo/entity/sample_geo.geo.json");
+        int s = t;
+        at(s, () -> {
+            Encounter.LOG.info("[Models] lab start, model folder {}", ModelPack.folder());
+            deleteQuietly(tex);
+            deleteQuietly(geo);
+            server(mc, (level, p) -> {
+                clearWorld(level);
+                p.teleportTo(level, 0.5, groundY, 0.5, 0f, 0f);
+                BossEntity b = EncounterEntities.BOSS.get().create(level);
+                b.moveTo(0.5, groundY, 3.4, 180f, 0);
+                b.setDefinition(Encounter.id("test_geo"));
+                b.setNoAi(true);
+                level.addFreshEntity(b);
+            });
+            look(mc, new Vec3(3.2, groundY + 2.2, 0.8), new Vec3(0.5, groundY + 1.5, 3.4));
+        });
+        at(s + 50, () -> shot(mc, "models_A_before"));
+        // change files while the game runs, then reload
+        at(s + 55, () -> {
+            writeOverrides(tex, geo);
+            startReload(mc, "after writing a new texture and model");
+        });
+        at(s + 55 + 220, () -> shot(mc, "models_B_changed"));
+        at(s + 55 + 224, () -> Encounter.LOG.info("[Models] first reload took {} ms", reloadMs));
+        at(s + 55 + 230, () -> {
+            deleteQuietly(tex);
+            deleteQuietly(geo);
+            startReload(mc, "after removing the files again");
+        });
+        at(s + 55 + 450, () -> shot(mc, "models_C_restored"));
+        at(s + 55 + 490, () -> {
+            try {
+                Path dir = mc.gameDirectory.toPath().resolve("screenshots");
+                var a = javax.imageio.ImageIO.read(dir.resolve("encounter_models_A_before.png").toFile());
+                var b = javax.imageio.ImageIO.read(dir.resolve("encounter_models_B_changed.png").toFile());
+                var c = javax.imageio.ImageIO.read(dir.resolve("encounter_models_C_restored.png").toFile());
+                int ab = diff(a, b), ac = diff(a, c);
+                boolean pass = ab > 3000 && ac < ab / 4 && reloadMs >= 0;
+                Encounter.LOG.info("[Models] RESULT hot reload {} (pixels changed before->after {}, before->restored {}, reload {} ms)", pass ? "PASS" : "FAIL", ab, ac, reloadMs);
+            } catch (Exception ex) {
+                Encounter.LOG.info("[Models] RESULT hot reload FAIL - {}", ex.toString());
+            }
+        });
+        return s + 55 + 520;
+    }
+
+    private static void startReload(Minecraft mc, String why) {
+        long t0 = System.currentTimeMillis();
+        reloadMs = -1;
+        Encounter.LOG.info("[Models] reload start ({})", why);
+        ModelPack.reload().thenRun(() -> {
+            reloadMs = System.currentTimeMillis() - t0;
+            Encounter.LOG.info("[Models] reload finished in {} ms", reloadMs);
+        });
+    }
+
+    private static void writeOverrides(Path tex, Path geo) {
+        try {
+            java.nio.file.Files.createDirectories(tex.getParent());
+            java.nio.file.Files.createDirectories(geo.getParent());
+            var img = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) img.setRGB(x, y, ((x / 4 + y / 4) % 2 == 0) ? 0xFFE8742A : 0xFFB02020);
+            javax.imageio.ImageIO.write(img, "png", tex.toFile());
+            String original;
+            try (var in = DevShots.class.getResourceAsStream("/assets/encounter/geo/entity/sample_geo.geo.json")) {
+                original = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+            String changed = original.replace("\"origin\": [-6, 12, -3], \"size\": [12, 12, 6]", "\"origin\": [-10, 12, -5], \"size\": [20, 16, 10]");
+            if (changed.equals(original)) Encounter.LOG.warn("[Models] the model text to change was not found");
+            java.nio.file.Files.writeString(geo, changed);
+        } catch (java.io.IOException e) {
+            Encounter.LOG.warn("[Models] could not write the override files: {}", e.toString());
+        }
+    }
+
+    private static void deleteQuietly(Path p) {
+        try {
+            java.nio.file.Files.deleteIfExists(p);
+        } catch (java.io.IOException ignored) {
+            // the next step reports a missing change
+        }
+    }
+
+    /** Number of pixels that differ clearly between two screenshots (the top 60 px with the boss bar are skipped). */
+    private static int diff(java.awt.image.BufferedImage a, java.awt.image.BufferedImage b) {
+        int n = 0;
+        for (int y = 60; y < Math.min(a.getHeight(), b.getHeight()); y++) {
+            for (int x = 0; x < Math.min(a.getWidth(), b.getWidth()); x++) {
+                int p = a.getRGB(x, y), q = b.getRGB(x, y);
+                int d = Math.abs(((p >> 16) & 255) - ((q >> 16) & 255)) + Math.abs(((p >> 8) & 255) - ((q >> 8) & 255)) + Math.abs((p & 255) - (q & 255));
+                if (d > 60) n++;
+            }
+        }
+        return n;
     }
 
     // ---- helpers ----

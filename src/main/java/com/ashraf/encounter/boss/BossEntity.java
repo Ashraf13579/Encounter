@@ -52,6 +52,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     private static final EntityDataAccessor<String> MODEL_TYPE = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> MODEL_ID = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> PHASE = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> BODY_PICKABLE = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<String> PARTS = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.STRING);
     private static final ResourceLocation BREAK_SLOW = Encounter.id("part_break_slow");
 
@@ -93,6 +94,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         builder.define(MODEL_ID, ModelDef.DEFAULT.id());
         builder.define(PHASE, 0);
         builder.define(PARTS, "");
+        builder.define(BODY_PICKABLE, true);
     }
 
     @Override
@@ -121,6 +123,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         entityData.set(MODEL_TYPE, d.model().type());
         entityData.set(MODEL_ID, d.model().id());
         entityData.set(PARTS, PartLayout.format(d.parts()));
+        entityData.set(BODY_PICKABLE, d.bodyHittable());
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(d.health());
         getAttribute(Attributes.ARMOR).setBaseValue(d.armor());
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(d.speed());
@@ -402,6 +405,10 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public boolean removeWhenFarAway(double distance) { return false; }
+
+    /** With {@code body_hittable: false} the main box is skipped by crosshairs and arrows, so hitbox parts inside it can be aimed at. */
+    @Override
+    public boolean isPickable() { return entityData.get(BODY_PICKABLE) && super.isPickable(); }
 
     // ---- GeckoLib ----
 

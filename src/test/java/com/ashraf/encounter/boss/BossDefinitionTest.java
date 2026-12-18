@@ -118,4 +118,9 @@ class BossDefinitionTest {
     @Test void badTargetsIsRejected() {
         assertTrue(parse(M + "\"phases\":[{\"id\":\"a\",\"abilities\":[{\"type\":\"aoe_circle\",\"targets\":\"everyone\"}]}]}").error().isPresent());
     }
+
+    @Test void bodyHittableDefaultsToTrueAndCanBeTurnedOff() {
+        assertTrue(parse(M + "\"phases\":[{\"id\":\"a\"}]}").result().get().bodyHittable());
+        assertTrue(!parse(M + "\"body_hittable\":false,\"phases\":[{\"id\":\"a\"}]}").result().get().bodyHittable());
+    }
 }

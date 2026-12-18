@@ -20,7 +20,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * {@code /encounter list | spawn <boss> | kill | reset | place <boss> | spawners | respawn <spawner> | unplace <spawner>}.
+ * {@code /encounter list | errors | spawn <boss> | kill | reset | place <boss> | spawners | respawn <spawner> | unplace <spawner>}.
  * Operators only. {@code spawn} makes a one-off boss; {@code place} makes one that comes back by its respawn rules.
  */
 public final class EncounterCommands {
@@ -42,6 +42,12 @@ public final class EncounterCommands {
                     var ids = BossRegistry.ids();
                     c.getSource().sendSuccess(() -> Component.literal(ids.isEmpty() ? "No bosses loaded." : "Bosses: " + String.join(", ", ids.stream().map(ResourceLocation::toString).sorted().toList())), false);
                     return ids.size();
+                }))
+                .then(Commands.literal("errors").executes(c -> {
+                    var errs = BossRegistry.errors();
+                    if (errs.isEmpty()) c.getSource().sendSuccess(() -> Component.literal("No boss file failed to load in the last reload."), false);
+                    errs.forEach((id, why) -> c.getSource().sendFailure(Component.literal(id + ": " + why)));
+                    return errs.size();
                 }))
                 .then(Commands.literal("spawn").then(Commands.argument("boss", StringArgumentType.string()).suggests(BOSS_IDS).executes(c -> {
                     ResourceLocation id = bossId(c);

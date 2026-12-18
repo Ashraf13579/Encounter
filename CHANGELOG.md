@@ -14,3 +14,7 @@
 - Commands: `/encounter list | spawn | place | spawners | respawn | unplace | reset | kill`.
 - Dash now really lunges (about speed x 10 blocks); pull really pulls even when it also damages.
 - A tool to try one ability on its own: `BossFight.force` (used by the dev ability lab, which checks all 13 abilities in the real game).
+- `body_hittable: false` lets crosshairs and arrows pass through the main body so weak points inside it can be aimed at.
+- `/encounter errors` shows which boss files failed to load and why.
+- Model folder `encounter_models` with `/encounter_models reload`: change a boss's model, texture or animations and see it without restarting.
+- A JSON schema (`docs/boss.schema.json`) and a guide for writing bosses with ChatGPT or Claude (`docs/AI_BOSS_PROMPT.md`).

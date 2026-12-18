@@ -17,6 +17,7 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
 /** Loads boss definitions from datapacks on start and on {@code /reload}. Server side only. */
 public final class BossRegistry extends SimpleJsonResourceReloadListener {
     private static volatile Map<ResourceLocation, BossDefinition> bosses = Map.of();
+    private static volatile Map<ResourceLocation, String> errors = Map.of();
 
     private BossRegistry() {
         super(new Gson(), "encounter/boss");
@@ -43,6 +44,11 @@ public final class BossRegistry extends SimpleJsonResourceReloadListener {
         bosses = Map.copyOf(copy);
     }
 
+    /** Boss files that failed to load in the last reload, with the reason. Shown by {@code /encounter errors}. */
+    public static Map<ResourceLocation, String> errors() {
+        return errors;
+    }
+
     public static Set<ResourceLocation> ids() {
         return bosses.keySet();
     }
@@ -50,10 +56,15 @@ public final class BossRegistry extends SimpleJsonResourceReloadListener {
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager manager, ProfilerFiller profiler) {
         Map<ResourceLocation, BossDefinition> loaded = new HashMap<>();
+        Map<ResourceLocation, String> failed = new java.util.TreeMap<>();
         files.forEach((id, json) -> BossDefinition.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json)
-                .resultOrPartial(err -> Encounter.LOG.error("Boss {} is invalid: {}", id, err))
+                .resultOrPartial(err -> {
+                    Encounter.LOG.error("Boss {} is invalid: {}", id, err);
+                    failed.put(id, err);
+                })
                 .ifPresent(def -> loaded.put(id, def)));
         bosses = Map.copyOf(loaded);
-        Encounter.LOG.info("Loaded {} boss definition(s)", loaded.size());
+        errors = Map.copyOf(failed);
+        Encounter.LOG.info("Loaded {} boss definition(s), {} invalid", loaded.size(), failed.size());
     }
 }

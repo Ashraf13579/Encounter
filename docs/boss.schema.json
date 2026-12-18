@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ashraf13579/Encounter/docs/boss.schema.json",
+  "title": "Encounter boss definition",
+  "description": "A boss file for the Encounter mod (v0.1). Save as data/<namespace>/encounter/boss/<name>.json in a datapack, run /reload, then /encounter spawn <namespace>:<name>. Unknown keys are an error.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "health", "phases"],
+  "properties": {
+    "name": { "type": "string", "description": "Shown on the boss bar and above the boss." },
+    "health": { "type": "number", "minimum": 1, "maximum": 1000000 },
+    "armor": { "type": "number", "minimum": 0, "maximum": 30, "default": 0 },
+    "speed": { "type": "number", "minimum": 0.05, "maximum": 1.5, "default": 0.28, "description": "Walking speed. A zombie is 0.23." },
+    "attack_damage": { "type": "number", "minimum": 0, "maximum": 1000, "default": 8, "description": "Melee damage." },
+    "follow_range": { "type": "number", "minimum": 8, "maximum": 128, "default": 40 },
+    "body_multiplier": { "type": "number", "minimum": 0, "maximum": 100, "default": 1, "description": "Damage multiplier for hits on the main body." },
+    "body_hittable": { "type": "boolean", "default": true, "description": "false: crosshairs and arrows pass through the body, so only the parts can be aimed at." },
+    "model": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["vanilla", "geckolib"], "default": "vanilla" },
+        "id": { "type": "string", "description": "vanilla: a texture path such as minecraft:textures/entity/zombie/zombie.png. geckolib: a model id such as encounter:sample_geo (files geo/entity/<id>.geo.json, textures/entity/<id>.png, animations/entity/<id>.animation.json with animations idle and walk)." },
+        "scale": { "type": "number", "minimum": 0.1, "maximum": 16, "default": 1 }
+      }
+    },
+    "bar": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "color": { "enum": ["pink", "blue", "red", "green", "yellow", "purple", "white"], "default": "red" },
+        "style": { "enum": ["progress", "notched_6", "notched_10", "notched_12", "notched_20"], "default": "progress" }
+      }
+    },
+    "parts": {
+      "type": "array", "maxItems": 12,
+      "description": "Hitbox parts. Nearest box along the crosshair wins, so do not let boxes overlap along the line of sight.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "size"],
+        "properties": {
+          "id": { "type": "string", "description": "Unique within the boss." },
+          "size": { "type": "array", "items": { "type": "number", "minimum": 0.1, "maximum": 32 }, "minItems": 2, "maxItems": 2, "description": "[width, height] in blocks." },
+          "offset": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0, 0, 0], "description": "[x, y, z] from the boss's feet to the CENTRE of the box. +z is forward. Turns with the boss." },
+          "multiplier": { "type": "number", "minimum": 0, "maximum": 100, "default": 1, "description": "Above 1 is a weak point, below 1 is armour." },
+          "hp": { "type": "number", "minimum": 0, "maximum": 1000000, "default": 0, "description": "Above 0: the part breaks after this much damage." },
+          "broken_multiplier": { "type": "number", "minimum": 0, "maximum": 100, "default": 1 },
+          "exposed_in": { "type": "array", "items": { "type": "string" }, "description": "Phase ids where the part is open. Empty or missing: always open. Every id must be a real phase id." },
+          "closed_multiplier": { "type": "number", "minimum": 0, "maximum": 100, "default": 0.25, "description": "Used when the part is not exposed." },
+          "on_break_command": { "type": "string", "description": "A command without a leading slash, run as the boss when the part breaks." },
+          "on_break_message": { "type": "string" },
+          "break_slow": { "type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "Fraction of walking speed lost when the part breaks." }
+        }
+      }
+    },
+    "reset": {
+      "type": "object", "additionalProperties": false,
+      "description": "When a fight is lost: no living player within radius of the boss's home for grace_ticks, or the boss is dragged 1.5 x radius away.",
+      "properties": {
+        "radius": { "type": "number", "minimum": 4, "maximum": 256, "default": 48 },
+        "grace_ticks": { "type": "integer", "minimum": 0, "maximum": 72000, "default": 200 },
+        "heal": { "type": "boolean", "default": true }
+      }
+    },
+    "respawn": {
+      "type": "object", "additionalProperties": false,
+      "description": "Only for bosses made with /encounter place. Negative or missing cooldown_seconds: never comes back.",
+      "properties": {
+        "cooldown_seconds": { "type": "integer", "default": -1 },
+        "real_time": { "type": "boolean", "default": true, "description": "true: real seconds (counts while the server is off). false: game time." },
+        "min_players": { "type": "integer", "minimum": 0, "maximum": 64, "default": 0 },
+        "radius": { "type": "number", "minimum": 4, "maximum": 512, "default": 64 },
+        "time_of_day": { "enum": ["any", "day", "night"], "default": "any" }
+      }
+    },
+    "loot": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["drop", "per_player"], "default": "drop", "description": "drop: items fall at the boss. per_player: each player who hurt it gets their own roll." },
+        "table": { "type": "string", "description": "Optional vanilla-style loot table id that also runs." },
+        "xp": { "type": "integer", "minimum": 0, "maximum": 100000, "default": 50 },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["item"],
+            "properties": {
+              "item": { "type": "string", "description": "An item id such as minecraft:diamond." },
+              "min": { "type": "integer", "minimum": 1, "maximum": 6400, "default": 1 },
+              "max": { "type": "integer", "minimum": 1, "maximum": 6400, "default": 1, "description": "Must be at least min." },
+              "chance": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 }
+            }
+          }
+        }
+      }
+    },
+    "phases": {
+      "type": "array", "minItems": 1,
+      "description": "The first phase has hp_below 100. Later phases have strictly falling hp_below. A phase starts when health reaches that percent; a boss never goes back a phase.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "description": "Unique. Referenced by exposed_in." },
+          "hp_below": { "type": "number", "minimum": 0, "maximum": 100, "default": 100 },
+          "ability_delay": { "type": "integer", "minimum": 0, "maximum": 6000, "default": 40, "description": "Ticks between abilities (20 ticks = 1 second)." },
+          "message": { "type": "string", "description": "Action-bar text for players within 64 blocks when the phase starts (not shown for the first phase)." },
+          "bar_color": { "enum": ["pink", "blue", "red", "green", "yellow", "purple", "white"], "description": "Changes the boss bar colour for this phase." },
+          "abilities": {
+            "type": "array",
+            "items": {
+              "type": "object", "additionalProperties": false, "required": ["type"],
+              "properties": {
+                "type": { "enum": ["aoe_circle", "shockwave", "projectile", "beam", "pull", "dash", "leap", "teleport", "summon", "effect", "heal", "shield", "command"] },
+                "cooldown": { "type": "integer", "minimum": 0, "maximum": 6000, "default": 60 },
+                "telegraph": { "type": "integer", "minimum": 0, "maximum": 200, "default": 12, "description": "Warning ticks before the effect lands." },
+                "weight": { "type": "integer", "minimum": 1, "maximum": 100, "default": 10, "description": "Chance of being picked relative to the others." },
+                "damage": { "type": "number", "minimum": 0, "maximum": 1000, "default": 6 },
+                "radius": { "type": "number", "minimum": 0, "maximum": 64, "default": 4, "description": "Area size; the length for beam." },
+                "speed": { "type": "number", "minimum": 0, "maximum": 8, "default": 1.2, "description": "Projectile speed (1.0 is about 10 blocks per second), dash and leap speed, knockback or pull strength." },
+                "count": { "type": "integer", "minimum": 1, "maximum": 32, "default": 1, "description": "Projectiles in a spread, or mobs to summon." },
+                "mob": { "type": "string", "default": "minecraft:zombie", "description": "For summon." },
+                "command": { "type": "string", "description": "For command: no leading slash, runs as the boss at its position." },
+                "at_target": { "type": "boolean", "default": false, "description": "aoe_circle and leap: centre on the target's spot (locked when the warning starts) instead of the boss." },
+                "targets": { "enum": ["players", "all"], "default": "players", "description": "all: also hurts other living things, never the boss's own summons." },
+                "amount": { "type": "number", "minimum": 0, "maximum": 1000, "default": 0.25, "description": "heal: fraction of max health. shield: fraction of damage removed." },
+                "duration": { "type": "integer", "minimum": 1, "maximum": 72000, "default": 100, "description": "shield length in ticks." },
+                "projectile": {
+                  "type": "object", "additionalProperties": false,
+                  "properties": {
+                    "kind": { "enum": ["custom", "fireball"], "default": "custom" },
+                    "particle": { "type": "string", "default": "minecraft:flame", "description": "A particle id with no extra settings, e.g. minecraft:soul_fire_flame." },
+                    "lifetime": { "type": "integer", "minimum": 1, "maximum": 1200, "default": 100 },
+                    "gravity": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 },
+                    "homing": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 },
+                    "explode_radius": { "type": "number", "minimum": 0, "maximum": 16, "default": 0 }
+                  }
+                },
+                "effect": {
+                  "type": "object", "additionalProperties": false,
+                  "properties": {
+                    "id": { "type": "string", "default": "minecraft:slowness" },
+                    "duration": { "type": "integer", "minimum": 1, "maximum": 72000, "default": 100 },
+                    "amplifier": { "type": "integer", "minimum": 0, "maximum": 255, "default": 0 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

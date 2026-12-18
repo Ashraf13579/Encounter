@@ -1,0 +1,72 @@
+{
+  "name": "The Frost Queen",
+  "health": 600,
+  "armor": 6,
+  "speed": 0.24,
+  "attack_damage": 9,
+  "model": { "type": "vanilla", "id": "minecraft:textures/entity/skeleton/stray.png", "scale": 1.8 },
+  "bar": { "color": "blue", "style": "notched_10" },
+  "body_hittable": false,
+  "parts": [
+    { "id": "crown", "size": [0.7, 0.7], "offset": [0, 3.0, 0], "multiplier": 2.5 },
+    { "id": "body", "size": [1.0, 1.7], "offset": [0, 1.65, 0], "multiplier": 1.0 },
+    { "id": "ice_heart", "size": [0.6, 0.6], "offset": [0, 1.8, 0.55], "multiplier": 3.0,
+      "exposed_in": ["blizzard"], "closed_multiplier": 0.1 },
+    { "id": "left_shard", "size": [0.5, 1.4], "offset": [-0.75, 1.2, 0], "hp": 60, "break_slow": 0.2,
+      "on_break_message": "A shard of ice shatters!" },
+    { "id": "right_shard", "size": [0.5, 1.4], "offset": [0.75, 1.2, 0], "hp": 60, "break_slow": 0.2,
+      "on_break_message": "A shard of ice shatters!" }
+  ],
+  "reset": { "radius": 40, "grace_ticks": 160, "heal": true },
+  "respawn": { "cooldown_seconds": 3600, "real_time": true, "min_players": 1, "radius": 48, "time_of_day": "any" },
+  "loot": {
+    "mode": "per_player",
+    "xp": 300,
+    "entries": [
+      { "item": "minecraft:diamond", "min": 3, "max": 6 },
+      { "item": "minecraft:blue_ice", "min": 8, "max": 16 },
+      { "item": "minecraft:netherite_scrap", "chance": 0.3 }
+    ]
+  },
+  "phases": [
+    {
+      "id": "frost",
+      "hp_below": 100,
+      "ability_delay": 45,
+      "abilities": [
+        { "type": "projectile", "count": 3, "damage": 5, "speed": 1.3, "telegraph": 14,
+          "projectile": { "particle": "minecraft:snowflake", "lifetime": 80, "homing": 0.2 } },
+        { "type": "aoe_circle", "radius": 5, "damage": 7, "telegraph": 22, "at_target": true },
+        { "type": "effect", "radius": 8, "telegraph": 18, "weight": 6,
+          "effect": { "id": "minecraft:slowness", "duration": 60, "amplifier": 0 } }
+      ]
+    },
+    {
+      "id": "blizzard",
+      "hp_below": 55,
+      "ability_delay": 30,
+      "bar_color": "white",
+      "message": "The Frost Queen calls a blizzard!",
+      "abilities": [
+        { "type": "beam", "radius": 18, "damage": 9, "telegraph": 26 },
+        { "type": "shockwave", "radius": 7, "damage": 8, "speed": 0.9, "telegraph": 20 },
+        { "type": "summon", "mob": "minecraft:stray", "count": 2, "telegraph": 30, "cooldown": 240, "weight": 4 },
+        { "type": "teleport", "telegraph": 20, "weight": 5 }
+      ]
+    },
+    {
+      "id": "last_stand",
+      "hp_below": 20,
+      "ability_delay": 22,
+      "bar_color": "pink",
+      "message": "She shatters her own armour!",
+      "abilities": [
+        { "type": "leap", "radius": 6, "damage": 13, "speed": 1.2, "telegraph": 22, "at_target": true },
+        { "type": "pull", "radius": 14, "speed": 0.8, "damage": 4, "telegraph": 24 },
+        { "type": "shield", "duration": 70, "amount": 0.6, "telegraph": 8, "cooldown": 300, "weight": 3 },
+        { "type": "projectile", "count": 5, "damage": 6, "speed": 1.5, "telegraph": 12,
+          "projectile": { "particle": "minecraft:snowflake", "homing": 0.5, "explode_radius": 2 } }
+      ]
+    }
+  ]
+}

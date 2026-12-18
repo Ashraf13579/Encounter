@@ -13,8 +13,8 @@ Format of an entry:
 - **Version in progress:** 0.1.0 (combat core). Not released.
 - **GitHub:** https://github.com/Ashraf13579/Encounter (branch `main`, first push `af280b4`, C16).
 - **Project path:** `C:\Users\Ashraf\Desktop\Encounter` (moved from `C:\Users\Ashraf\Encounter` on 2026-12-18).
-- **Tests:** 32 JUnit tests, 19 GameTests, all passing (C15). Client harness runs completed without crashes (C11, C13). Ability lab: all 13 abilities PASS in the real client (C15).
-- **Seen working in the real client (C13, C15):** boss bar colours per phase, hitbox parts, phase messages, vanilla scaled model, GeckoLib model, and all 13 abilities (warning, effect, aftermath; contact sheet `docs/ability_lab_contact_sheet.png`). **Not yet seen:** aiming at a part with a crosshair; GeckoLib animation quality.
+- **Tests:** 37 JUnit tests, 20 GameTests, all passing (C17 to C20). Real-client labs: abilities (13/13), aim, models (all PASS). Client harness runs completed without crashes (C11, C13). Ability lab: all 13 abilities PASS in the real client (C15).
+- **Seen working in the real client (C13, C15):** boss bar colours per phase, hitbox parts, phase messages, vanilla scaled model, GeckoLib model, and all 13 abilities (warning, effect, aftermath; contact sheet `docs/ability_lab_contact_sheet.png`). Aiming with a real crosshair and a real attack (C17) and model hot reload (C18) also confirmed. **Not yet seen:** GeckoLib animation quality; a real in-game editor (not built).
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -156,7 +156,8 @@ Format of an entry:
   2. **Pull was cancelled by its own damage (real bug).** It set the victim's velocity and then damaged them; the damage knockback halves the velocity and pushes away from the boss, so the pull moved nobody. Now it damages first and then sets the velocity. GameTest `pullDragsVictimsTowardTheBossEvenWhenItHurtsThem` (uses a pig). (Shockwave already did it in that order.)
 - **Harness finding (not a mod bug):** while the camera is a separate marker entity the client does not simulate the player, so knockback and pulls appear to do nothing and the check failed for shockwave and pull in the first run. Those two scenes now keep the camera on the player (third person); both then pass. Any future harness scene that moves the player must do the same.
 - **Test note:** the first dash GameTest failed because the boss hit the edge of the 9-block test arena; the test now starts at one end with a smaller speed.
-- **Not verified:** the new GameTests were not run against the old code to see them fail first. Damage to the player was measured from the damage event, not from health (the player has Resistance V), so real survival balance is untested.
+- **Update (C20):** the pull test was mutation-checked: with the old order put back it fails with velocity 0.05 toward the boss, with the fix it passes. The dash test was not mutation-checked.
+- **Not verified:** the dash GameTest was not run against the old code to see it fail first. Damage to the player was measured from the damage event, not from health (the player has Resistance V), so real survival balance is untested.
 
 ### C16 (2026-12-18) Pushed to GitHub
 - **Files:** `.git` (new repository), `.gitattributes` (keeps `gradlew` LF so it runs on Linux, `.bat` CRLF).
@@ -164,11 +165,57 @@ Format of an entry:
 - **Not done:** no release tag and no GitHub release; no branch protection or CI. Version in `gradle.properties` is `0.1.0` and is still "in development".
 - **Convention from now on:** commit after each logged change batch with a message that points at the CHANGE.md entry; push when Ashraf says so.
 
+### C17 (2026-12-18) Crosshair aiming lab, and the `body_hittable` option
+- **Files:** `boss/BossDefinition` (`body_hittable`), `boss/BossEntity` (synced flag, `isPickable`), `client/DevShots` (aim lab), `data/encounter/encounter/boss/test_warden.json` (reworked), `docs/BOSS_JSON.md`, tests.
+- **The design problem (found by thinking, then proved in the real client):** crosshairs and arrows pick the nearest box along the line, and the boss's main body box is bigger than any part inside it, so a weak point nested in the body could never be aimed at. Test: a part inside a hittable body: the crosshair picked the body (PASS as the expected, documented behaviour); with `"body_hittable": false` it picked the part (PASS). Same approach as the Ender Dragon, whose main body is not the hit target.
+- **What was added:** `body_hittable` (default true). A synced entity flag; `BossEntity.isPickable()` returns false when it is off. Area damage, commands and explosions still hurt the boss. The sample `test_warden` now uses it with parts head, torso, core, left_leg, right_leg (the core sticks out forward at z +0.7 so it can be reached).
+- **Aim lab (real client, real input path):** a diamond-sword player's view is pointed at each part, `mc.crosshairPickEntity` is read, and `gameMode.attack` sends the real attack packet. Final result: **PASS**. Picks: head slot 0, torso 1, core 2, left leg 3, right leg 4. Damage the server saw: head 17.5 (7 x 2.5), torso 7.0, closed core 0.7 (7 x 0.1, the core is closed in phase 1), legs 7.0. This confirms the whole chain: client part ids match the server's (the attack packet carries the part's id), the server resolves a part from an id, and multipliers apply.
+- **Things the lab taught (all documented in `docs/BOSS_JSON.md`):**
+  1. Parts that overlap along the line of sight shadow each other (the first run's head shot hit the torso, then the core). Keep boxes apart and make reachable weak points stick out. The sample was changed (torso 1.6 high, core moved to the lower torso).
+  2. A mob with no AI never turns its body (`yBodyRot` stays 0) and the parts follow the body, so "forward" pointed away from the player. In normal play the body turns; the harness sets it.
+  3. A sword's sweep attack adds a second 1.0 hit on the main body after the real hit, even when the body is not hittable (vanilla behaviour). The harness takes the first damage event.
+- **Tests:** unit test for the flag; GameTest `bodyHittableFalseLetsCrosshairsPassThroughTheBody` (flag works, area damage still hurts).
+- **Not verified:** arrows and our own projectiles against parts through the real client (only melee). Damage numbers with armor, enchantments and crits.
+
+### C18 (2026-12-18) Model hot-reload spike: PASS
+- **Files:** `client/ModelPack.java` (new), `client/DevShots` (model lab), `docs/model_hot_reload_spike.png`, `docs/BOSS_JSON.md`.
+- **Question (research risk number 1, C9):** can models, textures and animations change while the game runs?
+- **Answer:** yes, using only standard Minecraft mechanisms. `ModelPack` registers an always-on resource pack at `<game folder>/encounter_models` (it creates the folder and `pack.mcmeta`) through `AddPackFindersEvent`. Files there override the mod's own. `Minecraft.reloadResourcePacks()` re-reads everything, including GeckoLib's model and animation caches.
+- **Measured in the real client:** the model lab writes a new texture and a wider body model into the folder, reloads, then deletes them and reloads again. Reload takes about **1.1 seconds** (1081 ms and 1068 ms). Screenshot diff: 91171 pixels changed before to after; only 10146 differ between before and restored (idle animation motion). A boss entity alive during the reload kept working. Picture: `docs/model_hot_reload_spike.png`.
+- **Commands (client):** `/encounter_models reload` (same as F3+T, prints the time) and `/encounter_models folder`.
+- **What this means for the editor:** an in-game editor can write the geo, animation and texture files into `encounter_models` and call the same reload; no GeckoLib internals needed. Cost: about 1 second per apply and the whole resource reload, not just one model.
+- **Not verified:** animation file changes (only texture and geo were changed; animations use the same reload path but were not compared visually); a dedicated server (models are client-side only, so the server needs nothing); how this behaves with many mods' resources (1.1 s is for this small dev setup).
+
+### C19 (2026-12-18) AI authoring: schema, guide, example, error command
+- **Files:** `docs/boss.schema.json`, `docs/AI_BOSS_PROMPT.md`, `docs/examples/frost_queen.json`, `boss/BossRegistry` (keeps load errors), `command/EncounterCommands` (`/encounter errors`), `src/test/.../AuthoringDocsTest.java`.
+- **What:**
+  - JSON Schema (draft 2020-12) of the whole boss format with descriptions and defaults, `additionalProperties: false` so a typo is an error in any schema-aware editor.
+  - A copy-paste prompt plus steps and a table of mistakes AIs make with the exact error text the mod prints.
+  - `docs/examples/frost_queen.json`: a full boss (5 parts, 3 phases, 9 ability types, respawn, loot) written from the guide alone.
+  - `/encounter errors`: lists boss files that failed to load in the last reload, with the reason (before this, errors were only in the log).
+- **Keeping the schema honest:** `AuthoringDocsTest` checks that the ability types, bar colours and styles, times of day, loot modes, projectile kinds, targets and the part limit in the schema equal what the code accepts; that every key used in the sample bosses and examples exists in the schema at the right level; and that every example boss loads.
+- **Blind test of the guide (done):** a fresh agent that had read only the guide and the schema wrote a "lava golem" (700 health, 3 phases, 3 parts, 9 abilities, respawn after 30 real minutes with 1 player nearby, per-player loot). Result: the file loads in the mod and every key is in the schema (saved as `docs/examples/lava_golem_blind_test.json`, now covered by `AuthoringDocsTest`). The agent listed 18 things it had to guess. The ones that were documentation gaps are now answered in a new "Details the schema cannot say" section of `docs/AI_BOSS_PROMPT.md` (checked against the code): body box size and scale, which way +z points, part offsets are world blocks, part multiplier replaces `body_multiplier`, broken parts still take hits, `cooldown` is the pause after an ability (not per ability), what `speed` means per ability, fireball ignores the projectile options, which particles work, min_players and loot semantics, `model` is optional, no orange bar colour.
+- **Real feature gap the blind test exposed (NOT built):** there is no way to say "heal once" or "use this ability at most N times per fight", and no phase-entry ability or command ("on enter"). The agent had to fake "heals once" with a long cooldown and a high weight, which is not reliable. Planned: a `max_uses` per ability (needs a nested options object, because `AbilityDef` is at the 16-field codec limit) and `on_enter` commands per phase.
+- **Build fix:** Gradle did not rerun the unit tests when only docs changed (the tests read `docs/`), so a stale pass was possible. `build.gradle` now lists the docs and sample data as inputs of the `test` task.
+- **Not verified:** the schema was not run through a third-party JSON Schema validator (no validator library is in the project); only the tests above check it. The prompt was not tried with ChatGPT.
+
+### C20 (2026-12-18) Flaky GameTests found and fixed
+- **Files:** `gametest/BossGameTests`, `build.gradle`.
+- **What:** two GameTests were flaky (one failure in three runs each) for reasons in the tests, not the mod:
+  1. `customProjectileHurtsStrangersButNotTheBossSide` used a zombie as the boss's minion; in the open test arena a zombie can burn in daylight and "take damage". The minion is now a pig.
+  2. `pullDragsVictimsTowardTheBossEvenWhenItHurtsThem` waited 12 ticks and measured distance, but a hurt pig panics and runs off in a random direction. Freezing its AI does not work (a mob with no AI is not moved by physics). It now checks the pig's velocity right after the pull, before any tick.
+- **Verified:** 5 consecutive GameTest runs all green after the changes; the pull test fails with the old code (0.05) and passes with the fix (mutation check).
+- **Mistake made and caught:** a scripted edit of the pull test also deleted the `body_hittable` test next to it; the run showed 19 instead of 20 tests and it was restored.
+- **Also:** `build.gradle` now lists `docs/examples`, the schema and the boss data as inputs of the `test` task, so unit tests that read those files are rerun when they change (a stale pass was possible).
+- **Lesson for the next session:** after editing tests with a script, compare the test COUNT (now 20 GameTests, 37 unit tests) as well as pass/fail.
+
 ## Open work (keep this list current)
 
-1. Aiming at a hitbox part with a real crosshair and melee through the real client (needs input, not just server calls).
+0. Ability `max_uses` (once per fight) and phase `on_enter` commands (found by the blind test, C19). Needs a nested options object in `AbilityDef` (at the 16-field codec limit).
+
+1. (done in C17) aiming at hitbox parts with a real crosshair.
 2. IntelliJ: confirm Gradle sync and the generated run configs inside the IDE (C14: opened, sync not confirmed).
-3. AI authoring: JSON schema and a prompt guide so ChatGPT or Claude can write valid bosses (agreed; small).
-4. Model provider abstraction and hot-reload spike (from the research, C9), then the read-only animation timeline viewer.
+3. (done in C19) AI authoring schema and guide.
+4. Model provider abstraction (GeckoLib first, client-side proxy of other mods' mobs second; C9). The hot-reload spike is done (C18). Next: a read-only animation timeline viewer, then keyframe editing that writes into `encounter_models`.
 5. Later versions (designed, not built): alignment/faction points (kill entities to gain or lose points), parties, quests and quest boards, GUI editors, in-game model and animation editor, the 20 to 25 Blender-made bosses (scripted Blender pipeline, same as WMD and Fantasia).
 6. Keep the brain map (`docs/brain_map/index.html` and the artifact) in step with what is built.
