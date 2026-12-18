@@ -79,7 +79,7 @@ public final class ClientBossTech {
         if (p instanceof BossNet.Pose pose) {
             if (mc.level == null) return;
             Entity e = mc.level.getEntity(pose.entityId());
-            if (e instanceof BossEntity b) b.acceptPose(pose.parts(), pose.grips(), pose.owners());
+            if (e instanceof BossEntity b) b.acceptPose(pose.parts(), pose.grips(), pose.owners(), pose.hang());
         } else if (p instanceof BossNet.ClimbHud h) {
             stamina = h.stamina();
             hudState = h.state();
@@ -133,13 +133,14 @@ public final class ClientBossTech {
         Minecraft mc = Minecraft.getInstance();
         if (hudState == 0 || mc.player == null || mc.options.hideGui) return;
         int w = 82, h = 5;
-        int x = g.guiWidth() / 2 - w / 2, y = g.guiHeight() - 60;   // above the hearts and armour
+        // under the crosshair: clear of the hearts, the action bar ("Press Shift to Dismount", "Thrown off!") and titles
+        int x = g.guiWidth() / 2 - w / 2, y = g.guiHeight() / 2 + 14;
         float f = Math.max(0, Math.min(1, stamina));
         boolean flash = hudState == 2 && (mc.level != null && mc.level.getGameTime() / 3 % 2 == 0);
         int color = flash ? 0xFFFF8C1A : f > 0.5F ? 0xFF6FD36F : f > 0.25F ? 0xFFE6C84A : 0xFFE0483A;
         g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xC0000000);
         g.fill(x, y, x + Math.round(w * f), y + h, color);
         String label = hudState == 3 ? "Grip (resting)" : hudState == 2 ? "Hold on! (jump to brace)" : "Grip";
-        g.drawString(mc.font, Component.literal(label), g.guiWidth() / 2 - mc.font.width(label) / 2, y - 10, 0xFFFFFFFF, true);
+        g.drawString(mc.font, Component.literal(label), g.guiWidth() / 2 - mc.font.width(label) / 2, y + h + 3, 0xFFFFFFFF, true);
     }
 }

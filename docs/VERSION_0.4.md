@@ -67,6 +67,51 @@ for the 0.4 code work (the pipeline session does not touch `src/`):
 4. **Harness:** a night shot and a close side view of the GeckoLib boss (today: one day scene, camera behind the player) would let
    the pipeline judge silhouettes in game by day and night, as D34 asks.
 
+## D40 to D49. Boss tech, as built (C43 to C59, decided by Claude while building D31 to D33; author docs in `docs/BOSS_JSON.md`)
+- **D40. The server owns the clock, GeckoLib only plays.** One server `AnimClock` per boss holds the base loop (`idle`/`walk`) and one
+  action clip (windup, release, hit, phase enter, death); it syncs `clip|seq|durationTicks|hold` in one entity data string, and every
+  client's single GeckoLib controller restarts on a new `seq` and plays the clip stretched to `durationTicks` (so a windup lasts exactly
+  the telegraph, whatever the clip's own length). **Why:** a telegraph is a promise to the player; if the clip came from client timers it
+  could end before or after the hit. One controller (not two layered ones) because the biped clips key the same bones and GeckoLib has no
+  per-bone blending, so a second layer would fight the first. A missing clip is skipped (the boss keeps its base loop), never an error.
+- **D41. Bone positions come from a server copy of the rig.** Parts with `bone` and climb points are posed on the server by forward
+  kinematics (`boss/anim/Rig`, `RigPose`) over `data/<ns>/encounter/rig/<model>.geo.json` + `.animation.json`, a copy of the model's
+  client files (servers have no assets, and the geo file can't be read from a resource pack on a dedicated server). The server sends the
+  posed part and grip offsets (`Pose` payload, ~36 floats) to trackers each tick they change, so hitboxes and grips match the server
+  exactly instead of being guessed by each client. The FK is tested against Blender kit numbers (`RigPoseTest`). Molang expressions in
+  a clip are read as 0 with a warning (server cannot evaluate them); `rig` in `animations` names another rig if the files differ.
+- **D42. Phase enter: clip plus a window.** A phase's `enter_animation` (default the boss's `phase_enter`) plays when the phase starts
+  (not for the first phase), and `enter_invulnerable` ticks (0 to 600) of no damage go with it, unless the source bypasses invulnerability
+  (`/kill`). Abilities wait until the window ends. **Why:** the "the boss changes" moment should be seen, not cut short by burst damage.
+- **D43. `body` sets the collision box in world blocks.** `"body": {"width", "height"}` is the real box (not multiplied by `scale`);
+  without it the old box (1.95 x scale) stays. `body_hittable: false` with parts covering the model remains the way to make only the
+  parts hittable. **Why:** the model scale is a render choice; authors measure the box they see.
+- **D44. Climbing is riding on a grip.** Grabbing = `startRiding(boss, force)` and the boss places each rider at its grip every tick
+  (`positionRider`), so it is as smooth as a horse on every client and the server checks it. Grab: use key in the air with a grip within
+  `reach` (2) of the hands; the client only asks (`Grab` payload), the server picks the nearest free grip, rate-limits (5 ticks) and needs
+  `min_grab` stamina. One player per grip. Hop: forward/back = up/down, strafe = left/right, to the best-aligned grip within `hop` (4)
+  blocks. Sneak lets go (vanilla dismount). Stamina (100) drains `drain`/s holding, `drain` times `shake_drain` while the boss shakes, regains
+  `regen`/s off the boss; 0 = fall ("You lost your grip!"). With the defaults a grip holds for 10 s (the knight: 12.5 s). `climb_only` parts can only be hurt by
+  a player who is climbing this boss. Fall damage when thrown is the boss's choice (`safe_fall`, default false). The vanilla vehicle
+  health bar is hidden; the HUD shows the grip bar instead.
+- **D45. shake_off: brace by holding jump.** The new ability's telegraph shakes the boss (`phase_enter` or any `windup` clip) and drains
+  stamina faster; when it fires, climbers holding jump pay `amount` (fraction) of their bar and stay, the others take `damage` and are
+  thrown out from the boss at `speed`. **Why:** jump is already held by a passenger without other meaning, and the bar's "Hold on!
+  (jump to brace)" says what to do; a choice between paying stamina and being thrown keeps the climber thinking.
+- **D46. Glow only with a glowmask.** `GeoBossRenderer` adds GeckoLib's glowing layer only when `<texture>_glowmask.png` exists
+  (checked once per texture, cleared on resource reload), so bosses without one render as before (no missing-texture spam).
+- **D47. Flying: vanilla flying move control.** `"movement": {"mode": "fly"}` switches to `FlyingMoveControl` with no gravity, aiming
+  `fly_height` above and `fly_distance` back from the target (above home when it has none), speed `fly_speed`. It lands in the phases of
+  `land_in`, for abilities with `"land": true` (from the telegraph to `land_ticks` after), and to die. **Why:** the bee/allay control is
+  tested by Mojang and syncs like any mob; a custom path-finder for 3D is not worth it before a real flying boss exists.
+- **D48. Walk clip speed follows the ground speed.** `walk_speed` (blocks per second the walk clip covers at speed 1, from the
+  pipeline) scales the walk clip (0.25x to 3x) so feet do not slide; `walk` plays above 0.4 blocks/s. The base loops are not
+  phase-locked between server and clients (only action clips are), which is fine: part positions come from the server anyway.
+- **D49. Death waits for the clip.** The body stays for `death_ticks` (default: the death clip's length + 10, 20 to 600) instead of
+  vanilla's 20, without the red tint or the tip-over, and climbers are dropped at once. Codec: `BossDefinition` reached DFU's 16-field
+  limit, so the four new blocks (`animations`, `body`, `movement`, `climb`) are a second map merged with `Codec.mapPair`; every old file
+  still loads (tested on every shipped and example boss).
+
 ## D39. Boss music: built-in tracks plus a Music Triggers bridge (after the study in `docs/research/MUSIC_TRIGGERS.md`)
 **What:** (1) built-in boss music from a separate file per boss, `data/<ns>/encounter/boss_music/<boss>.json`: a looping track per phase,
 one-shots for intro, phase enter and defeated, sound events from resource packs, heard only by the players in the arena, vanilla music held off,

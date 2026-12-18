@@ -46,7 +46,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 /**
  * DEV ONLY. Active with {@code -Dencounter.shots=true} (see tools/shots.init.gradle). It creates a flat world and then, depending on
- * {@code -Dencounter.scenes} ({@code all}, {@code bosses}, {@code abilities}, {@code aim}, {@code models}, {@code alignment} or {@code party}):
+ * {@code -Dencounter.scenes} ({@code all}, {@code bosses}, {@code abilities}, {@code aim}, {@code models}, {@code alignment}, {@code party} or {@code bosstech}):
  * <ul>
  * <li>bosses: spawns the sample bosses, pushes the warden through its phases and saves screenshots with hitboxes shown;</li>
  * <li>abilities: the ability lab. It forces each of the 13 abilities on a lab boss, one at a time, photographs the warning, the hit
@@ -136,6 +136,7 @@ final class DevShots {
         if (SCENES.equals("all") || SCENES.equals("models")) t = modelLab(mc, t);
         if (SCENES.equals("all") || SCENES.equals("alignment")) t = alignmentLab(mc, t);
         if (SCENES.equals("all") || SCENES.equals("party")) t = DevPartyLab.run(mc, t);   // 0.3: the party screen (DevPartyLab)
+        if (SCENES.equals("all") || SCENES.equals("bosstech")) t = DevBossTechLab.run(mc, t);   // 0.4: clips, bone hitboxes, glow, climbing
         at(t + 10, () -> {
             Encounter.LOG.info("[Shots] done, quitting");
             mc.stop();

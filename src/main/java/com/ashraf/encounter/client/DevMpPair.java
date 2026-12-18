@@ -92,6 +92,20 @@ final class DevMpPair {
             mc.execute(() -> mc.setScreen(new PartyScreen()));   // 0.3: accept through the screen, not the chat command
         } else if (text.startsWith("[rig] check ")) {
             mc.execute(() -> checkOwnSnapshot("guest", text.substring("[rig] check ".length())));
+        } else if (text.equals("[rig] climb")) {
+            mc.execute(() -> guestClimb(mc));
+        } else if (text.equals("[rig] climbing?")) {
+            mc.execute(() -> {
+                boolean on = mc.player.getVehicle() instanceof BossEntity;
+                result("guest's own client: on the boss, grip bar shown and draining", on && ClientBossTech.hudState() == 1 && ClientBossTech.stamina() < 0.99F,
+                        "passenger " + on + ", bar state " + ClientBossTech.hudState() + ", stamina " + String.format("%.2f", ClientBossTech.stamina()));
+                shot(mc, "guest_climbing");
+            });
+        } else if (text.equals("[rig] let go")) {
+            mc.execute(() -> {
+                at(clock + 1, () -> mc.options.keyShift.setDown(true));
+                at(clock + 7, () -> mc.options.keyShift.setDown(false));
+            });
         }
     }
 
@@ -113,6 +127,17 @@ final class DevMpPair {
         var prog = com.ashraf.encounter.party.ProgressionRegistry.current();
         String leader = server.getPlayerList().getPlayer(party.leader()) == null ? "?" : server.getPlayerList().getPlayer(party.leader()).getName().getString();
         return "members=" + party.size() + " xp=" + party.xp() + " level=" + prog.levelFor(party.xp()) + " leader=" + leader;
+    }
+
+    /**
+     * 0.4: the guest climbs with its own keys, as a player would: jump, then use twice on the way up (the client asks, the host's
+     * server decides), third-person camera so the shot shows the climber.
+     */
+    private static void guestClimb(Minecraft mc) {
+        mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        at(clock + 1, () -> mc.options.keyJump.setDown(true));
+        at(clock + 3, () -> mc.options.keyJump.setDown(false));
+        for (int k : new int[] {5, 9}) at(clock + k, () -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
     }
 
     /** Guest side of the screen invite: click Accept when the invite shows, then report and close. */
@@ -152,6 +177,7 @@ final class DevMpPair {
         if (ROLE.equals("guest")) {
             if (mc.level != null) wasInGame = true;
             guestScreen(mc);
+            while (next < STEPS.size() && STEPS.get(next).tick <= clock) STEPS.get(next++).action.run();   // the guest's own key steps (0.4)
             if ((wasInGame && mc.level == null && (mc.screen instanceof DisconnectedScreen || mc.screen instanceof TitleScreen)) || clock > 20 * 600) {
                 Encounter.LOG.info("[MP] guest done, quitting");
                 mc.stop();
@@ -306,10 +332,92 @@ final class DevMpPair {
             var p = book.partyOf(b.getUUID());
             result("the leader leaves and the other player leads", book.partyOf(a.getUUID()) == null && p != null && p.leader().equals(b.getUUID()), "");
         }));
-        at(t + 300, () -> {
+        climbWhileTheOtherFights(mc, server, t + 290);
+        at(t + 380, () -> {
             Encounter.LOG.info("[MP] done, quitting");
             mc.stop();
         });
+    }
+
+    /**
+     * 0.4 (D44): Dev2 climbs the knight's back with its own keys while Dev fights it from the ground. Checked: the host's server has
+     * Dev2 on a grip; the host's client draws Dev2 at that grip; the boss keeps Dev as its target (not its climber) and Dev's hits land
+     * while Dev2 holds on; Dev2's own client shows the grip bar; sneak on Dev2's client lets go.
+     */
+    private static void climbWhileTheOtherFights(Minecraft mc, MinecraftServer server, int t) {
+        ResourceLocation knight = Encounter.id("test_knight");
+        at(t, () -> both(server, (a, b) -> {
+            ServerLevel level = a.serverLevel();
+            BossEntity boss = EncounterEntities.BOSS.get().create(level);
+            boss.moveTo(0.5, groundY, 8.5, 180f, 0);
+            boss.setDefinition(knight, DevBossTechLab.calm(com.ashraf.encounter.boss.BossRegistry.get(knight).orElseThrow()));
+            boss.setHome(boss.blockPosition());
+            boss.setYBodyRot(180f);
+            boss.setYHeadRot(180f);
+            level.addFreshEntity(boss);
+            boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
+            a.teleportTo(level, 0.5, groundY, 5.6, 0f, 0f);   // within reach of the torso
+        }));
+        at(t + 5, () -> both(server, (a, b) -> {   // grips have world positions once the boss has ticked
+            ServerLevel level = a.serverLevel();
+            BossEntity boss = knight(level);
+            Vec3 g = boss == null ? null : boss.climb().gripWorld(0);
+            if (g == null) {
+                result("the knight has its grips posed", false, "");
+                return;
+            }
+            Vec3 out = new Vec3(g.x - boss.getX(), 0, g.z - boss.getZ()).normalize();
+            Vec3 at = new Vec3(g.x, groundY, g.z).add(out.scale(0.7));
+            b.teleportTo(level, at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(out.x, -out.z)), -20f);
+            Encounter.LOG.info("[MP] knight up; Dev2 under its back grip");
+        }));
+        at(t + 15, () -> both(server, (a, b) -> b.sendSystemMessage(net.minecraft.network.chat.Component.literal("[rig] climb"))));
+        at(t + 35, () -> both(server, (a, b) -> {
+            BossEntity boss = knight(a.serverLevel());
+            int grip = boss == null ? -1 : boss.climb().gripOf(b);
+            result("Dev2 climbs the boss with its own jump + use", boss != null && b.getVehicle() == boss && grip >= 0, "grip " + grip);
+        }));
+        at(t + 37, () -> {
+            Player dev2 = mc.level.players().stream().filter(p -> p != mc.player).findFirst().orElse(null);
+            BossEntity boss = mc.level.getEntitiesOfClass(BossEntity.class, mc.player.getBoundingBox().inflate(30)).stream().findFirst().orElse(null);
+            double gap = 99;
+            if (dev2 != null && boss != null) {
+                for (int i = 0; i < boss.climb().gripCount(); i++) {
+                    Vec3 hang = boss.climb().hangPosition(i, 1.5);
+                    if (hang != null) gap = Math.min(gap, hang.distanceTo(dev2.position()));
+                }
+            }
+            result("Dev's client draws Dev2 hanging at a grip", dev2 != null && dev2.getVehicle() == boss && gap < 0.6, "distance to the nearest hang spot " + String.format("%.2f", gap));
+            aimAtBossPart(mc, 2, 0);   // the torso, facing Dev
+        });
+        at(t + 40, () -> shot(mc, "host_sees_climber"));
+        at(t + 42, () -> both(server, (a, b) -> {
+            BossEntity boss = knight(a.serverLevel());
+            if (boss != null) startHp = boss.getHealth();
+        }));
+        at(t + 43, () -> aimAtBossPart(mc, 2, 0));   // again: the boss sways in its idle
+        at(t + 44, () -> attackCrosshair(mc));
+        at(t + 54, () -> both(server, (a, b) -> {
+            BossEntity boss = knight(a.serverLevel());
+            boolean hit = boss != null && boss.getHealth() < startHp;
+            result("Dev's hits land while Dev2 holds on, and the boss targets Dev, not its climber",
+                    hit && b.getVehicle() == boss && boss.getTarget() == a, "health " + (boss == null ? "?" : boss.getHealth()) + " from " + startHp
+                            + ", Dev2 riding " + (boss != null && b.getVehicle() == boss) + ", target " + (boss == null || boss.getTarget() == null ? "none" : boss.getTarget().getName().getString()));
+            b.sendSystemMessage(net.minecraft.network.chat.Component.literal("[rig] climbing?"));
+        }));
+        at(t + 64, () -> both(server, (a, b) -> b.sendSystemMessage(net.minecraft.network.chat.Component.literal("[rig] let go"))));
+        at(t + 84, () -> both(server, (a, b) -> {
+            result("sneak on Dev2's client lets go", b.getVehicle() == null, "vehicle " + b.getVehicle());
+            BossEntity boss = knight(a.serverLevel());
+            if (boss != null) boss.discard();
+        }));
+    }
+
+    private static volatile float startHp;
+
+    private static BossEntity knight(ServerLevel level) {
+        for (Entity e : level.getAllEntities()) if (e instanceof BossEntity b && b.isAlive() && "encounter:test_knight".equals(b.definitionId())) return b;
+        return null;
     }
 
     private static void result(String what, boolean pass, String detail) {

@@ -215,9 +215,9 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     void useFlyingControl(boolean fly) { this.moveControl = fly ? flyMove : groundMove; }
 
     /** Client: the server's pose for this tick (parts on bones, grips and who holds them). */
-    public void acceptPose(float[] partLocal, float[] grips, int[] owners) {
+    public void acceptPose(float[] partLocal, float[] grips, int[] owners, float hang) {
         this.clientPartLocal = partLocal == null || partLocal.length == 0 ? null : partLocal;
-        climb.acceptClient(grips, owners);
+        climb.acceptClient(grips, owners, hang);
     }
 
     /** The boss definition id this boss was made from, e.g. {@code encounter:test_warden} (empty if none). */
@@ -278,6 +278,13 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         home();
         fight.tick(d, sl);
         flight.tick(d);
+        if (getTarget() != null && getTarget().getVehicle() == this) climb.ignoreOwnClimber();
+    }
+
+    @Override
+    public boolean doHurtTarget(net.minecraft.world.entity.Entity target) {
+        if (target.getVehicle() == this) return false;   // the climber on its back is out of reach of its own blows
+        return super.doHurtTarget(target);
     }
 
     @Override
@@ -289,7 +296,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
             animator.tick(d, Math.sqrt(dx * dx + dz * dz) * 20.0);
             climb.tick();
             if (animator.partLocal() != null || animator.gripLocal() != null)
-                BossNet.sendPose(this, animator.partLocal(), animator.gripLocal(), animator.gripLocal() == null ? null : climb.owners());
+                BossNet.sendPose(this, animator.partLocal(), animator.gripLocal(), animator.gripLocal() == null ? null : climb.owners(), (float) d.climb().hang());
         }
         updateParts();
     }
@@ -503,15 +510,9 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     protected void positionRider(net.minecraft.world.entity.Entity passenger, MoveFunction callback) {
-        int g = climb.gripOf(passenger);
-        BossDefinition d = definition();
-        double hang = d != null ? d.climb().hang() : 1.5;
-        net.minecraft.world.phys.Vec3 at = g < 0 ? null : climb.hangPosition(g, level().isClientSide ? 1.5 : hang);
-        if (at == null) {
-            super.positionRider(passenger, callback);
-            return;
-        }
-        callback.accept(passenger, at.x, at.y, at.z);
+        net.minecraft.world.phys.Vec3 at = climb.riderSpot(passenger);
+        if (at == null) super.positionRider(passenger, callback);
+        else callback.accept(passenger, at.x, at.y, at.z);
     }
 
     /** Letting go drops the climber where they hang, not on top of the boss (vanilla's dismount spot). */

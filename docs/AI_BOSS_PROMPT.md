@@ -21,12 +21,13 @@ Rules the schema cannot express:
 - "phases": the first phase has "hp_below": 100, every later phase a LOWER number (e.g. 100, 60, 25). Give every phase a unique "id".
 - Time is in ticks: 20 ticks = 1 second. "telegraph" is the warning before an attack lands: use 15 to 30 for big attacks so players can dodge.
 - Use "max_uses": 1 on an ability that should happen once per fight (a single heal). Use "on_enter" (a list of commands) for a sound, title or particle burst when a phase starts.
-- Use only these ability types: aoe_circle, shockwave, projectile, beam, pull, dash, leap, teleport, summon, effect, heal, shield, command. Give each phase 2 to 4 abilities, harder in later phases (more damage, shorter "ability_delay", new ability types).
-- Ability fields only matter for some types: aoe_circle (radius, damage, at_target), shockwave (radius, damage, speed), projectile (count, speed, damage, "projectile" object), beam (radius = length, damage), pull (radius, speed, damage), dash (speed, damage), leap (radius, damage, speed, at_target), summon (mob, count), effect (radius, "effect" object), heal (amount = fraction of max health), shield (duration, amount = fraction of damage removed), command (a command with no leading slash). Do not invent other fields.
+- Use only these ability types: aoe_circle, shockwave, projectile, beam, pull, dash, leap, teleport, summon, effect, heal, shield, shake_off, command. Use shake_off only if the boss has "climb" points. Give each phase 2 to 4 abilities, harder in later phases (more damage, shorter "ability_delay", new ability types).
+- Ability fields only matter for some types: aoe_circle (radius, damage, at_target), shockwave (radius, damage, speed), projectile (count, speed, damage, "projectile" object), beam (radius = length, damage), pull (radius, speed, damage), dash (speed, damage), leap (radius, damage, speed, at_target), summon (mob, count), effect (radius, "effect" object), heal (amount = fraction of max health), shield (duration, amount = fraction of damage removed), shake_off (damage, speed = throw strength, amount = fraction of the grip bar a bracing climber pays), command (a command with no leading slash). Do not invent other fields.
 - "parts" are hitboxes: a head with "multiplier" 2 to 3 is a weak point; "hp" makes a part breakable. Max 12 parts. Offsets are [x, y, z] from the boss's feet to the CENTRE of the box, +z is forward. Do not let boxes overlap in front of each other (the one nearest the crosshair is hit). "exposed_in" must list real phase ids. If parts sit inside the body, set "body_hittable": false.
 - A boss that is X blocks tall at model "scale" S is about X = 1.95 * S tall for the default humanoid; place parts inside that height.
 - Use real item ids (minecraft:diamond), mob ids (minecraft:zombie), effect ids (minecraft:slowness) and particle ids without extra settings (minecraft:flame, minecraft:snowflake, minecraft:soul_fire_flame).
 - Sensible numbers: health 200 to 1000 for a group fight, ability damage 4 to 14 (a player has 20 health), radius 3 to 8, "speed" for projectiles 1.0 to 1.6.
+- Only for a GeckoLib model with bones (you will be told the bone names): parts and "climb" points may name a "bone"; then "offset" is from that bone. Never invent bone names; without them leave "bone", "climb" and "animations" out.
 - Ask me nothing. If something is unspecified, choose it and keep the file short and readable.
 ```
 
@@ -45,6 +46,7 @@ These came from a blind test: an AI that had read only this guide and the schema
 - **Loot:** `per_player` rolls once for every participant: every player who damaged the boss within 128 blocks of it, plus their party members nearby. Each `chance` is rolled separately for each player.
 - **Scaling:** `scaling` makes the boss tougher per player near it when the fight starts (default +50% health per extra player, up to 6). Set `"health_per_player": 0` for a boss that never scales. `drop` rolls once and the items fall at the boss.
 - **Model:** `model` is optional (default: a zombie texture at scale 1). For `vanilla` bosses `id` is a texture path.
+- **Boss tech (0.4):** `body` sets the collision box in blocks (then the 1.95 x scale rule does not apply). `climb` points, bone parts and the `animation`/`windup`/`release` clip names only work for a GeckoLib model whose bone and clip names you know, and need the rig copied to `data/<ns>/encounter/rig/` (see `docs/BOSS_JSON.md`). `movement` `fly` makes the boss fly; `land_in` must list real phase ids.
 - **Boss bar:** `bar.color` is the starting colour; only the seven listed colours exist (there is no orange: use yellow or red).
 
 ## Mistakes AIs make (and the error you will see)
@@ -54,6 +56,7 @@ These came from a blind test: an AI that had read only this guide and the schema
 | First phase not at 100, or phases not falling | `the first phase must have hp_below 100` / `phases must have falling hp_below values` |
 | A part lists a phase that does not exist | `part <id> is exposed_in unknown phase <x>` |
 | More than 12 parts | `a boss can have at most 12 parts` |
+| `climb_only` part with no climb points, or `land_in` naming a phase that does not exist | `part <id> is climb_only but the boss has no climb points` / `movement land_in names unknown phase <x>` |
 | Wrong ability name (`area`, `fireball`, `slam`) | `unknown ability type <x>, known: [...]` |
 | Bar colour like `teal` or `orange` | `bar colour must be one of [pink, blue, red, green, yellow, purple, white]` |
 | `size` with one number | `part <id>: size needs [width, height]` |

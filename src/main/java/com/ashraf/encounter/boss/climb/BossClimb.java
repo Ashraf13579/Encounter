@@ -30,6 +30,7 @@ public final class BossClimb {
 
     /** Client copies from the last pose message. */
     private float[] clientGrips = new float[0];
+    private float clientHang = 1.5F;
     private int[] clientOwners = new int[0];
 
     public BossClimb(BossEntity boss) {
@@ -69,7 +70,8 @@ public final class BossClimb {
     }
 
     /** Client: the newest grip places and owners from the server. */
-    public void acceptClient(float[] grips, int[] owners) {
+    public void acceptClient(float[] grips, int[] owners, float hang) {
+        clientHang = hang;
         clientGrips = grips == null ? new float[0] : grips;
         clientOwners = owners == null ? new int[0] : owners;
     }
@@ -174,5 +176,37 @@ public final class BossClimb {
     /** Everyone lets go (death, reset, removal). */
     public void releaseAll() {
         for (ServerPlayer sp : climbers()) Climbing.drop(sp, boss, Vec3.ZERO);
+    }
+
+    /**
+     * Where a climber hangs this tick (null if {@code passenger} holds no grip), for {@code positionRider} on both sides. The climber
+     * also turns with the boss (as in a boat), so their view, and a third-person camera, stays on the same side of the body.
+     */
+    public Vec3 riderSpot(Entity passenger) {
+        int g = gripOf(passenger);
+        if (g < 0) return null;
+        Vec3 at = hangPosition(g, boss.level().isClientSide ? clientHang : def().hang());
+        if (at == null) return null;
+        float turn = net.minecraft.util.Mth.wrapDegrees(boss.yBodyRot - boss.yBodyRotO);
+        passenger.setYRot(passenger.getYRot() + turn);
+        passenger.setYHeadRot(passenger.getYHeadRot() + turn);
+        return at;
+    }
+
+    /**
+     * A boss never chases or turns to its own climber: that would spin it round forever (the climber turns with it) and let it hit a
+     * player on its back. It takes another player if there is one; otherwise it stands, looking ahead, and shake_off is its answer.
+     */
+    public void ignoreOwnClimber() {
+        double range = boss.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE);
+        var other = boss.level().getNearestPlayer(net.minecraft.world.entity.ai.targeting.TargetingConditions.forCombat().range(range)
+                .selector(e -> e.getVehicle() != boss), boss, boss.getX(), boss.getY(), boss.getZ());
+        if (other != null) {
+            boss.setTarget(other);
+            return;
+        }
+        boss.getNavigation().stop();
+        float yaw = boss.yBodyRot * net.minecraft.util.Mth.DEG_TO_RAD;
+        boss.getLookControl().setLookAt(boss.getX() - net.minecraft.util.Mth.sin(yaw) * 4, boss.getEyeY(), boss.getZ() + net.minecraft.util.Mth.cos(yaw) * 4);
     }
 }

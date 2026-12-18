@@ -1,6 +1,6 @@
-# Boss definition format (v0.1)
+# Boss definition format (v0.1, boss tech added in 0.4)
 
-File: `data/<namespace>/encounter/boss/<name>.json`. Boss id is `<namespace>:<name>`. `/reload` picks up edits. See `test_warden.json` for every feature.
+File: `data/<namespace>/encounter/boss/<name>.json`. Boss id is `<namespace>:<name>`. `/reload` picks up edits. See `test_warden.json` for every feature, and `test_knight.json` for the 0.4 boss tech (animated parts, climbing, clips).
 A wrong file is skipped; the exact problem is in the server log and `/encounter errors` shows it in game. Machine-readable format: `docs/boss.schema.json`. Writing bosses with an AI: `docs/AI_BOSS_PROMPT.md`.
 
 ```json
@@ -28,10 +28,13 @@ A phase can set `bar_color` to change colour when it starts.
 - The first has `hp_below` 100, then falling values. A phase starts when health reaches its percent; a boss never goes back a phase.
 - `message` shows on the action bar of players within 64 blocks when the phase starts (not phase 0).
 - `on_enter`: a list of commands (no leading slash) run as the boss when the phase starts (for the first phase, when the fight starts): a sound, a particle burst, a title, a summon.
+- `enter_animation` (0.4) plays when the phase starts (default: the boss's `phase_enter` clip; not for the first phase) and `enter_invulnerable` (ticks, 0 to 600) blocks damage meanwhile (not `/kill`); abilities wait until it ends.
 - `ability_delay` is the pause between abilities. An ability's own `cooldown` also applies; the longer one wins. The same ability type never runs twice in a row when there is another choice. `weight` = pick chance.
 
-## Abilities (13)
-Every ability has `type`, `telegraph` (warning ticks), `cooldown`, `weight`, and optionally `max_uses` (above 0: at most that many times per fight; 1 = once; a lost fight resets the count). Damage reaches **players only** unless `"targets": "all"`, and never the boss, its parts or anything it summoned.
+## Abilities (14)
+Every ability has `type`, `telegraph` (warning ticks), `cooldown`, `weight`, and optionally `max_uses` (above 0: at most that many times per fight; 1 = once; a lost fight resets the count).
+Damage reaches **players only** unless `"targets": "all"`, and never the boss, its parts or anything it summoned.
+Animation (0.4, GeckoLib bosses): `"animation": "slam"` plays the clip `slam_windup` for the telegraph ticks, then `slam_release`; or name them yourself with `windup` and `release`. A missing clip is skipped. `"land": true` makes a flying boss land for the ability.
 
 | type | fields used | what it does |
 |---|---|---|
@@ -47,6 +50,7 @@ Every ability has `type`, `telegraph` (warning ticks), `cooldown`, `weight`, and
 | `effect` | radius, `effect` | potion effect on players in range |
 | `heal` | amount | heals that fraction of max health (0.25 = 25 %) |
 | `shield` | duration, amount | for duration ticks the boss takes only (1 - amount) of damage |
+| `shake_off` | damage, speed, amount | the boss shakes during the telegraph (climbers' stamina drains faster); then climbers holding jump pay `amount` of their stamina bar and hold on, the others take damage and are thrown `speed` away |
 | `command` | command | runs a command as the boss (permission 2): the hook for WMD, Fantasia and vanilla effects |
 
 `projectile` object: `kind` (`custom` or `fireball`), `particle` (trail), `lifetime` (ticks), `gravity` (0 to 1), `homing` (0 to 1), `explode_radius`.
@@ -61,6 +65,8 @@ from the boss's feet to the centre of the box, in world blocks (so it does not s
   1. A part nested inside the main body box can never be aimed at, because the body box is hit first. Set **`"body_hittable": false`** and the body box is skipped, so only parts can be aimed at (area damage, commands and explosions still hurt the boss). Then cover the whole boss with parts (a torso part with multiplier 1.0, legs, head).
   2. Parts that overlap along the line of sight shadow each other. Keep boxes apart, and make a weak point that must be reachable stick out from the body (for example a core at z +0.7).
 - A sword's sweep attack also hits the main body for 1.0 whatever the parts say (vanilla behaviour, same for the Ender Dragon).
+- `bone` (0.4, GeckoLib bosses): the part follows that bone of the model as it animates, computed on the server; `offset` is then from the bone's pivot, in the bone's own frame, in world blocks. The rig must also be in the data (see Animations below). Without `bone` the fixed offset stays.
+- `climb_only` (0.4): only a player climbing this boss can hurt the part (a crystal on its back). Needs climb points.
 
 ## Wipe and reset
 Once the boss has a target, if no living player is within `reset.radius` of its home for `grace_ticks` (everyone died or ran), or the boss is pulled 1.5 x that far from home,
@@ -79,6 +85,35 @@ Negative or missing `cooldown_seconds` = never. It waits until its chunk is load
 - `vanilla`: `id` is a texture path (default zombie). `scale` sets size. No model files.
 - `geckolib`: `id` like `encounter:sample_geo` reads `assets/encounter/geo/entity/sample_geo.geo.json`, `textures/entity/sample_geo.png`,
   `animations/entity/sample_geo.animation.json` (animations `idle` and `walk`). See `test_geo.json`.
+
+## Body size (0.4)
+`"body": {"width": 2.0, "height": 4.9}`: the boss's collision box in world blocks (not multiplied by the model scale). Without it the box is 0.6 x 1.95 times `scale`.
+
+## Animations (0.4, GeckoLib bosses)
+```json
+"animations": { "idle": "idle", "walk": "walk", "hit": "hit", "death": "death", "phase_enter": "phase_enter", "walk_speed": 3.0, "death_ticks": 0, "rig": "" }
+```
+Clip names in the model's animation file (these are the defaults, the rig contract's names). The server decides what plays and every player sees the same: the
+windup lasts exactly the telegraph. `walk_speed` = blocks per second the walk clip covers at normal speed (the Blender kit writes it), so feet do not slide.
+`death_ticks` = how long the body stays dying (0 = the death clip's length + 10 ticks). `hit` plays on damage when nothing else is playing.
+**Rig on the server:** bone parts and climb points need a copy of the model's geo and animation files in the data pack:
+`data/<ns>/encounter/rig/<model id path>.geo.json` and `.animation.json` (`rig` names another one). Molang in clips reads as 0 on the server.
+
+## Climbing (0.4)
+```json
+"climb": { "stamina": 100, "drain": 10, "shake_drain": 4, "regen": 25, "min_grab": 20, "reach": 2.0, "hop": 4.0, "hang": 1.5, "safe_fall": false,
+  "points": [ { "id": "back_low", "bone": "torso", "offset": [0, 0.35, -0.65] } ] }
+```
+Up to 16 `points` (grips), each on a bone (or the boss's feet without `bone`), `offset` like a bone part's. Players see grips as small sparks.
+Jump at a grip and press **use** to grab (within `reach` blocks of the hands, with at least `min_grab` stamina); one player per grip. While holding: **forward/back**
+hop up/down, **left/right** sideways, to the best grip within `hop` blocks; **sneak** lets go; **hold jump** to brace against `shake_off`. Stamina drains `drain`
+per second (times `shake_drain` while the boss shakes) and comes back `regen` per second off the boss; at 0 the player falls. `hang` = how far below the grip the
+player's feet hang. `safe_fall` true = no fall damage after letting go or being thrown.
+
+## Flying (0.4)
+`"movement": {"mode": "fly", "fly_height": 5, "fly_speed": 0.5, "fly_distance": 5, "land_in": ["ground_phase"], "land_ticks": 40}`: the boss flies `fly_height`
+above and `fly_distance` back from its target (above home without one). It lands in the phases of `land_in`, for abilities with `"land": true` (and `land_ticks`
+after), and to die. Default `mode` is `walk`.
 
 ## Commands (operators)
 `/encounter list`, `errors` (boss files that failed to load and why), `spawn <boss>` (one-off), `place <boss>` (comes back by its respawn rules), `spawners`, `respawn <spawner>`, `unplace <spawner>`, `reset`, `kill` (removes bosses, no loot).

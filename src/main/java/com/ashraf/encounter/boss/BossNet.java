@@ -56,7 +56,7 @@ public final class BossNet {
     }
 
     /** Part centres and grips in the boss's frame (x, y, z per slot), and the entity id holding each grip (-1 = free). */
-    public record Pose(int entityId, float[] parts, float[] grips, int[] owners) implements CustomPacketPayload {
+    public record Pose(int entityId, float[] parts, float[] grips, int[] owners, float hang) implements CustomPacketPayload {
         public static final Type<Pose> TYPE = new Type<>(Encounter.id("boss_pose"));
         public static final StreamCodec<FriendlyByteBuf, Pose> CODEC = StreamCodec.of(
                 (buf, p) -> {
@@ -66,6 +66,7 @@ public final class BossNet {
                     int n = p.owners == null ? 0 : Math.min(p.owners.length, ClimbDef.MAX_GRIPS);
                     buf.writeVarInt(n);
                     for (int i = 0; i < n; i++) buf.writeVarInt(p.owners[i] + 1);
+                    buf.writeFloat(p.hang);
                 },
                 buf -> {
                     int id = buf.readVarInt();
@@ -75,7 +76,9 @@ public final class BossNet {
                     if (n < 0 || n > ClimbDef.MAX_GRIPS) throw new DecoderException("boss pose owners " + n);
                     int[] owners = new int[n];
                     for (int i = 0; i < n; i++) owners[i] = buf.readVarInt() - 1;
-                    return new Pose(id, parts, grips, owners);
+                    float hang = buf.readFloat();
+                    if (!Float.isFinite(hang)) hang = 1.5F;
+                    return new Pose(id, parts, grips, owners, Math.max(0, Math.min(3, hang)));
                 });
 
         @Override public Type<Pose> type() { return TYPE; }
@@ -101,8 +104,8 @@ public final class BossNet {
     }
 
     /** Sends this tick's pose to every player who sees the boss. */
-    static void sendPose(BossEntity boss, float[] parts, float[] grips, int[] owners) {
-        PacketDistributor.sendToPlayersTrackingEntity(boss, new Pose(boss.getId(), parts, grips, owners));
+    static void sendPose(BossEntity boss, float[] parts, float[] grips, int[] owners, float hang) {
+        PacketDistributor.sendToPlayersTrackingEntity(boss, new Pose(boss.getId(), parts, grips, owners, hang));
     }
 
     public static void sendHud(ServerPlayer sp, float stamina, int state) {
