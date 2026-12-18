@@ -579,6 +579,75 @@ Format of an entry:
 - **Verified:** 130 JUnit, 53 GameTests; `-DencounterScenes=all` 51/51 (grips at 1.89 and 1.98 from the hands when use was pressed);
   `mp_pair.py` 18/18.
 
+## 2026-12-19 (0.5, the Hollow King: the fight session, C80 to C89; decisions D75 to D79 in `docs/VERSION_0.5.md`)
+
+### C80 (2026-12-19) Ability library for the King: `cleave`, combos (`then`), `on_reset`, beam `at_target`, shockwave timing ring
+- **Files:** new `boss/ability/Arc.java` (pure arc maths); `boss/ability/AbilityType.java` (`CLEAVE`, shockwave ring, beam aim);
+  `boss/AbilityDef.java` (`angle`, `then`, recursive codec, `MAX_CHAIN` 6, `withThen/withAngle/withTelegraph`); `boss/BossFight.java`
+  (combo queue, `inCombo()`, `dashing()`, `on_reset` after a lost fight); `boss/BossDefinition.java` (`on_reset` in the Tech half, a 0.4
+  constructor kept); `docs/boss.schema.json` (cleave, angle, then with a `$ref`, on_reset, beam at_target).
+- **What:** (D75) `cleave`: an arc in front of the boss (`radius`, `angle` default 120), direction locked when the warning starts; the boss
+  stands still facing it during the warning (navigation stopped, horizontal speed zeroed unless a dash is running), flame outline plus a
+  smoke sweep that reaches the edge at the blow, sweep particles and sound on the hit; hits players whose feet are within the arc and
+  between 1.5 below and the boss's height. (D76) `then`: follow-ups start as soon as the ability lands, each with its own telegraph and
+  clips; the phase pause comes after the last; a phase change, reset or forced ability ends the combo; a follow-up cannot have its own
+  `then`. (D77) `on_reset`: commands run as the boss at its home after a lost fight. Beam `at_target` (new, found while designing): a
+  beam always went out level from the eyes, so a 5-block boss's beam passed over every player; with `at_target` it aims at the target's
+  chest locked at the warning. Shockwave telegraph: a ring closing in from the edge reaches the boss when it lands (the cue to jump;
+  before, only a still ring).
+- **Why:** D62 needs an arc swing, combos ending in Kingsfall, braziers that go out after a wipe, and a beam that can hit. Each is
+  general (any boss can use them) and small.
+- **Verified:** JUnit `ArcTest` (5), `HollowKingDataTest.comboFormat`, `onResetFormat`, `AuthoringDocsTest` (schema enum and combo
+  limit, `$ref` followed: a typo inside `then` is caught). GameTests `cleaveHitsTheArcInFrontNotBehindNorBeside` (front pig hit, behind
+  and 90-degree pigs not, boss still and facing the locked way), `aComboRunsItsFollowUpsInOrder`, `aPhaseChangeCutsACombo`,
+  `onResetCommandsRunAtHomeAfterALostFight`, `aTallBossBeamNeedsAtTargetToReachAPig` (the level beam of a 3.8-block boss misses a
+  pig, at_target hits it).
+- **Found by the GameTests:** my first tests spawned mobs at y 1, inside the arena floor (a pig took suffocation damage, the boss was
+  pushed out of the block and looked like it drifted during the cleave): spawn at y 2 as the other tests do.
+
+### C81 (2026-12-19) The Hollow King: boss file, trophy, music, faction
+- **Files:** `data/encounter/encounter/boss/hollow_king.json`, `boss_music/hollow_king.json`, `assets/encounter/sounds.json` (six
+  `music.hollow_king.*` events), `faction/light_and_shadow.json` (+150 `kill_boss`), new `core/EncounterItems.java` (+ one line in
+  `Encounter.java`), `assets/encounter/models/item/crown_shard.json`, `textures/item/crown_shard.png`, `lang/en_us.json`.
+- **What:** 1200 health, armour 8, body 2 x 4.9, on the template model `encounter:knight` (scale 1.5) until the real model arrives;
+  12 parts on bones (crown 2.5x `climb_only`, heart 3x open only in `hollow` (0.15 before), both pauldrons breakable from `court` on
+  (90 hp, 0.4x while closed, 1.5x broken, 15 % slow each), head 1.25x, sword 0.3x); 6 grips (back low/mid/high, both shoulders, crown).
+  Phases `duel` 100 (cleave, lunge = dash, slam = leap at target, guard = shield), `court` 65 (cleave, lunge, summon 2 wither
+  skeletons up to 3 times, beam at target, shake_off), `hollow` 30 (faster: +25 % speed from `on_enter`, shorter pause; cleave,
+  teleport -> cleave -> Kingsfall, lunge -> Kingsfall, beam, shake_off). Kingsfall = shockwave radius 7 (jump it). Braziers: the duel's
+  `on_enter` fills unlit soul campfires within 30 blocks (y -2..+1) with lit ones; `on_reset` puts them out and removes the haste.
+  Scaling +50 % health and +10 % damage per extra player (max 6), reset radius 36, respawn after 1 real hour with a player within 40.
+  Per-player loot: Crown Shard (always), 4-8 gold, diamonds (75 %), diamond sword (25 %), chestplate (15 %), netherite scrap (10 %);
+  600 XP. Crown Shard: epic, stacks to 16, fire resistant, lore line, Ingredients tab; texture painted as pixel rows (a broken crown
+  spike, dull gold, a ghost-fire crack). Music: own sound events pointing at the test_warden placeholder tracks (D65: real music waits
+  for Ashraf's OK on cost), so real tracks will only change `sounds.json`.
+- **Clips on the template:** cleave, slam (leap) and Kingsfall use `slam`; summon and shake_off use `phase_enter` as windup; lunge,
+  guard, beam and teleport have none yet. Swap to the model's names (cleave, lunge, slam, guard, summon, beam, teleport, kingsfall)
+  when it arrives (C8x).
+- **Verified:** `HollowKingDataTest` (phases and thresholds, weak points, attacks per phase, combos end with Kingsfall and only in the
+  hollow, telegraph floors and a damage cap, the fill boxes, music ids resolve to files, the +150 rule); GameTests
+  `theKingsPauldronsBreakFromTheCourtOnAndSlowHim` (no break in the duel; 15 % then 30 % slower; reset repairs),
+  `theKingsHeartIsOpenOnlyInTheHollow` (0.15x then 3x against the torso; +25 % speed; on_reset removes it). Real client: C84.
+
+### C82 (2026-12-19) The throne hall and `/encounter arena`
+- **Files:** new `tools/structures/throne_hall.py` (the source: deterministic generator with its own small NBT writer, `--map` prints
+  a top view), its output `data/encounter/structure/throne_hall.nbt`; new `arena/ArenaMarker.java` (pure), `arena/Arenas.java`;
+  `command/EncounterCommands.java` (`arena <structure> [corner] [rotation]`).
+- **What:** 31 x 14 x 40: floor of blackstone bricks with a tiled aisle, walls 11 to 12 high with a broken top, a south door and two
+  breaches, window slits, a dais (top y 2) with steps and a throne (gilded crest), two rows of five 2x2 pillars (six full height, four
+  broken off with a chunk beside them), ten unlit soul-campfire braziers on pedestals, ten purple banners (gold crown edge, faded),
+  a roof at y 12 with a large fallen part over the nave and one over a corner (rubble below; the sky shows), cobwebs, a fallen pillar.
+  A structure block in DATA mode with `encounter:boss encounter:hollow_king` on the throne. `/encounter arena encounter:throne_hall`
+  places it with its smallest corner at the player (or `corner`), turned by `rotation`, removes every boss marker and makes a placed
+  boss there (spawner, respawn rules). Vanilla `/place template` and structure blocks load it too (the marker then stays a block).
+- **Verified:** JUnit `ArenaMarkerTest`; GameTest `theThroneHallPlacesTheKingOnHisThroneAndTheFightLightsTheBraziers` (31 x 14 x 40,
+  one spawner at corner + (15, 3, 5) on a solid dais, ten cold braziers, engage lights all ten, reset puts them out).
+  **Bug found by it:** the carpet was laid into the dais top, so the King stood on carpet; it now lies on top.
+
+### C83 (2026-12-19) Tests after C80 to C82
+- `./gradlew test`: 147 JUnit (130 before; +5 Arc, +2 marker, +9 King data and format, +1 schema `$ref`), all pass.
+- `./gradlew runGameTestServer`: 61 GameTests (53 before; +8 in `gametest/KingGameTests`), all pass.
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.

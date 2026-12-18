@@ -50,6 +50,7 @@ class AuthoringDocsTest {
         assertEquals(List.of("custom", "fireball"), strings(at(ability, "projectile", "kind").getAsJsonArray("enum")), "projectile kinds");
         assertEquals(List.of("players", "all"), strings(at(ability, "targets").getAsJsonArray("enum")), "targets");
         assertEquals(BossDefinition.MAX_PARTS, at(schema, "parts").get("maxItems").getAsInt(), "part limit");
+        assertEquals(AbilityDef.MAX_CHAIN, at(ability, "then").get("maxItems").getAsInt(), "combo limit");
     }
 
     @Test void everyKeyInTheSamplesIsInTheSchema() throws IOException {
@@ -60,22 +61,35 @@ class AuthoringDocsTest {
         assertTrue(files.size() >= 3, "found the sample files");
         for (Path f : files) {
             List<String> unknown = new ArrayList<>();
-            walk(JsonParser.parseString(Files.readString(f)), schema, f.getFileName().toString(), unknown);
+            walk(JsonParser.parseString(Files.readString(f)), schema, schema, f.getFileName().toString(), unknown);
             assertTrue(unknown.isEmpty(), "keys not in the schema: " + unknown);
         }
     }
 
-    private static void walk(JsonElement value, JsonObject schema, String path, List<String> unknown) {
+    private static void walk(JsonElement value, JsonObject schema, JsonObject root, String path, List<String> unknown) {
+        if (schema.has("$ref")) {   // "#/properties/a/items/..." inside this schema (0.5: an ability's then holds abilities)
+            JsonObject target = root;
+            for (String step : schema.get("$ref").getAsString().substring(2).split("/")) target = target.getAsJsonObject(step);
+            schema = target;
+        }
         if (value.isJsonObject() && schema.has("properties")) {
             JsonObject props = schema.getAsJsonObject("properties");
             for (var e : value.getAsJsonObject().entrySet()) {
                 if (!props.has(e.getKey())) unknown.add(path + "." + e.getKey());
-                else walk(e.getValue(), props.getAsJsonObject(e.getKey()), path + "." + e.getKey(), unknown);
+                else walk(e.getValue(), props.getAsJsonObject(e.getKey()), root, path + "." + e.getKey(), unknown);
             }
         } else if (value.isJsonArray() && schema.has("items") && schema.get("items").isJsonObject()) {
             int i = 0;
-            for (JsonElement item : value.getAsJsonArray()) walk(item, schema.getAsJsonObject("items"), path + "[" + i++ + "]", unknown);
+            for (JsonElement item : value.getAsJsonArray()) walk(item, schema.getAsJsonObject("items"), root, path + "[" + i++ + "]", unknown);
         }
+    }
+
+    @Test void aRefInTheSchemaIsFollowed() throws IOException {
+        JsonObject schema = read("docs/boss.schema.json");
+        List<String> unknown = new ArrayList<>();
+        walk(JsonParser.parseString("{\"name\":\"x\",\"phases\":[{\"id\":\"a\",\"abilities\":[{\"type\":\"dash\",\"then\":[{\"type\":\"cleave\",\"typo\":1}]}]}]}"),
+                schema, schema, "x", unknown);
+        assertEquals(List.of("x.phases[0].abilities[0].then[0].typo"), unknown, "a typo inside then is caught");
     }
 
     @Test void everyExampleBossLoads() throws IOException {

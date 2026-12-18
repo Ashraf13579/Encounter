@@ -28,6 +28,9 @@ public final class BossFight {
     private AbilityContext context;
     private int telegraphLeft;
     private AbilityType last;
+    /** Follow-ups still to come in the current combo (D76): the {@code then} list of the ability that started it, and the next index. */
+    private List<AbilityDef> chain = List.of();
+    private int chainNext;
 
     private double dashDamage, dashSpeed;
     private Vec3 dashDir = Vec3.ZERO;
@@ -53,9 +56,13 @@ public final class BossFight {
     }
 
     public boolean engaged() { return engaged; }
+    /** True while a dash holds the boss's speed (an ability that roots the boss must not cancel it). */
+    public boolean dashing() { return dashTicks > 0; }
     public int shieldTicks() { return shieldTicks; }
     public double shieldReduction() { return shieldReduction; }
     public int invulnerableTicks() { return invulnerableTicks; }
+    /** True while a combo (D76) still has follow-ups to start. */
+    public boolean inCombo() { return chainNext < chain.size(); }
     /** The ability whose telegraph is running now, or null. */
     public AbilityDef activeAbility() { return active; }
 
@@ -164,6 +171,8 @@ public final class BossFight {
             boss.flight().abilityDone(0);
         }
         clearAbility();
+        chain = List.of();   // a cut ability ends its combo too
+        chainNext = 0;
     }
 
     private void clearAbility() {
@@ -185,9 +194,22 @@ public final class BossFight {
                 uses.merge(active, 1, Integer::sum);
                 abilityDelay = Math.max(active.cooldown(), phase.abilityDelay());
                 last = type;
+                if (!active.then().isEmpty()) {   // D76: a combo; its follow-ups start one after another, the pause comes after the last
+                    chain = active.then();
+                    chainNext = 0;
+                }
                 clearAbility();
             }
             return;
+        }
+        if (chainNext < chain.size()) {
+            AbilityDef nextUp = chain.get(chainNext++);
+            LivingEntity t = boss.getTarget();
+            if (t != null && t.isAlive()) {
+                begin(nextUp, t, level);
+                return;
+            }
+            chain = List.of();   // the target is gone: the combo ends here
         }
         LivingEntity target = boss.getTarget();
         if (target == null || phase.abilities().isEmpty()) return;
@@ -304,6 +326,10 @@ public final class BossFight {
         Vec3 home = Vec3.atBottomCenterOf(boss.home());
         boss.teleportTo(home.x, home.y, home.z);
         boss.setDeltaMovement(Vec3.ZERO);
+        if (!d.onReset().isEmpty() && level.getServer() != null) {   // D77: after the boss is home (braziers out, boosts removed)
+            var source = boss.createCommandSourceStack().withPermission(2).withSuppressedOutput();
+            for (String cmd : d.onReset()) if (!cmd.isBlank()) level.getServer().getCommands().performPrefixedCommand(source, cmd);
+        }
         AABB area = new AABB(home, home).inflate(r.radius() * 1.5, 32, r.radius() * 1.5);
         for (Mob m : level.getEntitiesOfClass(Mob.class, area, e -> Allies.isMinionOf(boss, e))) m.discard();
         NeoForge.EVENT_BUS.post(new BossFightEvent.Wiped(boss));

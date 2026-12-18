@@ -1,0 +1,127 @@
+{
+  "name": "Aldric, the Hollow King",
+  "health": 1200,
+  "armor": 8,
+  "speed": 0.24,
+  "attack_damage": 12,
+  "follow_range": 48,
+  "body_hittable": false,
+  "model": { "type": "geckolib", "id": "encounter:knight", "scale": 1.5 },
+  "body": { "width": 2.0, "height": 4.9 },
+  "animations": { "walk_speed": 3.0 },
+  "bar": { "color": "yellow", "style": "notched_20" },
+  "scaling": { "health_per_player": 0.5, "damage_per_player": 0.1, "max_players": 6 },
+  "reset": { "radius": 36, "grace_ticks": 200, "heal": true },
+  "respawn": { "cooldown_seconds": 3600, "real_time": true, "min_players": 1, "radius": 40, "time_of_day": "any" },
+  "loot": {
+    "mode": "per_player",
+    "xp": 600,
+    "entries": [
+      { "item": "encounter:crown_shard", "min": 1, "max": 1, "chance": 1.0 },
+      { "item": "minecraft:gold_ingot", "min": 4, "max": 8, "chance": 1.0 },
+      { "item": "minecraft:diamond", "min": 1, "max": 3, "chance": 0.75 },
+      { "item": "minecraft:diamond_sword", "min": 1, "max": 1, "chance": 0.25 },
+      { "item": "minecraft:diamond_chestplate", "min": 1, "max": 1, "chance": 0.15 },
+      { "item": "minecraft:netherite_scrap", "min": 1, "max": 1, "chance": 0.1 }
+    ]
+  },
+  "on_reset": [
+    "attribute @s minecraft:generic.movement_speed modifier remove encounter:hollow_haste",
+    "fill ~-30 ~-2 ~-30 ~30 ~1 ~30 minecraft:soul_campfire[lit=false] replace minecraft:soul_campfire[lit=true]"
+  ],
+  "parts": [
+    { "id": "head", "bone": "head", "size": [1.2, 1.3], "offset": [0, 0.75, 0.05], "multiplier": 1.25 },
+    { "id": "crown", "bone": "head", "size": [0.9, 0.5], "offset": [0, 1.45, 0], "multiplier": 2.5, "climb_only": true },
+    { "id": "torso", "bone": "torso", "size": [1.5, 1.4], "offset": [0, 0.8, -0.05], "multiplier": 1.0 },
+    { "id": "heart", "bone": "core", "size": [0.7, 0.7], "offset": [0, 0, 0.3], "multiplier": 3.0, "exposed_in": ["hollow"], "closed_multiplier": 0.15 },
+    { "id": "hips", "bone": "hips", "size": [1.3, 0.9], "offset": [0, -0.4, 0.05], "multiplier": 1.0 },
+    { "id": "right_pauldron", "bone": "right_arm", "size": [0.9, 0.6], "offset": [-0.3, 0.15, 0], "multiplier": 1.0,
+      "exposed_in": ["court", "hollow"], "closed_multiplier": 0.4, "hp": 90, "broken_multiplier": 1.5, "break_slow": 0.15,
+      "on_break_message": "His right pauldron shatters! He staggers, slower.",
+      "on_break_command": "particle minecraft:soul_fire_flame ^-1 ^3.2 ^ 0.3 0.3 0.3 0.05 40" },
+    { "id": "left_pauldron", "bone": "left_arm", "size": [0.9, 0.6], "offset": [0.3, 0.15, 0], "multiplier": 1.0,
+      "exposed_in": ["court", "hollow"], "closed_multiplier": 0.4, "hp": 90, "broken_multiplier": 1.5, "break_slow": 0.15,
+      "on_break_message": "His left pauldron shatters! He staggers, slower.",
+      "on_break_command": "particle minecraft:soul_fire_flame ^1 ^3.2 ^ 0.3 0.3 0.3 0.05 40" },
+    { "id": "right_arm", "bone": "right_forearm", "size": [0.6, 0.9], "offset": [0, -0.35, 0], "multiplier": 0.8 },
+    { "id": "left_arm", "bone": "left_forearm", "size": [0.6, 0.9], "offset": [0, -0.35, 0], "multiplier": 0.8 },
+    { "id": "sword", "bone": "right_item", "size": [0.5, 0.5], "offset": [0, 0, 1.6], "multiplier": 0.3 },
+    { "id": "right_leg", "bone": "right_shin", "size": [0.6, 1.2], "offset": [0, -0.2, 0.05], "multiplier": 1.0 },
+    { "id": "left_leg", "bone": "left_shin", "size": [0.6, 1.2], "offset": [0, -0.2, 0.05], "multiplier": 1.0 }
+  ],
+  "climb": {
+    "stamina": 100, "drain": 8, "shake_drain": 4, "regen": 25, "min_grab": 20, "reach": 2.5, "hop": 4.0, "safe_fall": false,
+    "points": [
+      { "id": "back_low", "bone": "torso", "offset": [0, 0.35, -0.65] },
+      { "id": "back_mid", "bone": "torso", "offset": [0, 0.8, -0.65] },
+      { "id": "back_high", "bone": "torso", "offset": [0, 1.25, -0.65] },
+      { "id": "right_shoulder", "bone": "right_arm", "offset": [-0.25, 0.4, -0.4] },
+      { "id": "left_shoulder", "bone": "left_arm", "offset": [0.25, 0.4, -0.4] },
+      { "id": "crown", "bone": "head", "offset": [0, 1.3, -0.55] }
+    ]
+  },
+  "phases": [
+    {
+      "id": "duel",
+      "hp_below": 100,
+      "ability_delay": 30,
+      "on_enter": [
+        "fill ~-30 ~-2 ~-30 ~30 ~1 ~30 minecraft:soul_campfire[lit=true] replace minecraft:soul_campfire[lit=false]",
+        "playsound minecraft:entity.wither.ambient hostile @a[distance=..48] ~ ~ ~ 1 0.5",
+        "particle minecraft:soul_fire_flame ~ ~3 ~ 1 1.5 1 0.02 60"
+      ],
+      "abilities": [
+        { "type": "cleave", "animation": "slam", "radius": 5, "angle": 150, "telegraph": 18, "damage": 10, "weight": 30, "cooldown": 0 },
+        { "type": "dash", "speed": 1.3, "telegraph": 16, "damage": 9, "weight": 14 },
+        { "type": "leap", "animation": "slam", "at_target": true, "radius": 3.5, "speed": 1.0, "telegraph": 24, "damage": 12, "weight": 14 },
+        { "type": "shield", "telegraph": 10, "duration": 60, "amount": 0.7, "weight": 8, "cooldown": 40 }
+      ]
+    },
+    {
+      "id": "court",
+      "hp_below": 65,
+      "message": "Aldric raises his sword: \"Rise, my court!\"",
+      "bar_color": "red",
+      "enter_invulnerable": 40,
+      "ability_delay": 28,
+      "on_enter": [
+        "playsound minecraft:entity.wither.ambient hostile @a[distance=..48] ~ ~ ~ 1 0.7",
+        "particle minecraft:soul_fire_flame ~ ~4.5 ~ 0.5 1 0.5 0.05 80"
+      ],
+      "abilities": [
+        { "type": "cleave", "animation": "slam", "radius": 5, "angle": 150, "telegraph": 16, "damage": 11, "weight": 24, "cooldown": 0 },
+        { "type": "dash", "speed": 1.3, "telegraph": 16, "damage": 10, "weight": 10 },
+        { "type": "summon", "windup": "phase_enter", "mob": "minecraft:wither_skeleton", "count": 2, "telegraph": 30, "weight": 22, "max_uses": 3 },
+        { "type": "beam", "at_target": true, "radius": 26, "telegraph": 26, "damage": 12, "weight": 12 },
+        { "type": "shake_off", "windup": "phase_enter", "telegraph": 30, "damage": 5, "speed": 1.2, "amount": 0.35, "weight": 10 }
+      ]
+    },
+    {
+      "id": "hollow",
+      "hp_below": 30,
+      "message": "The armour cracks open: his heart of ghost-fire is bare!",
+      "bar_color": "purple",
+      "enter_invulnerable": 50,
+      "ability_delay": 22,
+      "on_enter": [
+        "attribute @s minecraft:generic.movement_speed modifier add encounter:hollow_haste 0.25 add_multiplied_base",
+        "playsound minecraft:entity.wither.spawn hostile @a[distance=..48] ~ ~ ~ 0.8 0.7",
+        "particle minecraft:soul_fire_flame ~ ~2.5 ~ 0.6 1 0.6 0.05 120"
+      ],
+      "abilities": [
+        { "type": "cleave", "animation": "slam", "radius": 5, "angle": 150, "telegraph": 15, "damage": 13, "weight": 20, "cooldown": 0 },
+        { "type": "teleport", "telegraph": 16, "weight": 16, "cooldown": 30,
+          "then": [
+            { "type": "cleave", "animation": "slam", "radius": 5, "angle": 150, "telegraph": 16, "damage": 12 },
+            { "type": "shockwave", "animation": "slam", "radius": 7, "speed": 1.4, "telegraph": 26, "damage": 14 }
+          ] },
+        { "type": "dash", "speed": 1.4, "telegraph": 14, "damage": 11, "weight": 12, "cooldown": 30,
+          "then": [
+            { "type": "shockwave", "animation": "slam", "radius": 7, "speed": 1.4, "telegraph": 26, "damage": 14 }
+          ] },
+        { "type": "beam", "at_target": true, "radius": 26, "telegraph": 22, "damage": 13, "weight": 10 },
+        { "type": "shake_off", "windup": "phase_enter", "telegraph": 24, "damage": 7, "speed": 1.4, "amount": 0.5, "weight": 10 }
+      ]
+    }
+  ]
+}

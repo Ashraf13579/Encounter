@@ -1,5 +1,7 @@
 {
   "entity.encounter.boss": "Encounter Boss",
   "key.encounter.party": "Party screen",
-  "key.categories.encounter": "Encounter"
+  "key.categories.encounter": "Encounter",
+  "item.encounter.crown_shard": "Crown Shard",
+  "item.encounter.crown_shard.lore": "Broken from the crown of Aldric, the Hollow King"
 }

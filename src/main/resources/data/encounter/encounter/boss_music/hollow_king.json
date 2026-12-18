@@ -1,0 +1,12 @@
+{
+  "loop": "encounter:music.hollow_king.duel",
+  "intro": "encounter:music.hollow_king.intro",
+  "defeated": "encounter:music.hollow_king.victory",
+  "fade_in": 40,
+  "fade_out": 60,
+  "volume": 1.0,
+  "phases": {
+    "court": { "loop": "encounter:music.hollow_king.court", "enter": "encounter:music.hollow_king.sting" },
+    "hollow": { "loop": "encounter:music.hollow_king.hollow", "enter": "encounter:music.hollow_king.sting" }
+  }
+}

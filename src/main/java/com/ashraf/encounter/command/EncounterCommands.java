@@ -20,7 +20,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * {@code /encounter list | errors | spawn <boss> | kill | reset | place <boss> | spawners | respawn <spawner> | unplace <spawner>}.
+ * {@code /encounter list | errors | spawn <boss> | kill | reset | place <boss> | arena <structure> [corner] [rotation] | spawners | respawn <spawner> | unplace <spawner>}.
  * Operators only. {@code spawn} makes a one-off boss; {@code place} makes one that comes back by its respawn rules.
  */
 public final class EncounterCommands {
@@ -76,6 +76,13 @@ public final class EncounterCommands {
                     src.sendSuccess(() -> Component.literal("Placed " + id + " as spawner " + sp.shortId() + ". It returns by its respawn rules after it dies."), true);
                     return 1;
                 })))
+                .then(op("arena").then(Commands.argument("structure", net.minecraft.commands.arguments.ResourceLocationArgument.id()).suggests(ARENAS)
+                        .executes(c -> arena(c, BlockPos.containing(c.getSource().getPosition()), net.minecraft.world.level.block.Rotation.NONE))
+                        .then(Commands.argument("corner", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                .executes(c -> arena(c, net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(c, "corner"), net.minecraft.world.level.block.Rotation.NONE))
+                                .then(Commands.argument("rotation", net.minecraft.commands.arguments.TemplateRotationArgument.templateRotation())
+                                        .executes(c -> arena(c, net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(c, "corner"),
+                                                net.minecraft.commands.arguments.TemplateRotationArgument.getRotation(c, "rotation")))))))
                 .then(op("spawners").executes(c -> {
                     var all = BossSpawners.get(c.getSource().getServer()).all();
                     if (all.isEmpty()) c.getSource().sendSuccess(() -> Component.literal("No placed bosses."), false);
@@ -138,6 +145,26 @@ public final class EncounterCommands {
     /** An operator-only subcommand. The root stays open so player features (party, faction) can live under /encounter too. */
     private static LiteralArgumentBuilder<CommandSourceStack> op(String name) {
         return Commands.literal(name).requires(s -> s.hasPermission(2));
+    }
+
+    /** Arenas shipped with Encounter (any structure works; these are suggested). */
+    private static final SuggestionProvider<CommandSourceStack> ARENAS = (ctx, b) -> SharedSuggestionProvider.suggest(java.util.List.of("encounter:throne_hall"), b);
+
+    /** {@code /encounter arena <structure> [corner] [rotation]}: places the arena with its smallest corner at {@code corner} (D79). */
+    private static int arena(CommandContext<CommandSourceStack> c, BlockPos corner, net.minecraft.world.level.block.Rotation rotation) {
+        ResourceLocation id = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "structure");
+        var placed = com.ashraf.encounter.arena.Arenas.place(c.getSource().getLevel(), id, corner, rotation);
+        if (placed == null) {
+            c.getSource().sendFailure(Component.literal("No structure " + id + "."));
+            return 0;
+        }
+        var box = placed.box();
+        c.getSource().sendSuccess(() -> Component.literal("Placed " + id + " from " + box.minX() + " " + box.minY() + " " + box.minZ() + " to "
+                + box.maxX() + " " + box.maxY() + " " + box.maxZ() + "."), true);
+        for (var sp : placed.bosses())
+            c.getSource().sendSuccess(() -> Component.literal("Boss " + sp.boss + " placed at " + sp.pos.toShortString() + " (spawner " + sp.shortId() + ")."), true);
+        for (String bad : placed.unknownBosses()) c.getSource().sendFailure(Component.literal("Marker names unknown boss " + bad + "; no boss placed there."));
+        return 1 + placed.bosses().size();
     }
 
     private static ResourceLocation bossId(CommandContext<CommandSourceStack> c) {

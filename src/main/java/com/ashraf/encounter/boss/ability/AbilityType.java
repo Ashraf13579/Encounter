@@ -52,10 +52,58 @@ public enum AbilityType {
         }
     },
 
+    /**
+     * 0.5 (D75): a sweep in an arc in front of the boss. radius (reach), angle (width in degrees, default 120), damage.
+     * The direction is locked when the warning starts and the boss stands still facing it until the blow, so the arc drawn on the
+     * ground is exactly where it lands (fair: step out of it, or behind the boss). The tip is the boss, wherever it is when it lands.
+     */
+    CLEAVE("cleave") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            BossEntity b = c.boss();
+            b.getNavigation().stop();
+            b.getMoveControl().setWantedPosition(b.getX(), b.getY(), b.getZ(), 0);
+            if (!b.fight().dashing()) b.setDeltaMovement(0, b.getDeltaMovement().y, 0);   // no drift from the walk it was in
+            float yaw = (float) Math.toDegrees(Math.atan2(-c.direction().x, c.direction().z));
+            b.setYRot(yaw);
+            b.setYBodyRot(yaw);
+            b.setYHeadRot(yaw);
+            if (ticksLeft % 2 != 0) return;
+            Vec3 tip = b.position();
+            double r = c.def().radius();
+            double[] edge = Arc.outline(c.direction().x, c.direction().z, r, c.def().angle(), 0.5);
+            for (int i = 0; i + 1 < edge.length; i += 2)
+                c.level().sendParticles(ParticleTypes.FLAME, tip.x + edge[i], tip.y + 0.1, tip.z + edge[i + 1], 1, 0, 0, 0, 0);
+            double fill = 1.0 - (double) ticksLeft / Math.max(1, c.def().telegraph());
+            if (fill * r > 0.5) {
+                double[] sweep = Arc.outline(c.direction().x, c.direction().z, r * fill, Math.min(359, c.def().angle()), 0.6);
+                int curve = (int) Math.max(6, Math.ceil(Math.toRadians(Math.min(359, c.def().angle())) * r * fill / 0.6)) + 1;   // only the curved edge
+                for (int i = 0; i < curve && 2 * i + 1 < sweep.length; i++)
+                    c.level().sendParticles(ParticleTypes.SMOKE, tip.x + sweep[2 * i], tip.y + 0.15, tip.z + sweep[2 * i + 1], 1, 0, 0, 0, 0);
+            }
+        }
+
+        @Override public void execute(AbilityContext c) {
+            BossEntity b = c.boss();
+            Vec3 tip = b.position();
+            double r = c.def().radius();
+            for (LivingEntity e : victims(c, boxAround(tip, r))) {
+                double dy = e.getY() - tip.y;
+                if (dy < -1.5 || dy > b.getBbHeight()) continue;
+                if (Arc.inside(e.getX() - tip.x, e.getZ() - tip.z, c.direction().x, c.direction().z, r + 0.3, c.def().angle())) hit(c, e, c.def().damage());
+            }
+            double[] mid = Arc.outline(c.direction().x, c.direction().z, r * 0.6, c.def().angle(), 1.2);
+            for (int i = 0; i + 1 < mid.length; i += 2)
+                c.level().sendParticles(ParticleTypes.SWEEP_ATTACK, tip.x + mid[i], tip.y + 1.0, tip.z + mid[i + 1], 1, 0, 0, 0, 0);
+            sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.5F, 0.55F);
+        }
+    },
+
     /** A blast that only hurts players who are standing on the ground (jump it) and knocks them back. radius, damage, speed. */
     SHOCKWAVE("shockwave") {
         @Override public void telegraph(AbilityContext c, int ticksLeft) {
             ring(c, c.anchor(), c.def().radius(), ParticleTypes.CRIT);
+            // 0.5: a ring closing in from the edge reaches the boss when it lands: the cue to jump (it was a still ring only)
+            ring(c, c.anchor(), c.def().radius() * ticksLeft / Math.max(1, c.def().telegraph()), ParticleTypes.SMOKE);
         }
 
         @Override public void execute(AbilityContext c) {
@@ -109,7 +157,7 @@ public enum AbilityType {
         }
     },
 
-    /** An instant line of damage along the locked direction. radius = length, damage. Stops at walls. */
+    /** An instant line of damage along the locked direction. radius = length, damage. Stops at walls. at_target (0.5): aimed at the target's chest locked at the warning. */
     BEAM("beam") {
         @Override public void telegraph(AbilityContext c, int ticksLeft) {
             Vec3 from = c.boss().getEyePosition();
@@ -128,7 +176,10 @@ public enum AbilityType {
         }
 
         private Vec3 end(AbilityContext c, Vec3 from) {
-            Vec3 to = from.add(c.direction().scale(c.def().radius()));
+            // 0.5: at_target aims at the target's chest as it stood when the warning started, so a tall boss's beam slopes down to the
+            // players instead of passing over their heads at eye height (it was always level, which only works for a boss of player size)
+            Vec3 aim = c.def().atTarget() ? c.anchor().add(0, 1.0, 0).subtract(from).normalize() : c.direction();
+            Vec3 to = from.add(aim.scale(c.def().radius()));
             var clip = c.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.boss()));
             return clip.getType() == HitResult.Type.MISS ? to : clip.getLocation();
         }
