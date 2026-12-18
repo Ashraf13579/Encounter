@@ -11,6 +11,7 @@ Format of an entry:
 ## State at a glance (update this block whenever it changes)
 
 - **Version in progress:** 0.1.0 (combat core). Not released.
+- **GitHub:** https://github.com/Ashraf13579/Encounter (branch `main`, first push `af280b4`, C16).
 - **Project path:** `C:\Users\Ashraf\Desktop\Encounter` (moved from `C:\Users\Ashraf\Encounter` on 2026-12-18).
 - **Tests:** 32 JUnit tests, 19 GameTests, all passing (C15). Client harness runs completed without crashes (C11, C13). Ability lab: all 13 abilities PASS in the real client (C15).
 - **Seen working in the real client (C13, C15):** boss bar colours per phase, hitbox parts, phase messages, vanilla scaled model, GeckoLib model, and all 13 abilities (warning, effect, aftermath; contact sheet `docs/ability_lab_contact_sheet.png`). **Not yet seen:** aiming at a part with a crosshair; GeckoLib animation quality.
@@ -156,6 +157,12 @@ Format of an entry:
 - **Harness finding (not a mod bug):** while the camera is a separate marker entity the client does not simulate the player, so knockback and pulls appear to do nothing and the check failed for shockwave and pull in the first run. Those two scenes now keep the camera on the player (third person); both then pass. Any future harness scene that moves the player must do the same.
 - **Test note:** the first dash GameTest failed because the boss hit the edge of the 9-block test arena; the test now starts at one end with a smaller speed.
 - **Not verified:** the new GameTests were not run against the old code to see them fail first. Damage to the player was measured from the damage event, not from health (the player has Resistance V), so real survival balance is untested.
+
+### C16 (2026-12-18) Pushed to GitHub
+- **Files:** `.git` (new repository), `.gitattributes` (keeps `gradlew` LF so it runs on Linux, `.bat` CRLF).
+- **What:** `git init -b main`, remote `origin` = https://github.com/Ashraf13579/Encounter.git (the repository was empty), commit `af280b4` "Encounter 0.1.0: data-driven boss framework (combat core)" (63 files), pushed to `main` with tracking. Commit identity is the GitHub no-reply address used in Fantasia (`12953125+Ashraf13579@users.noreply.github.com`), local to this repo. The push used the existing `gh` login (account Ashraf13579). Ignored: `build`, `.gradle`, `runs` (game worlds and screenshots), `.idea/workspace.xml`.
+- **Not done:** no release tag and no GitHub release; no branch protection or CI. Version in `gradle.properties` is `0.1.0` and is still "in development".
+- **Convention from now on:** commit after each logged change batch with a message that points at the CHANGE.md entry; push when Ashraf says so.
 
 ## Open work (keep this list current)
 
