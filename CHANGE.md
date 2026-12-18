@@ -14,7 +14,7 @@ Format of an entry:
 - **GitHub:** https://github.com/Ashraf13579/Encounter (branch `main`, first push `af280b4`, C16).
 - **Project path:** `C:\Users\Ashraf\Desktop\Encounter` (moved from `C:\Users\Ashraf\Encounter` on 2026-12-18).
 - **Tests:** 85 JUnit tests, 36 GameTests, all passing (C27, C29). Two-player rig: 13/13 PASS (C28). Real-client labs (`-DencounterScenes=all`, C28): bosses, abilities 13/13, aim 3/3, alignment 2/2, party 17/17 PASS, 0 errors in the log; models FAIL in that run only because another session's model files were in `runs/client/encounter_models` at the time (see C28, not a code change). Client harness runs completed without crashes (C11, C13).
-- **Seen working in the real client (C13, C15):** boss bar colours per phase, hitbox parts, phase messages, vanilla scaled model, GeckoLib model, and all 13 abilities (warning, effect, aftermath; contact sheet `docs/ability_lab_contact_sheet.png`). Aiming with a real crosshair and a real attack (C17) and model hot reload (C18) also confirmed. **Not yet seen:** GeckoLib animation quality; a real in-game editor (not built).
+- **Seen working in the real client (C13, C15):** boss bar colours per phase, hitbox parts, phase messages, vanilla scaled model, GeckoLib model, and all 13 abilities (warning, effect, aftermath; contact sheet `docs/ability_lab_contact_sheet.png`). Aiming with a real crosshair and a real attack (C17) and model hot reload (C18) also confirmed. **Seen since (C42):** a Blender-made GeckoLib boss (the biped template) walking, and all its other clips through the showcase loop (idle only as its start). **Not yet seen:** a real in-game editor (not built).
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -283,6 +283,79 @@ Format of an entry:
 - **Whole client suite rerun** (`-DencounterScenes=all`, after all 0.3 code): abilities 13/13, aim 3/3, alignment 2/2, party 17/17 PASS, bosses shots taken, 0 ERROR lines in the log. **Models: FAIL** (before and restored pictures differ). Cause: while it ran, the Blender session had its own files in `runs/client/encounter_models` (`sample_geo.animation.json`, `sample_geo_glowmask.png`), so the "before" and "restored" frames were not the same model state. Party code does not touch models. The scene deletes and rewrites only `sample_geo.png` and `sample_geo.geo.json` there; if the other session had put copies of those two files there, they were removed (reported to the coordinator). Rerun the models scene when that folder holds no other session's files.
 - **Not verified:** a dedicated server with real clients (the GameTest server covers dedicated-server class loading only); more than 2 real players; the aura and orb perks with real players (GameTests only); Tab completion in the name box (code path not driven by the harness); a full level-up title seen on screen (the title is sent; screenshots do not show it reliably).
 
+### C40 (2026-12-18) The Blender boss pipeline (D34): kit, rig contracts, gates, silhouette test
+- **Files (new):** `tools/blender/encounter_kit.py`, `rig_contract.py`, `gates.py`, `blender_view.py`, `make_boss.py`, `README.md`;
+  `tools/blender/fantasia_original/boss_kit.py`, `boss_stage.py` (Fantasia's originals, unchanged, reference only).
+- **What:** Fantasia's kit copied and improved, as D34 asked. Pure Python + numpy core (model of cubes on bones, box-UV atlas and
+  painter, clips as pose functions sampled into keys, GeckoLib export, PNG I/O) and a forward-kinematics routine that repeats
+  GeckoLib 4.9.6's own render math. `gates.py` checks the exported files: rig contract, bone/cube counts, texture size and texel
+  density, glowmask (also per named bone), zero-size and floating cubes, ground contact and height, visible bounds, the
+  standard animation set with loop modes, seamless loops, windup -> release continuity, ground contact while clips play, walk
+  leg swing and walk ground speed. `blender_view.py` renders the silhouette test (idle pose, black on grey: front, side,
+  back three-quarter, far view; prints the fill ratio) and a textured pose preview from the exported files. `make_boss.py`
+  runs it all (about 6 s) and installs or uninstalls the 4 files in `encounter_models`; `--showcase` installs a judging-only
+  variant in which idle and walk loop through all the other clips. Rig contracts: biped in use; quadruped and flyer reserved
+  as drafts. Every gate and every improvement with its reason: `tools/blender/README.md`.
+- **Decisions (D35 to D38):**
+  - **D35** box UV (Minecraft/Blockbench layout), whole-unit cubes, 1 texel per model unit: Blockbench can repaint the texture by
+    hand, the gates can check it, and Fantasia's per-face packing could only be repainted by re-running its script.
+  - **D36** model units written 1:1 (16 per block) and bare animation names (`idle`, not `animation.x.idle`). Fantasia's kit did
+    both wrong for Encounter (it built at 8 px per block but wrote 16; its names are never asked for by `BossEntity`).
+  - **D37** the biped rig contract (`root > hips > torso > head`, arms with forearm and hand, legs with shin, optional
+    `right_item`, `core`, `cape` and others) and the standard set `idle, walk, hit, death (hold_on_last_frame), phase_enter`
+    plus at least one `<ability>_windup` / `_release` pair. Weapons hang on `right_item`/`left_item` so a boss can swap weapon
+    and keep its animations; the usual weak point is `core`.
+  - **D38** the silhouette test shows the idle pose, not the rest pose: nobody sees the rest pose in game. (The first test, of
+    the rest pose, hid that the sword vanished edge-on from the front: the guard stance was changed for it.)
+- **Found by the gates on the first runs (they work):** the hand-tuned walk sank the feet 2 units (now `lock="hips"` plants the
+  front foot, a kit feature); the death clip pushed the sword tip 26 units under the ground; a commented-out leg line made the
+  walk legs stand still (caught by the walk-swing gate).
+- **Verified:** gates on the template (C41) all PASS; Blender 4.5 renders; GeckoLib conventions confirmed in the game (C42).
+- **Not verified:** the gates on a hand-made Blockbench model (they read per-face UV too, untested); `read_png` on interlaced or
+  16-bit PNGs (refused with a message); the quadruped and flyer contracts (names only).
+
+### C41 (2026-12-18) Biped template: the 2.5x knight-king blockout
+- **Files (new):** `tools/blender/biped_template.py`; its export in `docs/models/biped_knight/` (geo, animation, texture,
+  glowmask, `_gates.md`, `_silhouette.png`, `_preview.png`, and the in-game contact sheets `ingame_*.jpg`).
+- **What:** 17 bones (the 14 contract bones plus `cape`, `core`, `right_item`), 44 cubes, 128 x 128 texture, glowmask on the
+  visor eyes and the chest core. 4.9 blocks tall at the boss JSON scale 1.5 (the scale `test_geo` uses), 3.0 wide. Shape first:
+  crown spikes, wide pauldrons, cape, a greatsword held up beside the head in the guard stance. Clips: idle 2.4 s (breathing
+  guard), walk 1.0 s (ground-locked, feet cover 3.0 blocks/s, matched to the 2.9 blocks/s the test boss was measured walking in
+  game), hit 0.5 s, death 2.6 s (staggers, kneels, slumps, holds), phase_enter 1.6 s (roar), slam_windup 1.0 s (= telegraph 20
+  ticks, ends overhead), slam_release 0.7 s (starts exactly where the windup ends).
+- **Gates:** all PASS (`docs/models/biped_knight/biped_knight_gates.md`). Silhouette front fill ratio 0.55.
+- **Open:** this is a template, not the flagship: the texture is a simple painted blockout; no face detail beyond the visor.
+
+### C42 (2026-12-18) The template in the real game: three client runs
+- **How:** `make_boss.py biped_template --install runs/client --as encounter:sample_geo`, then
+  `./gradlew runClient -I tools/shots.init.gradle -DencounterScenes=bosses --console=plain`, `encounter_golem_*` looked at by
+  Claude (crops enlarged); afterwards `--uninstall`. Runs 2 and 3 used `--showcase` to see the clips the code cannot trigger yet.
+  No GeckoLib or model errors in any log. The folder is clean again (only `pack.mcmeta`).
+- **Seen (good):**
+  - Run 1 (21:17, normal files): the knight renders with its texture, facing the player (visor and chest core toward the
+    camera: front = -z is right), the sword in its own right hand (viewer's left: right = -x is right) and raised up beside the
+    head (negative x rotation = forward/up: the rotation signs are right). Crown, gold trim, red tabard and cape, grey steel
+    read clearly against grass and sky by day, small at about 20 blocks and close up. The walk plays: stride and torso twist
+    are visible (frames 6 and 7); the boss walked during all 8 shots.
+  - Runs 2 and 3 (showcase): phase_enter roar with arms flung wide, the windup ending with both arms overhead and the blade
+    above the crown, the release swinging down-forward, death kneeling and slumped with the sword on the ground. Each matches
+    the Blender preview, so `encounter_kit.fk` and GeckoLib agree.
+- **Seen (bad / to fix later):**
+  - The boss's collision box (white) is the default entity box at scale 1.5, about 0.9 x 2.9 blocks: it covers the legs and
+    belly of a 4.9-block knight, and `test_geo`'s head part (green, offset y 2.6) sits at the chest. The real flagship needs
+    its hitbox parts sized to the model (and, with D32, following bones).
+  - Idle was never on screen in its own clip (the boss walked every shot); it is seen only as the start of the showcase loop
+    and in the Blender preview.
+  - The glowmask does not glow (no glow layer in `GeoBossRenderer`); by day the eyes and core still read as light pixels.
+- **Not verified:** night, shaders, foot sliding in motion (stills only; speeds matched by numbers), per-face texture
+  orientation (the face details are symmetric).
+- **Run clash (lesson):** my run 2 was launched in the same batch as the process check, which found the party session's
+  two-player client running; it was stopped before any client started. Then the party session's `models` scene deleted the
+  installed geo and texture; they were reinstalled before run 3 and the files checked. Runs 1 and 2 came before that and show
+  the knight. Lesson: check first, then launch, never both in one batch; check the installed files right before a run.
+- **Code needed (written into `docs/VERSION_0.4.md`, not done here):** glow layer; playing hit/death/phase_enter/windup/
+  release from the fight; walk speed tied to ground speed; a night and close side view in the harness.
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
@@ -296,3 +369,5 @@ Format of an entry:
 4. Model provider abstraction (GeckoLib first, client-side proxy of other mods' mobs second; C9). The hot-reload spike is done (C18). Next: a read-only animation timeline viewer, then keyframe editing that writes into `encounter_models`.
 5. Later versions (designed, not built): alignment/faction points (kill entities to gain or lose points), parties, quests and quest boards, GUI editors, in-game model and animation editor, the 20 to 25 Blender-made bosses (scripted Blender pipeline, same as WMD and Fantasia).
 6. Keep the brain map (`docs/brain_map/index.html` and the artifact) in step with what is built.
+7. Boss pipeline (C40 to C42): the code it needs is listed in `docs/VERSION_0.4.md` ("Notes from building the pipeline"): glow
+   layer, ability/phase/death animations, walk speed, harness night shot. Then the first flagship on the biped template (0.5).
