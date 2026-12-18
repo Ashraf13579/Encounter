@@ -1,0 +1,12 @@
+{
+  "loop": "encounter:music.test_warden.siege",
+  "intro": "encounter:music.test_warden.sting",
+  "defeated": "encounter:music.test_warden.defeated",
+  "fade_in": 40,
+  "fade_out": 60,
+  "volume": 1.0,
+  "phases": {
+    "overdrive": { "loop": "encounter:music.test_warden.overdrive", "enter": "encounter:music.test_warden.sting" },
+    "meltdown": { "loop": "encounter:music.test_warden.overdrive", "enter": "encounter:music.test_warden.sting" }
+  }
+}

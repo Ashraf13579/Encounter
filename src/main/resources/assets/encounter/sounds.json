@@ -1,0 +1,6 @@
+{
+  "music.test_warden.siege": { "sounds": [ { "name": "encounter:music/test_warden_siege", "stream": true } ] },
+  "music.test_warden.overdrive": { "sounds": [ { "name": "encounter:music/test_warden_overdrive", "stream": true } ] },
+  "music.test_warden.sting": { "sounds": [ { "name": "encounter:music/test_warden_sting", "stream": true } ] },
+  "music.test_warden.defeated": { "sounds": [ { "name": "encounter:music/test_warden_defeated", "stream": true } ] }
+}

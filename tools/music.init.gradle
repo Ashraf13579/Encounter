@@ -1,0 +1,14 @@
+// Dev boss-music run (C62): makes a flat world, fights test_warden through its phases, walks out and back, kills it, then a second
+// fight that is wiped, and logs which track plays when ([Music] lines), then quits.
+//   ./gradlew runClient -I tools/music.init.gradle --console=plain                              (built-in music only)
+//   ./gradlew runClient -I tools/music.init.gradle -Pdev_musictriggers=true --console=plain     (with Music Triggers from ../MusicTriggers)
+// With Music Triggers it also plays one of its songs in the middle of the fight (the built-in music must step aside, D54) and
+// Music Triggers' own log shows the events arriving ("Music event encounter:... for N player(s)").
+allprojects {
+    afterEvaluate {
+        runs.client {
+            arguments.addAll('--width', '960', '--height', '540')
+            systemProperty 'encounter.music', 'true'
+        }
+    }
+}

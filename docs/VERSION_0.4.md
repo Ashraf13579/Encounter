@@ -78,3 +78,40 @@ Triggers plays a song for that player.
 **Why:** a boss fight needs music out of the box (most players will not have Music Triggers), and servers that do use Music Triggers should be
 able to score Encounter fights with their own songs in its GUI. WMD solved the same problem the same way, so the names and habits match.
 
+
+## D50 to D59. Boss music, as built (C60 to C64, decided by Claude while building D39; player docs in `docs/MUSIC.md`)
+- **D50. The music file.** `data/<ns>/encounter/boss_music/<boss path>.json`, same id as the boss: `loop` (for every phase without its own),
+  `intro`, `defeated`, `fade_in`, `fade_out`, `volume`, and `phases.<id>.loop / .enter`. Tracks are sound event ids from resource packs.
+  A phase with no loop at all is silence. Any parse error means the file is not used (as D20 for progression files).
+  **Why:** a separate file keeps the boss codec (at its field limit) untouched and lets a map maker add music to someone else's boss; a default
+  `loop` makes the common case one line; sound events reuse Minecraft's own sound packs (streaming, `/reload` of resources, other formats later).
+- **D51. Music Triggers names.** Exactly D39's events. `<boss>` and `<faction>` are the path for the `encounter` namespace and
+  `<namespace>_<path>` for others (`/` -> `_`); phase ids and tier names lower case, other characters `_`. **No flags:** D39 names none, and Music
+  Triggers' flags are server-wide, so a flag could not be "only for the players concerned". **Why:** short names for Encounter's own bosses (what
+  D39 shows) and no clash between two packs' `dragon`.
+- **D52. The server drives, the client follows.** The server sends cues (LOOP, ONESHOT, FINAL, STOP) and sends the current LOOP and the phase
+  event again every 10 s; a client fades out after 30 s with no word. A one-shot cuts the loop (0.5 s) and the loop fades back in after it; a loop
+  waits for a one-shot that is playing (the intro is never cut). **Why:** the same proven shape as WMD's Warden music; a lost packet, a late
+  join or a server stop can never leave music stuck on.
+- **D53. Who hears a fight.** Living non-spectators within the boss's `reset.radius` of its home (the area that keeps the fight alive), plus the
+  participants (D9) within 128 blocks of the boss, checked every second: newcomers get the loop and the phase event (no intro), leavers a fade out.
+  `defeated` goes to those plus every participant in the world. **Why:** it reuses the fight's own idea of "the arena", so music and fight agree.
+- **D54. Stepping aside for Music Triggers: detected on the client.** The client sees Music Triggers' songs start (NeoForge `PlaySoundEvent`,
+  sound ids `musictriggers:song/<hash>`), fades the boss music out while one plays and waits 20 s more (Music Triggers clears the MUSIC channel
+  that long after its song); the loop then comes back. A loop stopped by anything else (a Music Triggers silence trigger, another mod) is retried
+  after 5 s, not every tick. **Why:** Music Triggers' API has no "is a song playing for this player" call and Music Triggers decides on the
+  client what plays; looking at its private fields would break on any change, the sound event is public behaviour. Client setting
+  `music.yieldToMusicTriggers` (default on).
+- **D55. How it sounds.** MUSIC slider, not placed in the world, vanilla music held off (`SelectMusicEvent` and the music manager) while a boss
+  track plays or is due; tracks may start silent (the slider at 0 is not "stopped from outside").
+- **D56. Client config** `config/encounter-client.toml`: `music.bossMusic` (default on), `music.yieldToMusicTriggers` (default on). Each player
+  decides; the server cannot force music on anyone.
+- **D57. Errors in `/encounter music errors`** (and `/encounter music list`), registered from the music package instead of being added to
+  `/encounter errors`. Boss and phase ids are checked when the command runs (the boss files reload in the same pass). **Why:** another session
+  was editing the shared command class at the same time; a one-line merge into `/encounter errors` is easy later.
+- **D58. Dev switch opt-in:** `-Pdev_musictriggers=true` loads `../MusicTriggers/build/libs/musictriggers-0.1.0.jar` into the dev game
+  (`localRuntime`, never a dependency). WMD's switch is on by default; here it is off because `runs/client` is shared by the screenshot and
+  two-player harnesses, whose results must not change.
+- **D59. Sample music and the tag.** `test_warden` ships four short tracks (8 s siege loop, 6 s overdrive loop, 2 s sting, 4.5 s victory; 86 KB)
+  synthesised by `tools/music/make_sample_music.py` from sine and saw maths: no samples, licence-clean (CC0). `#c:bosses` lists only
+  `encounter:boss` (not its projectiles or summons).

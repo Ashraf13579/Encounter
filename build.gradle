@@ -42,7 +42,20 @@ runs {
     }
 }
 
+// localRuntime: on the dev game's classpath only, never a dependency of the Encounter jar (same idea as WMD's build).
+configurations {
+    localRuntime
+    runtimeClasspath.extendsFrom localRuntime
+}
+
 dependencies {
+    // DEV RUN with Music Triggers (D58): Ashraf's music mod, built in ../MusicTriggers (gradlew jar there). Opt-in, unlike WMD's switch,
+    // so the other harness runs keep their usual game: ./gradlew runClient -Pdev_musictriggers=true.
+    // Encounter talks to it only by reflection (music/MusicTriggersBridge). Skipped quietly when the jar is not built.
+    def musicTriggersJar = file('../MusicTriggers/build/libs/musictriggers-0.1.0.jar')
+    if (project.findProperty('dev_musictriggers') == 'true' && musicTriggersJar.exists()) {
+        localRuntime files(musicTriggersJar)
+    }
     implementation "net.neoforged:neoforge:${neo_version}"
     implementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
 
