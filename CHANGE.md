@@ -10,12 +10,15 @@ Format of an entry:
 
 ## State at a glance (update this block whenever it changes)
 
-- **Version:** 0.3.0 COMPLETE (C27 to C29): party screen (key O, `/party`), party XP and levels 1 to 10, data-driven perks (`data/encounter/encounter/party/progression.json`). 0.2 complete (C26), 0.1 complete (C1 to C21). Next: 0.4 (`docs/VERSION_0.4.md`, decisions from D30).
+- **Version:** 0.3.0 COMPLETE (C27 to C29): party screen (key O, `/party`), party XP and levels 1 to 10, data-driven perks (`data/encounter/encounter/party/progression.json`). 0.2 complete (C26), 0.1 complete (C1 to C21). 0.4 in progress (`docs/VERSION_0.4.md`, decisions from D30): boss music (C60 to C64) and boss tech (C43 to C55) built; mod_version 0.4.0.
 - **GitHub:** https://github.com/Ashraf13579/Encounter (branch `main`, first push `af280b4`, C16).
 - **Project path:** `C:\Users\Ashraf\Desktop\Encounter` (moved from `C:\Users\Ashraf\Encounter` on 2026-12-18).
 - **Tests:** 87 JUnit tests, 36 GameTests, all passing (C29). Two-player rig: 13/13 PASS (C29). Real-client labs (`-DencounterScenes=all`, C29): abilities 13/13, aim 3/3, models 1/1, alignment 2/2, party 15/15 PASS (34 RESULT lines), bosses shots taken, 0 errors in the log. Client harness runs completed without crashes (C11, C13).
 - **Boss music (0.4, C60 to C64, `docs/MUSIC.md`):** built-in tracks per boss and phase plus the Music Triggers bridge; +21 JUnit, +5 GameTests (108 / 41 with them, C61); seen in the real client with and without Music Triggers (C62, C64).
 - **Seen working in the real client (C13, C15):** boss bar colours per phase, hitbox parts, phase messages, vanilla scaled model, GeckoLib model, and all 13 abilities (warning, effect, aftermath; contact sheet `docs/ability_lab_contact_sheet.png`). Aiming with a real crosshair and a real attack (C17) and model hot reload (C18) also confirmed. **Seen since (C42):** a Blender-made GeckoLib boss (the biped template) walking, and all its other clips through the showcase loop (idle only as its start). **Not yet seen:** a real in-game editor (not built).
+- **Boss tech (0.4, C43 to C55, D40 to D49):** clips driven by the fight, hitbox parts and grips on animated bones (server rig copy),
+  climbing with stamina and shake_off, flying, body size, glowmask; sample `test_knight`. Tests now 130 JUnit, 53 GameTests; real-client
+  lab `bosstech` 17/17; two-player rig 18/18 (C55).
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -445,6 +448,126 @@ Format of an entry:
   Music Triggers received 20 `Music event encounter:...` events, each "for 1 player(s)". No exception or error in the log.
 - **Not verified:** as C62 (by ear, dedicated server, two players).
 
+### C43 (2026-12-18) 0.4 boss tech: the definition format (D49 codec)
+- **Files:** `boss/BossDefinition.java`, `PartDef.java`, `PhaseDef.java`, `AbilityDef.java`, new `AnimationsDef.java`, `BodyDef.java`, `MovementDef.java`,
+  `boss/climb/ClimbDef.java`, `GripDef.java`; `docs/boss.schema.json`.
+- **What:** new optional blocks `animations`, `body`, `movement`, `climb`; part `bone`, `climb_only`; phase `enter_animation`, `enter_invulnerable`;
+  ability `animation`, `windup`, `release`, `land`. `BossDefinition` was at DFU's 16-field limit, so it is now `Codec.mapPair(Main, Tech)`
+  (as `AbilityDef`). The old constructors stay (pre-0.4 code and tests compile unchanged). Checks: `climb_only` needs climb points, `land_in`
+  must name real phases, grip ids unique, at most 16 grips, `min_grab` not above `stamina`.
+- **Verified:** `BossTechDefinitionTest` (defaults, every shipped and example boss loads, round trip, bad files rejected); `AuthoringDocsTest`
+  green with the schema.
+
+### C44 (2026-12-18) Server rig and forward kinematics (D41)
+- **Files:** `boss/anim/Rig.java`, `RigPose.java`, `RigRegistry.java`; `data/encounter/encounter/rig/knight.*`.
+- **What:** the server reads a data copy of a GeckoLib model (bones, pivots, rest rotations, clips with linear keys, loop/hold modes) and
+  poses any bone at any time. Molang in a clip reads as 0 with one warning. Limits: 256 bones, 128 clips; unknown parents and parent loops cut.
+- **Verified:** `RigPoseTest` against numbers from the Blender kit's own FK (rest, slam windup/release, death, walk), to 1e-4.
+
+### C45 (2026-12-18) Fight-driven clips (D40, D42, D48, D49)
+- **Files:** `boss/anim/AnimClock.java`, `boss/BossAnimator.java`, `BossFight.java`, `BossEntity.java`, `client/ClientBossTech.java`.
+- **What:** the server clock plays idle/walk and one action clip; windup lasts the telegraph then the release plays; `hit` when hurt and idle;
+  phase enter clip + invulnerable window; death clip held while the body stays (`death_ticks`). Clients get `clip|seq|ticks|hold` and one
+  GeckoLib controller plays it (missing clips skipped, checked against GeckoLib's baked animations). Walk clip speed from `walk_speed`.
+- **Verified:** `AnimClockTest`; GameTests `windupLastsTheTelegraphThenTheReleasePlays`, `phaseEnterPlaysItsClipAndTheBossCannotBeHurtMeanwhile`,
+  `deathClipKeepsTheBodyUntilItEnds`; real client (C55).
+
+### C46 (2026-12-18) Hitbox parts on bones and the Pose payload (D32, D41)
+- **Files:** `BossEntity.java` (`updateParts`), `BossAnimator.java`, `boss/BossNet.java`.
+- **What:** parts with `bone` take their centre from the server pose; the server sends part and grip offsets plus grip owners and `hang`
+  to trackers (`Pose`, arrays capped at 36/48/16 floats/ints on read). Fixed-offset parts unchanged.
+- **Verified:** GameTest (sword part above the head in the windup, at the ground in the release); real client: the client's sword box at
+  y 4.37 in the windup and 0.63 in the release, boxes seen on the sword in the shots (C55).
+
+### C47 (2026-12-18) Body size, glow, flying (D43, D46, D47)
+- **Files:** `BossEntity.java`, `client/GeoBossRenderer.java`, `boss/BossFlight.java`.
+- **What:** `body` sets the box (synced, `refreshDimensions`); glowmask layer only when the `_glowmask` texture exists; flying with
+  `FlyingMoveControl`, aiming over the target (or `fly_height` over home: first version used the heightmap, which in a roofed arena is the
+  roof, found by the GameTest), landing in `land_in` phases, for `land` abilities and to die; no fall damage for flyers.
+- **Verified:** GameTests `knightLoadsWithItsServerRigAndBodySize`, `flyingBossHoversAndLandsInItsLandPhase`; glow seen at night (C55).
+  **Not verified:** a flying boss in the real client (no flying model exists yet).
+
+### C48 (2026-12-18) Climbing and shake_off (D31, D44, D45)
+- **Files:** `boss/climb/BossClimb.java`, `Climbing.java`, `ClimbRules.java`, `boss/ability/AbilityType.java` (`SHAKE_OFF`), `BossEntity.java`
+  (riding overrides), `client/ClientBossTech.java` (use key, grip sparks, grip bar).
+- **What:** as D44/D45. The boss ignores its own climbers as targets (it would spin round to face a climber that turns with it) and cannot
+  melee them; climbers turn with the boss like boat passengers. Grip bar under the crosshair (first version sat on the action bar line and
+  collided with "Press Shift to Dismount" and "Thrown off!", seen in shots).
+- **Verified:** `ClimbRulesTest`; GameTests `climbersGrabOneGripEachHopAndLetGo`, `anEmptyStaminaBarDropsTheClimber`,
+  `shakeOffThrowsTheUnbracedAndCostsTheBracedStamina`, `climbOnlyPartsTakeDamageOnlyFromClimbers` (with `gametest/TestClimber`, a riding
+  server player: NeoForge's FakePlayer refuses `startRiding`); real client (C55) and two players (C56).
+
+### C49 (2026-12-18) Sample boss: Test Knight-King
+- **Files:** `data/encounter/encounter/boss/test_knight.json`, `assets/encounter/{geo,animations,textures}/entity/knight*` (from
+  `docs/models/biped_knight/`, model id `encounter:knight`).
+- **What:** 400 health, 10 bone parts (crown `climb_only`, core open in the last phase, sword on the right hand), 5 grips, three phases with
+  the slam (windup/release), summons and shake_off.
+
+### C50 (2026-12-18) Tests for the boss tech
+- **Files:** `src/test/.../boss/anim/RigPoseTest.java`, `AnimClockTest.java`, `boss/climb/ClimbRulesTest.java`, `boss/BossTechDefinitionTest.java`;
+  `gametest/BossTechGameTests.java` (9 GameTests), `gametest/TestClimber.java`.
+- **Found by them:** FakePlayer has no network channel (the HUD packet crashed the GameTest server: `BossNet.sendHud` now skips players
+  whose connection is not connected); FakePlayer cannot ride (TestClimber); the heightmap fly aim (C47); a 5-tick grab rate limit
+  the first test ignored.
+
+### C51 (2026-12-18) The boss tech in the real client (`-DencounterScenes=bosstech`, part of `all`)
+- **Files:** `client/DevBossTechLab.java` (new), `client/DevShots.java` (one line), shots `encounter_tech_*.png`.
+- **What:** on the shipped knight (its own abilities held back with a long `ability_delay`, walk speed 0): the real slam with side shots,
+  the glowmask by night and day from the front (hitboxes off), the phase enter clip, then a climb with the player's own keys (jump, use,
+  forward, jump held to brace, sneak) and the death clip. 17 RESULT lines.
+- **Seen in the shots (looked at each):** the windup raises the sword and its green part box with it over the head, the release brings
+  both down past the knight's feet; at night the visor slits and the chest core glow, the rest of the armour is dark; the phase enter pose
+  with the court message; hanging on the back, camera behind the player (no clipping while holding); hop to the higher back grip; the
+  shake (arms out, smoke) with "Hold on! (jump to brace)"; thrown off with "Thrown off!"; the knight lying in its death pose with its
+  parts on the ground while the body box stays.
+- **Bad, fixed after the shots:** (1) the knight spun round: it targeted its own climber and kept turning to face it; now it takes
+  another player or stands looking ahead, and cannot melee its climber. (2) Climbers did not turn with the boss, so a turning boss
+  swung the third-person camera into its body (one shot inside the chest); now they turn with it like boat passengers. (3) The grip bar
+  overlapped "Press Left Shift to Dismount" and "Thrown off!"; it now sits under the crosshair. (4) The lab's first day shot was still
+  night (the client's sky follows the server's once-a-second time packet); now taken 25 ticks later.
+- **Still seen, accepted:** vanilla's third-person camera ignores entities, so it can still pass through a huge boss when the player
+  stands right against it (any big mob does this); "Press Left Shift to Dismount" is vanilla's riding hint, shown on grabbing (it is
+  the right advice: sneak lets go).
+
+### C52 (2026-12-18) Two players: one climbs while the other fights (`tools/mp_pair.py`)
+- **Files:** `client/DevMpPair.java`, `tools/mp_pair.py` (EXPECTED 13 -> 18).
+- **What:** after the party and boss steps, a knight; Dev2 (the guest) climbs it with its own keys (jump, use twice on the way up), Dev
+  hits it from the ground. Checked: Dev2 on a grip on the host's server; the host's client draws Dev2 at the grip (0.00 from the hang
+  spot); Dev's hit lands while Dev2 holds on and the boss targets Dev, not its climber; Dev2's own client shows the grip bar draining;
+  sneak on Dev2's client lets go. 18/18 PASS.
+- **Found:** grips have no world position until the boss's first tick (the rig asked too early); the host's attack missed once because
+  the idle sway moved the aimed part (re-aim right before the hit).
+
+### C53 (2026-12-18) Docs and version for the boss tech
+- **Files:** `docs/VERSION_0.4.md` (D40 to D49), `docs/BOSS_JSON.md`, `docs/AI_BOSS_PROMPT.md`, `CHANGELOG.md` (0.4.0), `gradle.properties` (0.4.0).
+### C54 (2026-12-18) Independent review of the boss tech and the fixes
+- **How:** a separate agent read only the diff (from `2b72efc`) and the sources it pointed to, looking for correctness bugs.
+- **Fixed (all nine findings were real or plausible):**
+  1. A lone climber logging out: vanilla saves the player with its vehicle and REMOVES the vehicle, so the boss vanished (and came back
+     with the player on rejoin, riding without a grip). Climbers now let go on `PlayerLoggedOutEvent`, before the save; any rider without
+     a grip (or dead) is put off in the boss tick; climber protection (`climb_only`, no melee on the climber) needs a real grip.
+  2. A flying boss that died hovered through its death clip (dying mobs skip the AI step): gravity comes back in `die()`.
+  3. A clip the server rig lacks (e.g. no `hit`) still started a server action, so parts and grips sat at the rest pose while clients
+     kept walking: such a clip is now skipped on the server as on clients.
+  4. Parts lost HP and could break in the phase enter window: the window is checked first.
+  5. Parts could be broken on the corpse during the (now longer) death clip: no part damage once dying.
+  6. `Pose` was sent to every tracker, which throws for a player without the channel (a mock or fake player): sent only to players
+     with the channel, as the music and party packets do.
+  7. A dead climber kept its grip until respawn: put off in the boss tick.
+  8. A boss saved while flying kept NoGravity if its file changed to walk: cleared.
+  9. The payload held the live owners array (singleplayer shares it across threads): a copy is sent.
+- **Also fixed:** the lab knight's own abilities: a phase change restarts abilities after 20 to 32 ticks whatever `ability_delay` says,
+  so in the full run the knight chose shake_off itself and threw the lab's climber (4 lab FAILs). Its own ability is now a heal of 0.
+- **Verified:** 3 new GameTests (`partsDoNotBreakInThePhaseWindowNorOnTheCorpse`, `aDyingFlyerFalls`, `aRiderWithoutAGripIsPutOff`).
+  The logout path itself has no automated test (needs a real disconnect).
+### C55 (2026-12-18) Boss tech: final verification
+- `./gradlew cleanTest test runGameTestServer`: 130 JUnit (was 108 before the boss tech), 53 GameTests (was 41), all pass.
+- `-DencounterScenes=all`: abilities 13/13, aim 3/3, models 1/1, alignment 2/2, party 15/15, boss tech 17/17 PASS, no errors in the log.
+- `python tools/mp_pair.py`: 18/18 PASS (the 13 older checks plus 5 for climbing), no exceptions in either log.
+- **Not verified:** a dedicated server with real clients (the GameTest server is dedicated and loads all boss code without client
+  classes); a flying boss in the real client (no flying model yet); the logout path (C54 fix 1) with a real disconnect; Molang clips
+  on the server (read as 0); 3+ climbers; lag.
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
@@ -458,7 +581,11 @@ Format of an entry:
 4. Model provider abstraction (GeckoLib first, client-side proxy of other mods' mobs second; C9). The hot-reload spike is done (C18). Next: a read-only animation timeline viewer, then keyframe editing that writes into `encounter_models`.
 5. Later versions (designed, not built): alignment/faction points (kill entities to gain or lose points), parties, quests and quest boards, GUI editors, in-game model and animation editor, the 20 to 25 Blender-made bosses (scripted Blender pipeline, same as WMD and Fantasia).
 6. Keep the brain map (`docs/brain_map/index.html` and the artifact) in step with what is built.
-7. Boss pipeline (C40 to C42): the code it needs is listed in `docs/VERSION_0.4.md` ("Notes from building the pipeline"): glow
-   layer, ability/phase/death animations, walk speed, harness night shot. Then the first flagship on the biped template (0.5).
+7. Boss pipeline (C40 to C42): the code it needed is built (C43 to C55: glow layer, clips, walk speed, night shots). Next: the first
+   flagship on the biped template (0.5); `make_boss.py` should also copy geo + animation into `data/<ns>/encounter/rig/` (D41).
+9. Boss tech (C43 to C55): `BossEntity` is ~640 lines (rule ~600): move the parts logic (`updateParts`, `hurtFromPart`, `breakPart`)
+   into its own class. A flying boss in the real client (needs a flyer model). Logout while climbing with a real disconnect. Grip reach
+   is tight from a standing jump under a high grip (the harness presses use twice on the way up); tune per boss with `reach`.
+   Vanilla's third-person camera can still enter a huge boss when the player stands against it (vanilla ignores entities).
 8. Boss music (C60 to C64, `docs/MUSIC.md`): merge `/encounter music errors` into `/encounter errors` (one line in `EncounterCommands`);
    dedicated server and two real players; the flagship's own tracks (0.5).

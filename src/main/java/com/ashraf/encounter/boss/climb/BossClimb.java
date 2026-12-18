@@ -123,6 +123,13 @@ public final class BossClimb {
     public void tick() {
         if (shakeTicks > 0) shakeTicks--;
         ClimbDef c = def();
+        // a rider without a grip (a climber saved with the boss and logged back in, a mod's ride) or a dead climber gets off (review C54)
+        for (Entity e : new ArrayList<>(boss.getPassengers())) {
+            if (gripOf(e) < 0 || !e.isAlive()) {
+                if (e instanceof ServerPlayer sp) Climbing.drop(sp, boss, Vec3.ZERO);
+                else e.stopRiding();
+            }
+        }
         for (ServerPlayer sp : climbers()) {
             Climbing.State st = Climbing.state(sp, c);
             st.stamina = ClimbRules.holdTick(st.stamina, c, shaking());

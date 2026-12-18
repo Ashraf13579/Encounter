@@ -67,7 +67,7 @@ for the 0.4 code work (the pipeline session does not touch `src/`):
 4. **Harness:** a night shot and a close side view of the GeckoLib boss (today: one day scene, camera behind the player) would let
    the pipeline judge silhouettes in game by day and night, as D34 asks.
 
-## D40 to D49. Boss tech, as built (C43 to C59, decided by Claude while building D31 to D33; author docs in `docs/BOSS_JSON.md`)
+## D40 to D49. Boss tech, as built (C43 to C55, decided by Claude while building D31 to D33; author docs in `docs/BOSS_JSON.md`)
 - **D40. The server owns the clock, GeckoLib only plays.** One server `AnimClock` per boss holds the base loop (`idle`/`walk`) and one
   action clip (windup, release, hit, phase enter, death); it syncs `clip|seq|durationTicks|hold` in one entity data string, and every
   client's single GeckoLib controller restarts on a new `seq` and plays the clip stretched to `durationTicks` (so a windup lasts exactly

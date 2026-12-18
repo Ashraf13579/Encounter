@@ -48,6 +48,8 @@ public final class BossAnimator {
     /** Starts an action clip and syncs it. {@code ticks} 0 = its own length. Empty names are ignored (no clip for this moment). */
     public void play(String clip, int ticks, boolean hold) {
         if (clip == null || clip.isEmpty() || boss.level().isClientSide) return;
+        Rig r = rig();
+        if (r != null && r.clip(clip) == null) return;   // the model lacks it: keep the base loop, as clients do (review C54)
         clock.play(clip, now(), ticks, clipSeconds(clip), hold);
         boss.syncAction(clock.encode());
     }

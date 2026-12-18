@@ -283,7 +283,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public boolean doHurtTarget(net.minecraft.world.entity.Entity target) {
-        if (target.getVehicle() == this) return false;   // the climber on its back is out of reach of its own blows
+        if (target.getVehicle() == this && climb.gripOf(target) >= 0) return false;   // the climber on its back is out of reach of its own blows
         return super.doHurtTarget(target);
     }
 
@@ -296,7 +296,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
             animator.tick(d, Math.sqrt(dx * dx + dz * dz) * 20.0);
             climb.tick();
             if (animator.partLocal() != null || animator.gripLocal() != null)
-                BossNet.sendPose(this, animator.partLocal(), animator.gripLocal(), animator.gripLocal() == null ? null : climb.owners(), (float) d.climb().hang());
+                BossNet.sendPose(this, animator.partLocal(), animator.gripLocal(), animator.gripLocal() == null ? null : climb.owners().clone(), (float) d.climb().hang());
         }
         updateParts();
     }
@@ -354,9 +354,10 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     /** A hit on hitbox part {@code part}: scaled by the part's multiplier, tracked against its hp. */
     boolean hurtFromPart(BossPart part, DamageSource source, float amount) {
         BossDefinition d = definition();
-        if (d == null || part.slot >= d.parts().size()) return false;
+        if (d == null || part.slot >= d.parts().size() || !isAlive()) return false;   // no part breaking on the corpse (review C54)
+        if (fight.invulnerableTicks() > 0 && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;   // nor in the phase window
         PartDef pd = d.parts().get(part.slot);
-        if (pd.climbOnly() && !(source.getEntity() instanceof Player p && p.getVehicle() == this)) {   // D44: reachable only while climbing
+        if (pd.climbOnly() && !(source.getEntity() instanceof Player p && p.getVehicle() == this && climb.gripOf(p) >= 0)) {   // D44: reachable only while climbing
             if (level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.SMOKE, part.getX(), part.getY() + part.getBbHeight() / 2, part.getZ(), 4, 0.2, 0.2, 0.2, 0.01);
             return false;
         }
@@ -486,6 +487,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         if (!(level() instanceof ServerLevel sl)) return;
         if (!wasAlive || !dead) return;   // another mod cancelled the death: no Defeated event, no respawn clock (review C25)
         climb.releaseAll();
+        flight.dropDead();
         animator.death();   // D40: the death clip plays before the body goes (tickDeath)
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new com.ashraf.encounter.core.events.BossFightEvent.Defeated(this, participants(sl)));
         if (spawnerId != null) BossSpawners.get(sl.getServer()).onBossGone(sl.getServer(), spawnerId);

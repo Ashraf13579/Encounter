@@ -37,11 +37,16 @@ public final class BossFlight {
         abilityLanding = false;
     }
 
+    /** Death: the AI step no longer runs (dying mobs are immobile), so come down now instead of hovering through the death clip. */
+    void dropDead() {
+        if (flying || boss.isNoGravity()) setFlying(false);
+    }
+
     /** Server, from the AI step (after the goals and the navigation ran, before the move control). */
     void tick(BossDefinition d) {
         MovementDef m = d.movement();
         if (!m.flies()) {
-            if (flying) setFlying(false);
+            if (flying || boss.isNoGravity()) setFlying(false);   // also a NoGravity saved while the file still said fly (review C54)
             return;
         }
         if (landTicks > 0) landTicks--;

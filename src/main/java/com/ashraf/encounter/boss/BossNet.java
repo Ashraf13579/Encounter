@@ -105,7 +105,11 @@ public final class BossNet {
 
     /** Sends this tick's pose to every player who sees the boss. */
     static void sendPose(BossEntity boss, float[] parts, float[] grips, int[] owners, float hang) {
-        PacketDistributor.sendToPlayersTrackingEntity(boss, new Pose(boss.getId(), parts, grips, owners, hang));
+        Pose pose = new Pose(boss.getId(), parts, grips, owners, hang);
+        if (!(boss.level() instanceof net.minecraft.server.level.ServerLevel sl)) return;
+        for (ServerPlayer sp : sl.getChunkSource().chunkMap.getPlayers(boss.chunkPosition(), false)) {   // only players with the channel
+            if (sp.connection.getConnection().isConnected() && sp.connection.hasChannel(Pose.TYPE)) PacketDistributor.sendToPlayer(sp, pose);
+        }
     }
 
     public static void sendHud(ServerPlayer sp, float stamina, int state) {

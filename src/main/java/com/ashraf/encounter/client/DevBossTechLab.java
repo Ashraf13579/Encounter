@@ -189,10 +189,16 @@ final class DevBossTechLab {
         return d + 140;
     }
 
-    /** The knight as shipped, but its abilities never start by themselves (a long ability_delay), so the lab decides what happens. */
+    /** The knight as shipped, but its own abilities are one harmless heal of 0, so the lab decides what happens (it forces the real ones). */
     static BossDefinition calm(BossDefinition d) {
         JsonElement json = BossDefinition.CODEC.encodeStart(JsonOps.INSTANCE, d).getOrThrow();
-        for (JsonElement ph : json.getAsJsonObject().getAsJsonArray("phases")) ((JsonObject) ph).addProperty("ability_delay", 6000);
+        for (JsonElement ph : json.getAsJsonObject().getAsJsonArray("phases")) {
+            ((JsonObject) ph).addProperty("ability_delay", 6000);
+            // a phase change restarts abilities after its short pause whatever the delay, so the knight's own choice is a harmless one
+            com.google.gson.JsonArray only = new com.google.gson.JsonArray();
+            only.add(com.google.gson.JsonParser.parseString("{\"type\":\"heal\",\"amount\":0,\"telegraph\":5,\"cooldown\":6000}"));
+            ((JsonObject) ph).add("abilities", only);
+        }
         return BossDefinition.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
     }
 
@@ -233,7 +239,7 @@ final class DevBossTechLab {
 
     private static void forceAbility(Minecraft mc, String type) {
         serverCheck(mc, (b, p) -> {
-            AbilityDef a = b.definition().phases().get(b.phaseIndex()).abilities().stream().filter(x -> x.type().equals(type)).findFirst().orElse(null);
+            AbilityDef a = BossRegistry.get(KNIGHT).orElseThrow().phases().get(b.phaseIndex()).abilities().stream().filter(x -> x.type().equals(type)).findFirst().orElse(null);
             if (a == null) {
                 result("the knight has a " + type + " ability", false, "");
                 return;

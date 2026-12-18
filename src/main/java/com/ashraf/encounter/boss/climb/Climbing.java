@@ -47,7 +47,11 @@ public final class Climbing {
 
     public static void register() {
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> tickAll(e.getServer()));
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> STATES.remove(e.getEntity().getUUID()));
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
+            // let go BEFORE vanilla saves the player: a lone rider's vehicle is saved with them and removed from the world (review C54)
+            if (e.getEntity() instanceof ServerPlayer sp && sp.getVehicle() instanceof BossEntity b) drop(sp, b, Vec3.ZERO);
+            STATES.remove(e.getEntity().getUUID());
+        });
         NeoForge.EVENT_BUS.addListener(Climbing::onFall);
     }
 

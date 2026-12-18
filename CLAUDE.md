@@ -19,7 +19,7 @@ through optional bridges later. Plan: `docs/MINDMAP.md` and the brain map (https
 ## Commands
 - `./gradlew compileJava test` unit tests; `./gradlew runGameTestServer` GameTests; `./gradlew runClient` / `runServer`.
 - In game (op): `/encounter list | errors | spawn | place | spawners | respawn | unplace | reset | kill`, `/encounter faction ...`; everyone: `/party ...` (`/party` alone or key O opens the party screen), `/encounter faction show`.
-- Real-client harness: `./gradlew runClient -I tools/shots.init.gradle -DencounterScenes=<all|bosses|abilities|aim|models|alignment|party> --console=plain`.
+- Real-client harness: `./gradlew runClient -I tools/shots.init.gradle -DencounterScenes=<all|bosses|abilities|aim|models|alignment|party|bosstech> --console=plain`.
 - Two real players: `python tools/mp_pair.py` (prints a PASS/FAIL summary; nothing else may run Gradle at the same time).
 
 ## Decisions
@@ -29,4 +29,5 @@ through optional bridges later. Plan: `docs/MINDMAP.md` and the brain map (https
 - D4: GeckoLib is a required dependency (WMD and Fantasia already need it).
 - D5 to D11 (0.2, decided by Claude as coordinator, reasons in `docs/VERSION_0.2.md`): fight events on the NeoForge bus; parties saved with the world, max 6; friendly fire off in parties; boss scaling +50% health per extra player locked at fight start; participants = damage dealers plus nearby party; data-driven alignment factions with point rules and tiers; every version ends with tests, a real-client run and an independent review.
 - D12 to D25 (0.3, party screen, party XP and perks; D17 to D25 decided while building): `docs/VERSION_0.3.md`. D12: Fantasia is independent of Encounter; never depend on or reference Fantasia code.
+- D30 to D59 (0.4): `docs/VERSION_0.4.md`. Boss tech D40 to D49 (server-driven clips, bone hitboxes from a server rig copy in `data/<ns>/encounter/rig/`, climbing by riding, shake_off, flying, body size, glow); boss music D39, D50 to D59.
 - Roadmap: `docs/VERSION_0.3.md` (0.4 quests, 0.5 PvP, 0.6 and 0.7 editors, 0.8 flagship bosses, 0.9 polish); the older table is in `docs/VERSION_0.2.md`.

@@ -282,4 +282,58 @@ public final class BossTechGameTests {
             h.succeed();
         });
     }
+
+    /** Review C54: no part breaks while the phase enter window holds damage off, nor on the corpse during the death clip. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void partsDoNotBreakInThePhaseWindowNorOnTheCorpse(GameTestHelper h) {
+        BossDefinition d = quietKnight("[{\"id\":\"a\"},{\"id\":\"b\",\"hp_below\":50,\"enter_invulnerable\":40}]");
+        BossEntity b = spawn(h, KNIGHT, d);
+        TestClimber a = climber(h, "BreakA");
+        int crown = slot(d, "crown");
+        h.runAfterDelay(3, () -> {
+            h.assertTrue(grabAt(b, a, 4) == 4, "climb to the crown grip");
+            b.setHealth(b.getMaxHealth() * 0.4F);
+        });
+        h.runAfterDelay(6, () -> {
+            h.assertTrue(b.fight().invulnerableTicks() > 0, "in the phase window");
+            ((BossPart) b.getParts()[crown]).hurt(h.getLevel().damageSources().playerAttack(a), 200);
+            h.assertTrue(!b.partBroken(crown), "the crown (hp 60) does not break in the window");
+            a.stopRiding();
+            b.hurt(h.getLevel().damageSources().genericKill(), 100000);
+        });
+        h.runAfterDelay(12, () -> {
+            h.assertTrue(b.isDeadOrDying() && !b.isRemoved(), "dying, body still there");
+            h.assertTrue(!((BossPart) b.getParts()[crown]).hurt(h.getLevel().damageSources().playerAttack(a), 200) && !b.partBroken(crown), "no breaking on the corpse");
+            Parties.removeTestPlayer(a);
+            h.succeed();
+        });
+    }
+
+    /** Review C54: a flyer that dies comes down (the AI step no longer runs for a dying mob). */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aDyingFlyerFalls(GameTestHelper h) {
+        BossDefinition d = parse("{\"name\":\"Flyer\",\"health\":100,\"movement\":{\"mode\":\"fly\",\"fly_height\":1.8},\"phases\":[{\"id\":\"up\"}]}");
+        BossEntity b = spawn(h, Encounter.id("test_flyer"), d);
+        h.runAfterDelay(40, () -> {
+            h.assertTrue(b.isNoGravity(), "flying");
+            b.hurt(h.getLevel().damageSources().genericKill(), 10000);
+            h.assertTrue(!b.isNoGravity(), "gravity back at death");
+            h.succeed();
+        });
+    }
+
+    /** Review C54: a rider with no grip (as after a logout saved the climber with the boss) is put off, and gets no climber protection. */
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void aRiderWithoutAGripIsPutOff(GameTestHelper h) {
+        BossEntity b = spawn(h, KNIGHT, quietKnight("[{\"id\":\"a\"}]"));
+        TestClimber a = climber(h, "NoGrip");
+        h.runAfterDelay(3, () -> {
+            h.assertTrue(a.startRiding(b, true), "forced on without a grip");
+        });
+        h.runAfterDelay(6, () -> {
+            h.assertTrue(a.getVehicle() == null, "put off: no grip, no ride");
+            Parties.removeTestPlayer(a);
+            h.succeed();
+        });
+    }
 }
