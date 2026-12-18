@@ -329,6 +329,7 @@ Format of an entry:
   ticks, ends overhead), slam_release 0.7 s (starts exactly where the windup ends).
 - **Gates:** all PASS (`docs/models/biped_knight/biped_knight_gates.md`). Silhouette front fill ratio 0.55.
 - **Open:** this is a template, not the flagship: the texture is a simple painted blockout; no face detail beyond the visor.
+  (It is also the `test_knight` sample boss of C49: a placeholder to prove the tech, not a boss to ship.)
 
 ### C42 (2026-12-18) The template in the real game: three client runs
 - **How:** `make_boss.py biped_template --install runs/client --as encounter:sample_geo`, then
@@ -568,6 +569,16 @@ Format of an entry:
   classes); a flying boss in the real client (no flying model yet); the logout path (C54 fix 1) with a real disconnect; Molang clips
   on the server (read as 0); 3+ climbers; lag.
 
+### C56 (2026-12-18) Hitbox parts moved out of BossEntity; knight grip reach
+- **Files:** new `boss/BossParts.java` (part entities, layout, posing, hits, breaking, repair, save); `boss/BossEntity.java` (548 lines,
+  was 637: one-line delegates, `doHurt` package-private); `data/encounter/encounter/boss/test_knight.json` (`climb.reach` 2.0 -> 2.5);
+  `client/DevBossTechLab.java` (the player is placed under the grip 3 ticks before the jump, not 10).
+- **Why:** the ~600-line rule (open item 9). Reach: in one full run the knight turned toward the player standing behind it before the
+  jump, the grip ended 2.37 from the hands and the grab missed (5 lab FAILs). With 2.0 a standing jump under the knight's lowest back
+  grip only reaches it if the knight stands still; 2.5 leaves room. The save format is unchanged (same `Broken` and `PartHp` keys).
+- **Verified:** 130 JUnit, 53 GameTests; `-DencounterScenes=all` 51/51 (grips at 1.89 and 1.98 from the hands when use was pressed);
+  `mp_pair.py` 18/18.
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
@@ -583,9 +594,8 @@ Format of an entry:
 6. Keep the brain map (`docs/brain_map/index.html` and the artifact) in step with what is built.
 7. Boss pipeline (C40 to C42): the code it needed is built (C43 to C55: glow layer, clips, walk speed, night shots). Next: the first
    flagship on the biped template (0.5); `make_boss.py` should also copy geo + animation into `data/<ns>/encounter/rig/` (D41).
-9. Boss tech (C43 to C55): `BossEntity` is ~640 lines (rule ~600): move the parts logic (`updateParts`, `hurtFromPart`, `breakPart`)
-   into its own class. A flying boss in the real client (needs a flyer model). Logout while climbing with a real disconnect. Grip reach
-   is tight from a standing jump under a high grip (the harness presses use twice on the way up); tune per boss with `reach`.
+9. Boss tech (C43 to C56): (parts logic moved out in C56.) A flying boss in the real client (needs a flyer model). Logout while climbing with a real disconnect. Grip reach
+   from a standing jump is tight with the default 2.0 (the knight uses 2.5, C56); consider a larger default.
    Vanilla's third-person camera can still enter a huge boss when the player stands against it (vanilla ignores entities).
 8. Boss music (C60 to C64, `docs/MUSIC.md`): merge `/encounter music errors` into `/encounter errors` (one line in `EncounterCommands`);
    dedicated server and two real players; the flagship's own tracks (0.5).

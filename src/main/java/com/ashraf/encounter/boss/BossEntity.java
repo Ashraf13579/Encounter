@@ -2,11 +2,9 @@ package com.ashraf.encounter.boss;
 
 import com.ashraf.encounter.Encounter;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -68,14 +66,11 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
      * (then it is skipped, never an error). On a dedicated server it is never called.
      */
     public static volatile java.util.function.ToDoubleBiFunction<BossEntity, String> clientClipTicks = (b, n) -> -1;
-    private static final ResourceLocation BREAK_SLOW = Encounter.id("part_break_slow");
     private static final ResourceLocation PLAYER_SCALING = Encounter.id("player_scaling");
 
     private final ServerBossEvent bossBar = new ServerBossEvent(Component.empty(), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
-    private final BossPart[] parts = new BossPart[BossDefinition.MAX_PARTS];
-    private final boolean[] broken = new boolean[BossDefinition.MAX_PARTS];
-    private final double[] partHp = new double[BossDefinition.MAX_PARTS];
+    private final BossParts parts = new BossParts(this);
     private final Map<UUID, Float> damageBy = new HashMap<>();
     private final BossFight fight = new BossFight(this);
     private final BossAnimator animator = new BossAnimator(this);
@@ -83,18 +78,13 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     private final BossFlight flight = new BossFlight(this);
     private final net.minecraft.world.entity.ai.control.MoveControl groundMove;
     private final net.minecraft.world.entity.ai.control.MoveControl flyMove;
-    /** Client: part centres in the boss's frame from the server's last pose message (null = use the synced layout offsets). */
-    private float[] clientPartLocal;
 
     private BossDefinition def;
     private BlockPos home;
     private UUID spawnerId;
-    private String lastLayout = "";
 
     public BossEntity(EntityType<? extends BossEntity> type, Level level) {
         super(type, level);
-        // The slots are made right after the boss so their ids follow its id on both sides (see setId).
-        for (int i = 0; i < parts.length; i++) parts[i] = new BossPart(this, i);
         this.groundMove = this.moveControl;
         this.flyMove = new net.minecraft.world.entity.ai.control.FlyingMoveControl(this, 10, true);
     }
@@ -216,7 +206,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
 
     /** Client: the server's pose for this tick (parts on bones, grips and who holds them). */
     public void acceptPose(float[] partLocal, float[] grips, int[] owners, float hang) {
-        this.clientPartLocal = partLocal == null || partLocal.length == 0 ? null : partLocal;
+        parts.acceptClientPose(partLocal);
         climb.acceptClient(grips, owners, hang);
     }
 
@@ -298,7 +288,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
             if (animator.partLocal() != null || animator.gripLocal() != null)
                 BossNet.sendPose(this, animator.partLocal(), animator.gripLocal(), animator.gripLocal() == null ? null : climb.owners().clone(), (float) d.climb().hang());
         }
-        updateParts();
+        parts.update(entityData.get(PARTS), animator.partLocal());   // parts on bones: the server's pose (D32)
     }
 
     /** A flying boss does not lose speed to the air the way a jumping mob does (vanilla's 0.02): see {@link BossFlight}. */
@@ -318,93 +308,22 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     @Override
     public void setId(int id) {
         super.setId(id);
-        for (int i = 0; i < parts.length; i++) {
-            if (parts[i] != null) parts[i].setId(id + i + 1);
-        }
+        parts.setIds(id);   // part ids follow the boss's on both sides
     }
 
     @Override
     public boolean isMultipartEntity() { return true; }
 
     @Override
-    public PartEntity<?>[] getParts() { return parts; }
+    public PartEntity<?>[] getParts() { return parts.array(); }
 
-    private void updateParts() {
-        String layout = entityData.get(PARTS);
-        if (!layout.equals(lastLayout)) {
-            lastLayout = layout;
-            List<PartLayout.Box> boxes = PartLayout.parse(layout);
-            for (int i = 0; i < parts.length; i++) {
-                if (i < boxes.size()) parts[i].configure(true, boxes.get(i).width(), boxes.get(i).height());
-                else parts[i].configure(false, 0, 0);
-            }
-        }
-        List<PartLayout.Box> boxes = PartLayout.parse(layout);
-        float[] local = level().isClientSide ? clientPartLocal : animator.partLocal();   // parts on bones: the server's pose (D32)
-        for (int i = 0; i < boxes.size() && i < parts.length; i++) {
-            PartLayout.Box b = boxes.get(i);
-            boolean posed = local != null && i * 3 + 2 < local.length;
-            float x = posed ? local[i * 3] : b.x(), y = posed ? local[i * 3 + 1] : b.y(), z = posed ? local[i * 3 + 2] : b.z();
-            float[] r = PartLayout.rotate(x, z, yBodyRot);
-            parts[i].setOldPosAndRot();
-            parts[i].setPos(getX() + r[0], getY() + y - parts[i].getBbHeight() / 2, getZ() + r[1]);   // offset is the box centre
-        }
-    }
+    /** A hit on hitbox part {@code part} ({@link BossParts}). */
+    boolean hurtFromPart(BossPart part, DamageSource source, float amount) { return parts.hurt(part, source, amount); }
 
-    /** A hit on hitbox part {@code part}: scaled by the part's multiplier, tracked against its hp. */
-    boolean hurtFromPart(BossPart part, DamageSource source, float amount) {
-        BossDefinition d = definition();
-        if (d == null || part.slot >= d.parts().size() || !isAlive()) return false;   // no part breaking on the corpse (review C54)
-        if (fight.invulnerableTicks() > 0 && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;   // nor in the phase window
-        PartDef pd = d.parts().get(part.slot);
-        if (pd.climbOnly() && !(source.getEntity() instanceof Player p && p.getVehicle() == this && climb.gripOf(p) >= 0)) {   // D44: reachable only while climbing
-            if (level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.SMOKE, part.getX(), part.getY() + part.getBbHeight() / 2, part.getZ(), 4, 0.2, 0.2, 0.2, 0.01);
-            return false;
-        }
-        boolean open = pd.exposedIn().isEmpty() || pd.exposedIn().contains(phaseId());
-        double mult = !open ? pd.closedMultiplier() : broken[part.slot] ? pd.brokenMultiplier() : pd.multiplier();
-        if (open && pd.hp() > 0 && !broken[part.slot]) {
-            partHp[part.slot] -= amount;
-            if (partHp[part.slot] <= 0) breakPart(part.slot, pd);
-        }
-        if (level() instanceof ServerLevel sl) {
-            if (mult > 1.0) sl.sendParticles(ParticleTypes.CRIT, part.getX(), part.getY() + part.getBbHeight() / 2, part.getZ(), 8, 0.2, 0.2, 0.2, 0.2);
-            else if (mult < 1.0) sl.sendParticles(ParticleTypes.ENCHANTED_HIT, part.getX(), part.getY() + part.getBbHeight() / 2, part.getZ(), 4, 0.2, 0.2, 0.2, 0.1);
-        }
-        return doHurt(source, (float) (amount * mult));
-    }
-
-    private void breakPart(int slot, PartDef pd) {
-        broken[slot] = true;
-        if (!(level() instanceof ServerLevel sl)) return;
-        sl.sendParticles(ParticleTypes.EXPLOSION, parts[slot].getX(), parts[slot].getY() + parts[slot].getBbHeight() / 2, parts[slot].getZ(), 3, 0.3, 0.3, 0.3, 0);
-        if (!pd.onBreakMessage().isBlank()) {
-            for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, getBoundingBox().inflate(64)))
-                sp.displayClientMessage(Component.literal(pd.onBreakMessage()), true);
-        }
-        if (pd.breakSlow() > 0) {
-            var speed = getAttribute(Attributes.MOVEMENT_SPEED);
-            double already = speed.getModifier(BREAK_SLOW) == null ? 0 : -speed.getModifier(BREAK_SLOW).amount();
-            speed.addOrReplacePermanentModifier(new AttributeModifier(BREAK_SLOW, -Math.min(0.9, already + pd.breakSlow()), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-        }
-        if (!pd.onBreakCommand().isBlank() && sl.getServer() != null) {
-            var source = createCommandSourceStack().withPermission(2).withSuppressedOutput();
-            sl.getServer().getCommands().performPrefixedCommand(source, pd.onBreakCommand());
-        }
-    }
-
-    public boolean partBroken(int slot) { return slot >= 0 && slot < broken.length && broken[slot]; }
+    public boolean partBroken(int slot) { return parts.broken(slot); }
 
     /** Repairs every part and removes the slow. Used by a fight reset and when a definition is applied. */
-    void resetParts() {
-        BossDefinition d = def;
-        for (int i = 0; i < parts.length; i++) {
-            broken[i] = false;
-            partHp[i] = d != null && i < d.parts().size() ? d.parts().get(i).hp() : 0;
-        }
-        var speed = getAttribute(Attributes.MOVEMENT_SPEED);
-        if (speed != null) speed.removeModifier(BREAK_SLOW);
-    }
+    void resetParts() { parts.reset(def); }
 
     void clearParticipants() { damageBy.clear(); }
 
@@ -468,7 +387,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         return doHurt(source, amount * (definition() == null ? 1.0F : (float) definition().bodyMultiplier()));
     }
 
-    private boolean doHurt(DamageSource source, float amount) {
+    boolean doHurt(DamageSource source, float amount) {
         if (fight.invulnerableTicks() > 0 && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;   // phase enter (D42)
         if (fight.shieldTicks() > 0) amount *= (float) (1.0 - fight.shieldReduction());
         if (amount <= 0) return false;
@@ -576,12 +495,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         tag.putInt("Phase", phaseIndex());
         tag.putLong("Home", home().asLong());
         if (spawnerId != null) tag.putUUID("Spawner", spawnerId);
-        long brokenBits = 0;
-        for (int i = 0; i < broken.length; i++) if (broken[i]) brokenBits |= 1L << i;
-        tag.putLong("Broken", brokenBits);
-        CompoundTag hp = new CompoundTag();
-        for (int i = 0; i < partHp.length; i++) hp.putDouble(Integer.toString(i), partHp[i]);
-        tag.put("PartHp", hp);
+        parts.save(tag);
     }
 
     @Override
@@ -593,12 +507,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
             setHealth(Math.min(health, getMaxHealth()));
             setPhase(tag.getInt("Phase"));
             applyBar(phaseBarColor());
-            long bits = tag.getLong("Broken");
-            CompoundTag hp = tag.getCompound("PartHp");
-            for (int i = 0; i < broken.length; i++) {
-                broken[i] = (bits & (1L << i)) != 0;
-                if (hp.contains(Integer.toString(i))) partHp[i] = hp.getDouble(Integer.toString(i));
-            }
+            parts.load(tag);
         }
         if (tag.contains("Home")) home = BlockPos.of(tag.getLong("Home"));
         if (tag.hasUUID("Spawner")) spawnerId = tag.getUUID("Spawner");

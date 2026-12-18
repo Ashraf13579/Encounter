@@ -110,8 +110,8 @@ final class DevBossTechLab {
         DevShots.at(c, () -> {
             back(mc);
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-            standBehind(mc, 0);
         });
+        DevShots.at(c + 7, () -> standBehind(mc, 0));   // just before the jump: the knight turns toward a player standing behind it
         c = grab(mc, c + 10, "first grab");
         DevShots.at(c + 5, () -> {
             DevShots.shot(mc, "tech_climb_grab");
@@ -155,7 +155,7 @@ final class DevBossTechLab {
         // braced shake_off: held, pays stamina
         int r = c + 150;
         DevShots.at(r, () -> serverCheck(mc, (b, p) -> Climbing.setStamina(p, b.definition().climb(), 100)));
-        DevShots.at(r + 2, () -> standBehind(mc, 0));
+        DevShots.at(r + 7, () -> standBehind(mc, 0));
         int r2 = grab(mc, r + 10, "second grab");
         DevShots.at(r2 + 5, () -> forceAbility(mc, "shake_off"));
         DevShots.at(r2 + 8, () -> mc.options.keyJump.setDown(true));   // brace: hold jump through the shake (D45)
