@@ -66,3 +66,15 @@ for the 0.4 code work (the pipeline session does not touch `src/`):
    `walk_speed` in blocks per second per cycle, written by the pipeline into a small sidecar or the boss JSON) so feet do not slide.
 4. **Harness:** a night shot and a close side view of the GeckoLib boss (today: one day scene, camera behind the player) would let
    the pipeline judge silhouettes in game by day and night, as D34 asks.
+
+## D39. Boss music: built-in tracks plus a Music Triggers bridge (after the study in `docs/research/MUSIC_TRIGGERS.md`)
+**What:** (1) built-in boss music from a separate file per boss, `data/<ns>/encounter/boss_music/<boss>.json`: a looping track per phase,
+one-shots for intro, phase enter and defeated, sound events from resource packs, heard only by the players in the arena, vanilla music held off,
+fades between phases, a client setting to turn it off; (2) an optional bridge to Ashraf's Music Triggers mod by reflection (no dependency, as WMD
+does): events `encounter:<boss>_start / _phase_<id> / _defeated / _wiped`, generic `encounter:boss_start / _defeated / _wiped`,
+`encounter:party_level_up`, `encounter:tier_<faction>_<tier>`, registered at server start, fired only for the players concerned, the phase
+event re-fired every 10 s during a fight; (3) Encounter's boss entity in the `#c:bosses` tag; (4) the built-in music steps aside while Music
+Triggers plays a song for that player.
+**Why:** a boss fight needs music out of the box (most players will not have Music Triggers), and servers that do use Music Triggers should be
+able to score Encounter fights with their own songs in its GUI. WMD solved the same problem the same way, so the names and habits match.
+
