@@ -41,9 +41,11 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 /**
  * DEV ONLY: two real players (tools/mp_pair.py). {@code -Dencounter.mp=host} makes a flat world and opens it to LAN on port
- * {@value #PORT} (no dedicated server, so no EULA); {@code -Dencounter.mp=guest} joins it as "Dev2". Then, with real chat commands
- * and real attacks: invite and accept, friendly fire off then on, the boss scales for 2 players, a kill by one shares loot and
- * faction points with the party member, leader handover. Results: {@code [MP] RESULT} lines in the host's log.
+ * {@value #PORT} (no dedicated server, so no EULA); {@code -Dencounter.mp=guest} joins it as "Dev2". Then, with real attacks, real
+ * chat commands and (0.3) the party screen: Dev opens the screen with {@code /party}, types Dev2 and clicks Invite; Dev2's screen
+ * shows the invite and Dev2 clicks Accept; both screens' data is checked against the server; friendly fire off then on; a hostile
+ * mob killed with Dev2 near gives party XP; the boss scales for 2 players, a kill by one shares loot, faction points and party XP;
+ * leader handover. Results: {@code [MP] RESULT} lines in both logs (the guest checks its own screen data).
  */
 final class DevMpPair {
     private DevMpPair() {}
@@ -59,10 +61,18 @@ final class DevMpPair {
     private static boolean creating, opened, planned, wasInGame;
     private static volatile int groundY;
     private static final AtomicInteger ATTEMPTS = new AtomicInteger();
+    /** Party XP events seen by the host's server (reason and amount). */
+    private static final List<com.ashraf.encounter.core.events.PartyXpEvent> XP = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static boolean guestClickedAccept, guestJoined, toastsQuiet;
+    private static int guestCloseAt = -1;
 
     static void register() {
         NeoForge.EVENT_BUS.addListener(DevMpPair::onTick);
         if (ROLE.equals("guest")) NeoForge.EVENT_BUS.addListener(DevMpPair::onChat);
+        if (ROLE.equals("host")) NeoForge.EVENT_BUS.addListener((com.ashraf.encounter.core.events.PartyXpEvent e) -> {
+            XP.add(e);
+            Encounter.LOG.info("[MP] party XP +{} ({}), now {}", e.getAmount(), e.getReason(), e.getNewXp());
+        });
         if (ROLE.equals("host")) NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, LivingIncomingDamageEvent.class, e -> {
             if (e.getEntity() instanceof ServerPlayer v && e.getSource().getEntity() instanceof ServerPlayer a && v != a) {
                 ATTEMPTS.incrementAndGet();
@@ -76,13 +86,54 @@ final class DevMpPair {
 
     private static void onChat(ClientChatReceivedEvent e) {
         String text = e.getMessage().getString();
+        Minecraft mc = Minecraft.getInstance();
         if (text.contains("invites you to their party")) {
             Encounter.LOG.info("[MP] guest got the invite: {}", text);
-            Minecraft mc = Minecraft.getInstance();
-            mc.execute(() -> {
-                shot(mc, "guest_invite");
-                if (mc.player != null) mc.player.connection.sendCommand("party accept");
-            });
+            mc.execute(() -> mc.setScreen(new PartyScreen()));   // 0.3: accept through the screen, not the chat command
+        } else if (text.startsWith("[rig] check ")) {
+            mc.execute(() -> checkOwnSnapshot("guest", text.substring("[rig] check ".length())));
+        }
+    }
+
+    /**
+     * Compares this client's party snapshot with what the server says ({@code members=N xp=N level=N leader=Name}), so each player's
+     * screen data is checked on the player's own client.
+     */
+    private static void checkOwnSnapshot(String who, String expected) {
+        var snap = ClientParty.snapshot();
+        String leader = snap.members().stream().filter(m -> m.id().equals(snap.leader())).map(com.ashraf.encounter.party.PartyPayloads.Member::name).findFirst().orElse("?");
+        String mine = "members=" + snap.members().size() + " xp=" + snap.xp() + " level=" + snap.level() + " leader=" + leader;
+        result(who + "'s party screen data matches the server", snap.inParty() && mine.equals(expected), "client " + mine + ", server " + expected);
+    }
+
+    /** The server's view of the host's party, in the form {@link #checkOwnSnapshot} compares. */
+    private static String serverView(MinecraftServer server, ServerPlayer p) {
+        var party = Parties.book(server).partyOf(p.getUUID());
+        if (party == null) return "no party";
+        var prog = com.ashraf.encounter.party.ProgressionRegistry.current();
+        String leader = server.getPlayerList().getPlayer(party.leader()) == null ? "?" : server.getPlayerList().getPlayer(party.leader()).getName().getString();
+        return "members=" + party.size() + " xp=" + party.xp() + " level=" + prog.levelFor(party.xp()) + " leader=" + leader;
+    }
+
+    /** Guest side of the screen invite: click Accept when the invite shows, then report and close. */
+    private static void guestScreen(Minecraft mc) {
+        if (!(mc.screen instanceof PartyScreen)) return;
+        var snap = ClientParty.snapshot();
+        if (!guestClickedAccept && !snap.inviter().isEmpty()) {
+            guestClickedAccept = true;
+            shot(mc, "guest_invite");
+            DevPartyLab.click(mc, "Accept");
+        }
+        if (guestClickedAccept && !guestJoined && snap.inParty()) {
+            guestJoined = true;
+            result("guest accepted the invite through the party screen", snap.members().size() == 2,
+                    "members " + snap.members().stream().map(com.ashraf.encounter.party.PartyPayloads.Member::name).toList());
+            shot(mc, "guest_party");
+            guestCloseAt = clock + 10;
+        }
+        if (guestCloseAt > 0 && clock >= guestCloseAt) {
+            guestCloseAt = -1;
+            mc.screen.onClose();
         }
     }
 
@@ -94,8 +145,13 @@ final class DevMpPair {
             return;
         }
         clock++;
+        if (!toastsQuiet && mc.level != null && mc.player != null) {
+            toastsQuiet = true;
+            DevPartyLab.quietToasts(mc);
+        }
         if (ROLE.equals("guest")) {
             if (mc.level != null) wasInGame = true;
+            guestScreen(mc);
             if ((wasInGame && mc.level == null && (mc.screen instanceof DisconnectedScreen || mc.screen instanceof TitleScreen)) || clock > 20 * 600) {
                 Encounter.LOG.info("[MP] guest done, quitting");
                 mc.stop();
@@ -159,13 +215,22 @@ final class DevMpPair {
             Encounter.LOG.info("[MP] stage set: {} and {}", a.getName().getString(), b.getName().getString());
         }));
         at(t + 5, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
-        at(t + 20, () -> mc.player.connection.sendCommand("party invite Dev2"));
+        at(t + 15, () -> mc.player.connection.sendCommand("party"));   // 0.3: the screen, opened by the command
+        at(t + 30, () -> DevPartyLab.type(mc, "Dev2"));
+        at(t + 32, () -> DevPartyLab.click(mc, "Invite"));
         at(t + 70, () -> both(server, (a, b) -> {
             var book = Parties.book(server);
             boolean same = book.sameParty(a.getUUID(), b.getUUID());
-            result("invite and accept between two real players", same, "party size " + (book.partyOf(a.getUUID()) == null ? 0 : book.partyOf(a.getUUID()).size()));
+            result("invite (host's screen) and accept (guest's screen) between two real players", same,
+                    "party size " + (book.partyOf(a.getUUID()) == null ? 0 : book.partyOf(a.getUUID()).size()));
         }));
-        at(t + 72, () -> shot(mc, "host_party"));
+        at(t + 71, () -> {
+            var snap = ClientParty.snapshot();
+            var names = snap.members().stream().map(com.ashraf.encounter.party.PartyPayloads.Member::name).toList();
+            result("host's party screen shows both players", snap.inParty() && names.contains("Dev") && names.contains("Dev2") && PartyScreen.isOpen(), "members " + names);
+            shot(mc, "host_party");
+        });
+        at(t + 74, () -> { if (mc.screen != null) mc.screen.onClose(); });
         // friendly fire off: the attack arrives but is blocked
         at(t + 80, () -> { ATTEMPTS.set(0); aimAtOtherPlayer(mc); });
         at(t + 85, () -> attackCrosshair(mc));
@@ -178,8 +243,27 @@ final class DevMpPair {
             result("friendly fire ON lets the hit through", ATTEMPTS.get() > 0 && b.getHealth() < b.getMaxHealth(), "attempts " + ATTEMPTS.get() + ", Dev2 health " + b.getHealth());
             b.setHealth(b.getMaxHealth());
         }));
+        // a hostile mob killed with the party member near: party XP (0.3, D14). A husk: it does not burn in daylight.
+        at(t + 145, () -> both(server, (a, b) -> {
+            XP.clear();
+            a.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(Items.DIAMOND_SWORD));   // bare hands do 1, the husk's armour leaves it alive
+            a.getInventory().selected = 0;
+            var husk = net.minecraft.world.entity.EntityType.HUSK.create(a.serverLevel());
+            husk.moveTo(-1.0, groundY, 1.8, 0f, 0f);
+            husk.setNoAi(true);
+            husk.setHealth(1);
+            a.serverLevel().addFreshEntity(husk);
+        }));
+        at(t + 155, () -> aimAt(mc, net.minecraft.world.entity.monster.Husk.class));
+        at(t + 160, () -> attackCrosshair(mc));
+        at(t + 175, () -> both(server, (a, b) -> {
+            long kill = XP.stream().filter(e -> e.getReason().equals("kill")).mapToLong(com.ashraf.encounter.core.events.PartyXpEvent::getAmount).sum();
+            long want = com.ashraf.encounter.party.ProgressionRegistry.current().xp().kill();
+            result("party XP from a hostile mob killed with the party member near", kill == want, "kill XP " + kill + ", expected " + want);
+            b.sendSystemMessage(net.minecraft.network.chat.Component.literal("[rig] check " + serverView(server, a)));
+        }));
         // boss: scaled for 2, killed by Dev, Dev2 shares loot and points
-        at(t + 150, () -> both(server, (a, b) -> {
+        at(t + 190, () -> both(server, (a, b) -> {
             ServerLevel level = a.serverLevel();
             for (ServerPlayer p : List.of(a, b)) p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100000, 4, false, false));
             a.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(Items.DIAMOND_SWORD));
@@ -198,22 +282,31 @@ final class DevMpPair {
                     "players " + boss.fight().scaledPlayers() + ", max health " + boss.getMaxHealth() + " (300 x 1.5)");
             boss.setHealth(1);
         }));
-        at(t + 180, () -> aimAtBossPart(mc, 1, 0.65));
-        at(t + 185, () -> attackCrosshair(mc));
-        at(t + 210, () -> both(server, (a, b) -> {
+        at(t + 220, () -> aimAtBossPart(mc, 1, 0.65));
+        at(t + 225, () -> attackCrosshair(mc));
+        at(t + 250, () -> both(server, (a, b) -> {
             int diamonds = b.getInventory().countItem(Items.DIAMOND);
             int pb = Factions.points(b, faction), pa = Factions.points(a, faction);
             result("party member who never hit the boss shares the kill", diamonds >= 2 && pb == 100 && pa == 100,
                     "Dev2 diamonds " + diamonds + ", Dev2 points " + pb + ", Dev points " + pa);
         }));
-        at(t + 212, () -> shot(mc, "host_after_boss"));
-        at(t + 220, () -> mc.player.connection.sendCommand("party leave"));
-        at(t + 240, () -> both(server, (a, b) -> {
+        at(t + 251, () -> both(server, (a, b) -> {
+            long boss = XP.stream().filter(e -> e.getReason().equals("boss")).mapToLong(com.ashraf.encounter.core.events.PartyXpEvent::getAmount).sum();
+            var rules = com.ashraf.encounter.party.ProgressionRegistry.current().xp();
+            long want = com.ashraf.encounter.party.PartyXp.bossXp(rules, 2, 300);
+            result("party XP from the boss both players took part in", boss == want, "boss XP " + boss + ", expected " + want + " (base " + rules.bossBase() + " + per health x 300)");
+            String view = serverView(server, a);
+            b.sendSystemMessage(net.minecraft.network.chat.Component.literal("[rig] check " + view));
+            Minecraft.getInstance().execute(() -> checkOwnSnapshot("host", view));
+        }));
+        at(t + 252, () -> shot(mc, "host_after_boss"));
+        at(t + 260, () -> mc.player.connection.sendCommand("party leave"));
+        at(t + 280, () -> both(server, (a, b) -> {
             var book = Parties.book(server);
             var p = book.partyOf(b.getUUID());
             result("the leader leaves and the other player leads", book.partyOf(a.getUUID()) == null && p != null && p.leader().equals(b.getUUID()), "");
         }));
-        at(t + 260, () -> {
+        at(t + 300, () -> {
             Encounter.LOG.info("[MP] done, quitting");
             mc.stop();
         });
@@ -235,6 +328,16 @@ final class DevMpPair {
             }
             action.run(a, b);
         });
+    }
+
+    private static void aimAt(Minecraft mc, Class<? extends Entity> type) {
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (type.isInstance(e)) {
+                look(mc, e.getBoundingBox().getCenter());
+                return;
+            }
+        }
+        Encounter.LOG.info("[MP] no {} to aim at", type.getSimpleName());
     }
 
     private static void aimAtOtherPlayer(Minecraft mc) {

@@ -38,10 +38,15 @@ final class BossLoot {
     static void award(BossEntity boss, ServerLevel level, LootDef loot, java.util.Set<UUID> participants) {
         if (loot.mode().equals("per_player")) {
             for (UUID id : participants) {
-                ServerPlayer p = level.getServer().getPlayerList().getPlayer(id);
+                ServerPlayer p = com.ashraf.encounter.party.Parties.player(level.getServer(), id);
                 if (p == null || p.level() != level || p.distanceToSqr(boss) > 128 * 128) continue;
-                for (ItemStack s : roll(loot, boss.getRandom())) {
-                    if (!p.getInventory().add(s)) p.drop(s, false);
+                // the boss_loot_bonus party perk (0.3, D15): a chance of one extra roll for this player
+                double extra = com.ashraf.encounter.party.PartyProgress.bossLootChance(level.getServer(), id);
+                int rolls = extra > 0 && boss.getRandom().nextDouble() < extra ? 2 : 1;
+                for (int r = 0; r < rolls; r++) {
+                    for (ItemStack s : roll(loot, boss.getRandom())) {
+                        if (!p.getInventory().add(s)) p.drop(s, false);
+                    }
                 }
             }
         } else {

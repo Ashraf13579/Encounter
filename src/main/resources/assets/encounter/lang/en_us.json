@@ -1,3 +1,5 @@
 {
-  "entity.encounter.boss": "Encounter Boss"
+  "entity.encounter.boss": "Encounter Boss",
+  "key.encounter.party": "Party screen",
+  "key.categories.encounter": "Encounter"
 }

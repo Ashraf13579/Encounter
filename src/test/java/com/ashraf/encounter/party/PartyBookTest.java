@@ -139,4 +139,70 @@ class PartyBookTest {
         assertNull(book.handOverFrom(c, id -> false), "nobody else online: the leader stays");
         assertEquals(c, book.partyOf(a).leader());
     }
+
+    // ---- 0.3: name, age, XP, decline, size bonus ----
+
+    @Test void theLeaderRenamesWithinTheRules() {
+        PartyBook book = new PartyBook(6);
+        book.invite(a, b, 0);
+        book.accept(b, 0);
+        assertEquals(Status.NOT_LEADER, book.rename(b, "Night Watch").status());
+        assertTrue(book.rename(a, "  Night Watch  ").ok());
+        assertEquals("Night Watch", book.partyOf(b).name(), "trimmed");
+        assertEquals(Status.INVALID_NAME, book.rename(a, "   ").status());
+        assertEquals(Status.INVALID_NAME, book.rename(a, "x".repeat(PartyBook.MAX_NAME + 1)).status());
+        assertEquals(Status.INVALID_NAME, book.rename(a, "\u00a7cRed").status(), "no formatting codes");
+        assertEquals(Status.INVALID_NAME, book.rename(a, "tab\there").status(), "no control characters");
+        assertTrue(book.rename(a, "x".repeat(PartyBook.MAX_NAME)).ok(), "exactly the maximum is fine");
+        assertEquals(Status.NOT_IN_PARTY, book.rename(c, "Solo").status());
+    }
+
+    @Test void declineDropsTheInviteAndTellsWhoSentIt() {
+        PartyBook book = new PartyBook(6);
+        book.invite(a, b, 1000);
+        assertEquals(a, book.pendingInviter(b, 2000));
+        assertNull(book.pendingInviter(b, 1000 + PartyBook.INVITE_MS + 1), "an expired invite has no inviter");
+        assertTrue(book.decline(b).ok());
+        assertNull(book.pendingInvite(b, 2000));
+        assertEquals(Status.NO_INVITE, book.accept(b, 2000).status(), "a declined invite cannot be accepted");
+        assertEquals(Status.NO_INVITE, book.decline(b).status());
+    }
+
+    @Test void createRemembersWhenAndXpAddsUpWithoutOverflow() {
+        PartyBook book = new PartyBook(6);
+        UUID id = book.create(a, 12345).party().id;
+        assertEquals(12345, book.partyOf(a).createdAt());
+        assertEquals(0, book.partyOf(a).xp());
+        assertEquals(50, book.addXp(id, 50));
+        assertEquals(Long.MAX_VALUE, book.addXp(id, Long.MAX_VALUE), "saturates instead of wrapping");
+        assertEquals(-1, book.addXp(UUID.randomUUID(), 5), "unknown party");
+        assertEquals(book.partyOf(a), book.byId(id));
+    }
+
+    @Test void theSizeBonusPerkAddsSlotsButNeverPastTheCeiling() {
+        PartyBook book = new PartyBook(2);
+        book.invite(a, b, 0);
+        book.accept(b, 0);
+        assertEquals(Status.FULL, book.invite(a, c, 0).status());
+        book.setSizeBonus(p -> 1);
+        assertTrue(book.invite(a, c, 0).ok());
+        assertTrue(book.accept(c, 0).ok(), "three members with one bonus slot");
+        assertEquals(Status.FULL, book.invite(a, d, 0).status());
+        book.setSizeBonus(p -> 1000);
+        assertEquals(PartyBook.MAX_PARTY, book.maxSizeOf(book.partyOf(a)));
+        book.setSizeBonus(null);
+        assertEquals(2, book.maxSizeOf(book.partyOf(a)), "no bonus: the server limit (members over it stay, nobody joins)");
+    }
+
+    @Test void restoreKeepsNameAgeAndXpAndDropsABadName() {
+        PartyBook book = new PartyBook(6);
+        UUID p1 = UUID.randomUUID(), p2 = UUID.randomUUID();
+        book.restore(p1, a, List.of(a, b), true, "Night Watch", 777, 4200);
+        book.restore(p2, c, List.of(c), false, "\u00a7kbad", 1, -5);
+        assertEquals("Night Watch", book.partyOf(b).name());
+        assertEquals(777, book.partyOf(a).createdAt());
+        assertEquals(4200, book.partyOf(a).xp());
+        assertEquals("", book.partyOf(c).name(), "an invalid saved name becomes no name");
+        assertEquals(0, book.partyOf(c).xp(), "negative saved XP becomes 0");
+    }
 }

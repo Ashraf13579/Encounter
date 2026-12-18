@@ -349,7 +349,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
                 var party = book.partyOf(dealer);
                 if (party == null) continue;
                 for (UUID m : party.members()) {
-                    ServerPlayer p = level.getServer().getPlayerList().getPlayer(m);
+                    ServerPlayer p = com.ashraf.encounter.party.Parties.player(level.getServer(), m);
                     if (p != null && p.level() == level && p.isAlive() && p.distanceToSqr(this) <= 128 * 128) out.add(m);
                 }
             }

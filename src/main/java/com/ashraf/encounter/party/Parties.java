@@ -1,35 +1,45 @@
 package com.ashraf.encounter.party;
 
 import com.ashraf.encounter.core.EncounterConfig;
-import com.ashraf.encounter.core.events.PartyEvent;
+import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import java.util.List;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.GameProfileArgument;
-import com.mojang.authlib.GameProfile;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 /**
- * The party feature: commands ({@code /encounter party ...} and the short {@code /party ...}), friendly fire (D7) and party events.
- * Everyone may use these commands; only the leader can invite, kick, promote, disband or change friendly fire.
+ * The party feature: commands ({@code /encounter party ...} and the short {@code /party ...}), friendly fire (D7), and since 0.3 the
+ * party screen ({@link PartyNet}, {@link PartySync}) and party XP and perks ({@link PartyProgress}). Commands and the screen share one
+ * action path ({@link PartyActions}). Everyone may use these commands; only the leader can invite, kick, promote, rename, disband or
+ * change friendly fire.
  */
 public final class Parties {
     private Parties() {}
 
-    public static void register() {
+    /** GameTest hook: fake players are not in the player list, so tests register them here to count as online members. */
+    private static final Map<UUID, ServerPlayer> TEST_PLAYERS = new ConcurrentHashMap<>();
+
+    public static void register(IEventBus modBus) {
+        ProgressionRegistry.register();
+        PartyNet.register(modBus);
+        PartySync.register();
+        PartyProgress.register();
         NeoForge.EVENT_BUS.addListener(Parties::onDamage);
         NeoForge.EVENT_BUS.addListener(Parties::onLogout);
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> {
@@ -46,6 +56,15 @@ public final class Parties {
         return server == null ? null : PartyData.get(server).book();
     }
 
+    /** An online player by id (or a fake player a GameTest registered). */
+    public static ServerPlayer player(MinecraftServer server, UUID id) {
+        ServerPlayer p = server.getPlayerList().getPlayer(id);
+        return p != null ? p : TEST_PLAYERS.get(id);
+    }
+
+    public static void addTestPlayer(ServerPlayer p) { TEST_PLAYERS.put(p.getUUID(), p); }
+    public static void removeTestPlayer(ServerPlayer p) { TEST_PLAYERS.remove(p.getUUID()); }
+
     private static void onDamage(LivingIncomingDamageEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer victim) || !(e.getSource().getEntity() instanceof ServerPlayer attacker)) return;
         PartyBook book = book(victim.getServer());
@@ -54,91 +73,64 @@ public final class Parties {
 
     private static LiteralArgumentBuilder<CommandSourceStack> tree(LiteralArgumentBuilder<CommandSourceStack> root) {
         return root
-                .executes(Parties::list)
-                .then(Commands.literal("create").executes(c -> run(c, (b, me, now) -> b.create(me), "You created a party. Invite players with /party invite <player>.")))
-                .then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player()).executes(Parties::invite)))
-                .then(Commands.literal("accept").executes(c -> run(c, (b, me, now) -> b.accept(me, now), "You joined the party.")))
-                .then(Commands.literal("leave").executes(c -> run(c, (b, me, now) -> b.leave(me), "You left the party.")))
+                .executes(Parties::openOrList)
+                .then(Commands.literal("create").executes(c -> run(c, PartyActions.Kind.CREATE, null, "", "")))
+                .then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
+                    ServerPlayer t = EntityArgument.getPlayer(c, "player");
+                    return run(c, PartyActions.Kind.INVITE, t.getUUID(), t.getName().getString(), "");
+                })))
+                .then(Commands.literal("accept").executes(c -> run(c, PartyActions.Kind.ACCEPT, null, "", "")))
+                .then(Commands.literal("decline").executes(c -> run(c, PartyActions.Kind.DECLINE, null, "", "")))
+                .then(Commands.literal("leave").executes(c -> run(c, PartyActions.Kind.LEAVE, null, "", "")))
                 // by name, so members who are offline can still be kicked or promoted (review C25)
                 .then(Commands.literal("kick").then(Commands.argument("player", GameProfileArgument.gameProfile()).executes(c -> {
-                    GameProfile target = oneProfile(c);
-                    return run(c, (b, me, now) -> b.kick(me, target.getId()), "Removed " + target.getName() + " from the party.");
+                    GameProfile t = oneProfile(c);
+                    return run(c, PartyActions.Kind.KICK, t.getId(), t.getName(), "");
                 })))
                 .then(Commands.literal("promote").then(Commands.argument("player", GameProfileArgument.gameProfile()).executes(c -> {
-                    GameProfile target = oneProfile(c);
-                    int r = run(c, (b, me, now) -> b.promote(me, target.getId()), target.getName() + " now leads the party.");
-                    if (r > 0) tellParty(c.getSource().getServer(), target.getId(), target.getName() + " now leads the party.", c.getSource().getPlayer());
-                    return r;
+                    GameProfile t = oneProfile(c);
+                    return run(c, PartyActions.Kind.PROMOTE, t.getId(), t.getName(), "");
                 })))
-                .then(Commands.literal("disband").executes(c -> run(c, (b, me, now) -> b.disband(me), "The party is disbanded.")))
+                .then(Commands.literal("rename").then(Commands.argument("name", StringArgumentType.greedyString())
+                        .executes(c -> run(c, PartyActions.Kind.RENAME, null, "", StringArgumentType.getString(c, "name")))))
+                .then(Commands.literal("disband").executes(c -> run(c, PartyActions.Kind.DISBAND, null, "", "")))
                 .then(Commands.literal("ff")
-                        .then(Commands.literal("on").executes(c -> run(c, (b, me, now) -> b.setFriendlyFire(me, true), "Friendly fire is ON: party members can hurt each other.")))
-                        .then(Commands.literal("off").executes(c -> run(c, (b, me, now) -> b.setFriendlyFire(me, false), "Friendly fire is OFF."))))
+                        .then(Commands.literal("on").executes(c -> run(c, PartyActions.Kind.FF_ON, null, "", "")))
+                        .then(Commands.literal("off").executes(c -> run(c, PartyActions.Kind.FF_OFF, null, "", ""))))
                 .then(Commands.literal("list").executes(Parties::list));
     }
 
-    private interface Action { PartyBook.Outcome apply(PartyBook book, UUID me, long now); }
-
-    /** Runs one party action for the player who typed the command, tells them and the party, posts events, saves. */
-    private static int run(CommandContext<CommandSourceStack> c, Action action, String okMessage) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    /** Runs one action through the shared path and reports it like any command. */
+    private static int run(CommandContext<CommandSourceStack> c, PartyActions.Kind kind, UUID target, String targetName, String text) throws CommandSyntaxException {
         ServerPlayer me = c.getSource().getPlayerOrException();
-        MinecraftServer server = c.getSource().getServer();
-        PartyData data = PartyData.get(server);
-        List<UUID> before = data.book().partyOf(me.getUUID()) == null ? List.of() : data.book().partyOf(me.getUUID()).members();
-        UUID partyBefore = data.book().partyOf(me.getUUID()) == null ? null : data.book().partyOf(me.getUUID()).id;
-        PartyBook.Outcome out = action.apply(data.book(), me.getUUID(), System.currentTimeMillis());
-        if (!out.ok()) {
-            c.getSource().sendFailure(Component.literal(explain(out.status())));
+        PartyActions.Result r = PartyActions.perform(c.getSource().getServer(), me, kind, target, targetName, text);
+        if (!r.ok()) {
+            c.getSource().sendFailure(Component.literal(r.message()));
             return 0;
         }
-        data.setDirty();
-        c.getSource().sendSuccess(() -> Component.literal(okMessage).withStyle(ChatFormatting.GREEN), false);
-        PartyBook.Party now = data.book().partyOf(me.getUUID());
-        // events and notes to the others
-        for (UUID who : out.leftOrJoined()) {
-            boolean joined = data.book().partyOf(who) != null;
-            UUID party = joined ? data.book().partyOf(who).id : (partyBefore != null ? partyBefore : out.party().id);
-            NeoForge.EVENT_BUS.post(joined ? new PartyEvent.Joined(party, who) : new PartyEvent.Left(party, who));
-            String name = nameOf(server, who);
-            List<UUID> tell = joined ? now.members() : before;
-            for (UUID m : tell) {
-                ServerPlayer p = server.getPlayerList().getPlayer(m);
-                if (p != null && !m.equals(me.getUUID())) p.sendSystemMessage(Component.literal(name + (joined ? " joined the party." : " left the party.")).withStyle(ChatFormatting.YELLOW));
-            }
-        }
+        c.getSource().sendSuccess(() -> Component.literal(r.message()).withStyle(ChatFormatting.GREEN), false);
         return 1;
     }
 
-    private static int invite(CommandContext<CommandSourceStack> c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    /** {@code /party} alone opens the party screen (D13); a client that cannot show it gets the text list. */
+    private static int openOrList(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         ServerPlayer me = c.getSource().getPlayerOrException();
-        ServerPlayer target = EntityArgument.getPlayer(c, "player");
-        PartyData data = PartyData.get(c.getSource().getServer());
-        boolean hadParty = data.book().partyOf(me.getUUID()) != null;
-        PartyBook.Outcome out = data.book().invite(me.getUUID(), target.getUUID(), System.currentTimeMillis());
-        if (!out.ok()) {
-            c.getSource().sendFailure(Component.literal(explain(out.status())));
-            return 0;
-        }
-        data.setDirty();
-        if (!hadParty) NeoForge.EVENT_BUS.post(new PartyEvent.Joined(out.party().id, me.getUUID()));   // the invite made the party (review C25)
-        String accept = EncounterConfig.partyShortCommand() ? "/party accept" : "/encounter party accept";
-        MutableComponent button = Component.literal("[Accept]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true)
-                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, accept)));
-        target.sendSystemMessage(Component.literal(me.getName().getString() + " invites you to their party (60 s). ").append(button));
-        c.getSource().sendSuccess(() -> Component.literal("Invited " + target.getName().getString() + ".").withStyle(ChatFormatting.GREEN), false);
-        return 1;
+        return PartyNet.openScreen(me) ? 1 : list(c);
     }
 
-    private static int list(CommandContext<CommandSourceStack> c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int list(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         ServerPlayer me = c.getSource().getPlayerOrException();
         MinecraftServer server = c.getSource().getServer();
-        PartyBook.Party p = PartyData.get(server).book().partyOf(me.getUUID());
+        PartyBook book = PartyData.get(server).book();
+        PartyBook.Party p = book.partyOf(me.getUUID());
         if (p == null) {
             c.getSource().sendSuccess(() -> Component.literal("You are not in a party. /party create, or /party invite <player>."), false);
             return 0;
         }
-        c.getSource().sendSuccess(() -> Component.literal("Party (" + p.size() + "/" + PartyData.get(server).book().maxSize() + "), friendly fire "
-                + (p.friendlyFire() ? "on" : "off") + ":").withStyle(ChatFormatting.GOLD), false);
+        PartyProgression prog = ProgressionRegistry.current();
+        int level = prog.levelFor(p.xp());
+        c.getSource().sendSuccess(() -> Component.literal(displayName(server, p) + " (" + p.size() + "/" + book.maxSizeOf(p) + "), level " + level
+                + ", " + p.xp() + " XP, friendly fire " + (p.friendlyFire() ? "on" : "off") + ":").withStyle(ChatFormatting.GOLD), false);
         for (UUID m : p.members()) {
             ServerPlayer mp = server.getPlayerList().getPlayer(m);
             String line = (m.equals(p.leader()) ? " * " : " - ") + nameOf(server, m)
@@ -148,13 +140,14 @@ public final class Parties {
         return p.size();
     }
 
-    private static GameProfile oneProfile(CommandContext<CommandSourceStack> c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static GameProfile oneProfile(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         var profiles = GameProfileArgument.getGameProfiles(c, "player");
         if (profiles.size() != 1) throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(Component.literal("Name exactly one player.")).create();
         return profiles.iterator().next();
     }
 
-    private static void tellParty(MinecraftServer server, UUID member, String text, ServerPlayer except) {
+    /** Tells every online member of {@code member}'s party, except {@code except}. */
+    static void tellParty(MinecraftServer server, UUID member, String text, ServerPlayer except) {
         PartyBook.Party p = PartyData.get(server).book().partyOf(member);
         if (p == null) return;
         for (UUID m : p.members()) {
@@ -175,11 +168,16 @@ public final class Parties {
         }
     }
 
-    private static String nameOf(MinecraftServer server, UUID id) {
-        ServerPlayer p = server.getPlayerList().getPlayer(id);
+    static String nameOf(MinecraftServer server, UUID id) {
+        ServerPlayer p = player(server, id);
         if (p != null) return p.getName().getString();
         var profile = server.getProfileCache() == null ? null : server.getProfileCache().get(id).orElse(null);
         return profile != null ? profile.getName() : id.toString().substring(0, 8);
+    }
+
+    /** The party's name, or "<leader>'s party" when it has none. */
+    public static String displayName(MinecraftServer server, PartyBook.Party p) {
+        return p.name().isEmpty() ? nameOf(server, p.leader()) + "'s party" : p.name();
     }
 
     static String explain(PartyBook.Status s) {
@@ -194,6 +192,7 @@ public final class Parties {
             case SELF -> "You cannot do that to yourself.";
             case TARGET_IN_PARTY -> "That player is already in a party.";
             case TARGET_NOT_IN_YOUR_PARTY -> "That player is not in your party.";
+            case INVALID_NAME -> "A party name has 1 to " + PartyBook.MAX_NAME + " characters and no formatting codes.";
         };
     }
 }

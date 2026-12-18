@@ -20,6 +20,8 @@ B_DIR = os.path.join(ROOT, "runs", "mp_b")
 A_LOG = os.path.join(ROOT, "runs", "client", "logs", "latest.log")
 B_LOG = os.path.join(B_DIR, "logs", "latest.log")
 MAX_SECONDS = 900
+# RESULT lines a full run writes: 10 by the host (Dev), 3 by the guest (Dev2), who checks its own party screen data (0.3).
+EXPECTED = 13
 
 
 def say(msg):
@@ -128,13 +130,23 @@ def main():
                 for f in os.listdir(d):
                     if f.startswith("encounter_mp_"):
                         shutil.move(os.path.join(d, f), os.path.join(OUT, f))
+        passed = failed = 0
         for name in ("a", "b"):
             p = os.path.join(OUT, name + "_latest.log")
             if os.path.exists(p):
                 for line in open(p, encoding="utf-8", errors="replace"):
                     if "[MP]" in line and ("RESULT" in line or "guest got" in line or "joined" in line):
                         print(name, line.strip()[-220:])
+                    if "[MP] RESULT" in line:
+                        if " PASS" in line:
+                            passed += 1
+                        else:
+                            failed += 1
         say("logs and shots in " + OUT)
+        ok = failed == 0 and passed == EXPECTED
+        say("SUMMARY %d PASS, %d FAIL, %d expected: %s" % (passed, failed, EXPECTED, "ALL PASS" if ok else "NOT OK"))
+        if not ok:
+            sys.exit(1)
 
 
 if __name__ == "__main__":

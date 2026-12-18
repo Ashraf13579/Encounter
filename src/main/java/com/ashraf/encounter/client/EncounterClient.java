@@ -16,8 +16,14 @@ public final class EncounterClient {
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
+        ClientParty.setup();   // party screen: key, snapshots from the server (0.3, D13)
         if (DevShots.ENABLED) DevShots.register();   // dev only: -Dencounter.shots=true
         if (DevMpPair.ENABLED) DevMpPair.register();   // dev only: -Dencounter.mp=host|guest (tools/mp_pair.py)
+    }
+
+    @SubscribeEvent
+    public static void keys(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent event) {
+        ClientParty.registerKeys(event);
     }
 
     @SubscribeEvent

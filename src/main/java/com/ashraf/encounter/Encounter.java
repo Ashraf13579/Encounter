@@ -26,7 +26,7 @@ public final class Encounter {
         BossRegistry.register();
         com.ashraf.encounter.boss.BossSpawners.register();
         EncounterCommands.register();
-        com.ashraf.encounter.party.Parties.register();   // parties, friendly fire (0.2, D6, D7)
+        com.ashraf.encounter.party.Parties.register(modBus);   // parties, friendly fire (0.2, D6, D7); screen, XP, perks (0.3, D13 to D16)
         com.ashraf.encounter.faction.Factions.register(modBus);   // alignment points and tiers (0.2, D10)
     }
 

@@ -26,3 +26,11 @@
 - Party members share boss kills: everyone who hurt the boss, plus their nearby party, gets per-player loot and boss points.
 - Alignment: factions from datapacks (the example is "Light and Shadow"). Killing things gains or loses points, tiers like Fallen, Neutral, Hero, and killing heroes or villains changes your standing. `/encounter faction show` for players.
 - Events for other mods and the coming quests: boss fight start, phase change, wipe, defeat, party join/leave, alignment change.
+
+## 0.3.0
+- A party screen: press **O** (change it in Controls) or type `/party`. It shows your party's name, level, XP bar and age, every member with a health bar (the crown marks the leader), friendly fire and all perks. Create, invite (Tab completes names), accept or decline invites, kick, make someone leader, rename, friendly fire, leave and disband, all with buttons. The old text list is `/party list`.
+- New commands: `/party decline` and `/party rename <name>`.
+- Parties level up by playing together: XP every minute members spend near each other, for hostile mobs killed with a member nearby, and a big reward for bosses beaten together. Leaving or joining never costs the party its XP.
+- Perks for party levels 2 to 10: Speed, Regeneration and Resistance auras near your party, more party XP, more experience from orbs near your party, a chance of extra boss loot, and an extra party slot. A title shows each new level and what it unlocked.
+- Map makers can write their own levels, XP numbers and perks in `data/<namespace>/encounter/party/progression.json`; mistakes show in `/encounter errors`.
+- For other mods (and the quests coming in 0.4): party XP can be given with `PartyProgress.grant`, and `PartyXpEvent` and `PartyLevelEvent` announce XP and level-ups.

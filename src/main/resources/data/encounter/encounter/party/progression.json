@@ -1,0 +1,25 @@
+{
+  "xp": {
+    "together_per_minute": 10,
+    "together_radius": 64,
+    "kill": 2,
+    "kill_radius": 32,
+    "kill_cap_per_minute": 40,
+    "boss_base": 100,
+    "boss_per_health": 0.2,
+    "boss_min_members": 2
+  },
+  "aura_interval_seconds": 4,
+  "levels": [
+    { "level": 2,  "xp": 150,  "perks": [ { "type": "aura", "effect": "minecraft:speed", "amplifier": 0, "radius": 16 } ] },
+    { "level": 3,  "xp": 400,  "perks": [ { "type": "party_xp_bonus", "amount": 0.1 } ] },
+    { "level": 4,  "xp": 800,  "perks": [ { "type": "xp_bonus", "amount": 0.1, "radius": 32 } ] },
+    { "level": 5,  "xp": 1400, "perks": [ { "type": "boss_loot_bonus", "amount": 0.15 } ] },
+    { "level": 6,  "xp": 2200, "perks": [ { "type": "aura", "effect": "minecraft:regeneration", "amplifier": 0, "radius": 16 } ] },
+    { "level": 7,  "xp": 3300, "perks": [ { "type": "max_size_bonus", "amount": 1 } ] },
+    { "level": 8,  "xp": 4700, "perks": [ { "type": "party_xp_bonus", "amount": 0.1 } ] },
+    { "level": 9,  "xp": 6500, "perks": [ { "type": "boss_loot_bonus", "amount": 0.15 } ] },
+    { "level": 10, "xp": 9000, "perks": [ { "type": "aura", "effect": "minecraft:resistance", "amplifier": 0, "radius": 16 },
+                                          { "type": "xp_bonus", "amount": 0.1, "radius": 32 } ] }
+  ]
+}

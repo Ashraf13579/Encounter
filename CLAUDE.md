@@ -18,8 +18,9 @@ through optional bridges later. Plan: `docs/MINDMAP.md` and the brain map (https
 
 ## Commands
 - `./gradlew compileJava test` unit tests; `./gradlew runGameTestServer` GameTests; `./gradlew runClient` / `runServer`.
-- In game (op): `/encounter list | errors | spawn | place | spawners | respawn | unplace | reset | kill`, `/encounter faction ...`; everyone: `/party ...`, `/encounter faction show`.
-- Real-client harness: `./gradlew runClient -I tools/shots.init.gradle -DencounterScenes=<all|bosses|abilities|aim|models|alignment> --console=plain`.
+- In game (op): `/encounter list | errors | spawn | place | spawners | respawn | unplace | reset | kill`, `/encounter faction ...`; everyone: `/party ...` (`/party` alone or key O opens the party screen), `/encounter faction show`.
+- Real-client harness: `./gradlew runClient -I tools/shots.init.gradle -DencounterScenes=<all|bosses|abilities|aim|models|alignment|party> --console=plain`.
+- Two real players: `python tools/mp_pair.py` (prints a PASS/FAIL summary; nothing else may run Gradle at the same time).
 
 ## Decisions
 - D1 (18 Dec 2026): name Encounter, mod id `encounter`, package `com.ashraf.encounter`.
@@ -27,4 +28,5 @@ through optional bridges later. Plan: `docs/MINDMAP.md` and the brain map (https
 - D3: both model types: `vanilla` (scaled humanoid, no files) and `geckolib` (geo, texture, animation files), chosen per boss in JSON.
 - D4: GeckoLib is a required dependency (WMD and Fantasia already need it).
 - D5 to D11 (0.2, decided by Claude as coordinator, reasons in `docs/VERSION_0.2.md`): fight events on the NeoForge bus; parties saved with the world, max 6; friendly fire off in parties; boss scaling +50% health per extra player locked at fight start; participants = damage dealers plus nearby party; data-driven alignment factions with point rules and tiers; every version ends with tests, a real-client run and an independent review.
-- Roadmap from 0.2 on: `docs/VERSION_0.2.md` (0.3 quests, 0.4 PvP, 0.5 and 0.6 editors, 0.7 content, 0.8 integrations).
+- D12 to D25 (0.3, party screen, party XP and perks; D17 to D25 decided while building): `docs/VERSION_0.3.md`. D12: Fantasia is independent of Encounter; never depend on or reference Fantasia code.
+- Roadmap: `docs/VERSION_0.3.md` (0.4 quests, 0.5 PvP, 0.6 and 0.7 editors, 0.8 flagship bosses, 0.9 polish); the older table is in `docs/VERSION_0.2.md`.

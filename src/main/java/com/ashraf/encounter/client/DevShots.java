@@ -46,7 +46,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 /**
  * DEV ONLY. Active with {@code -Dencounter.shots=true} (see tools/shots.init.gradle). It creates a flat world and then, depending on
- * {@code -Dencounter.scenes} ({@code all}, {@code bosses}, {@code abilities}, {@code aim}, {@code models} or {@code alignment}):
+ * {@code -Dencounter.scenes} ({@code all}, {@code bosses}, {@code abilities}, {@code aim}, {@code models}, {@code alignment} or {@code party}):
  * <ul>
  * <li>bosses: spawns the sample bosses, pushes the warden through its phases and saves screenshots with hitboxes shown;</li>
  * <li>abilities: the ability lab. It forces each of the 13 abilities on a lab boss, one at a time, photographs the warning, the hit
@@ -135,6 +135,7 @@ final class DevShots {
         if (SCENES.equals("all") || SCENES.equals("aim")) t = aimLab(mc, t);
         if (SCENES.equals("all") || SCENES.equals("models")) t = modelLab(mc, t);
         if (SCENES.equals("all") || SCENES.equals("alignment")) t = alignmentLab(mc, t);
+        if (SCENES.equals("all") || SCENES.equals("party")) t = DevPartyLab.run(mc, t);   // 0.3: the party screen (DevPartyLab)
         at(t + 10, () -> {
             Encounter.LOG.info("[Shots] done, quitting");
             mc.stop();
@@ -354,7 +355,7 @@ final class DevShots {
     }
 
     /** Removes everything except players (the flat world makes a few slimes, and scenes leave bosses, minions and shots behind). */
-    private static void clearWorld(ServerLevel level) {
+    static void clearWorld(ServerLevel level) {
         List<Entity> gone = new ArrayList<>();
         for (Entity e : level.getAllEntities()) if (e != null && !(e instanceof ServerPlayer)) gone.add(e);
         gone.forEach(Entity::discard);
@@ -699,12 +700,12 @@ final class DevShots {
         mc.setCameraEntity(camera);
     }
 
-    private static void unlook(Minecraft mc) {
+    static void unlook(Minecraft mc) {
         mc.setCameraEntity(mc.player);
         mc.options.setCameraType(CameraType.FIRST_PERSON);
     }
 
-    private static void server(Minecraft mc, BiConsumer<ServerLevel, ServerPlayer> action) {
+    static void server(Minecraft mc, BiConsumer<ServerLevel, ServerPlayer> action) {
         IntegratedServer server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;
         var uuid = mc.player.getUUID();
@@ -714,12 +715,12 @@ final class DevShots {
         });
     }
 
-    private static void shot(Minecraft mc, String name) {
+    static void shot(Minecraft mc, String name) {
         String file = "encounter_" + name + ".png";
         Screenshot.grab(mc.gameDirectory, file, mc.getMainRenderTarget(), msg -> Encounter.LOG.info("[Shots] shot {}: {}", file, msg.getString()));
     }
 
-    private static void at(int tick, Runnable action) {
+    static void at(int tick, Runnable action) {
         int i = next;
         while (i < STEPS.size() && STEPS.get(i).tick <= tick) i++;
         STEPS.add(i, new Step(tick, action));
