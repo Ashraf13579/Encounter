@@ -35,6 +35,9 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.entity.PartEntity;
+import com.ashraf.encounter.boss.anim.AnimClock;
+import com.ashraf.encounter.boss.climb.BossClimb;
+import net.minecraft.world.entity.LivingEntity;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
@@ -54,6 +57,17 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     private static final EntityDataAccessor<Integer> PHASE = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> BODY_PICKABLE = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<String> PARTS = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.STRING);
+    /** 0.4: the action clip the server plays ({@link AnimClock#encode}), the base loop names and walk speed, the body size. */
+    private static final EntityDataAccessor<String> ACTION = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> ANIM_BASE = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Float> BODY_W = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> BODY_H = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.FLOAT);
+
+    /**
+     * Set by the client package: the length in ticks of a clip of this boss's GeckoLib model, or -1 when the model has no such clip
+     * (then it is skipped, never an error). On a dedicated server it is never called.
+     */
+    public static volatile java.util.function.ToDoubleBiFunction<BossEntity, String> clientClipTicks = (b, n) -> -1;
     private static final ResourceLocation BREAK_SLOW = Encounter.id("part_break_slow");
     private static final ResourceLocation PLAYER_SCALING = Encounter.id("player_scaling");
 
@@ -64,6 +78,13 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     private final double[] partHp = new double[BossDefinition.MAX_PARTS];
     private final Map<UUID, Float> damageBy = new HashMap<>();
     private final BossFight fight = new BossFight(this);
+    private final BossAnimator animator = new BossAnimator(this);
+    private final BossClimb climb = new BossClimb(this);
+    private final BossFlight flight = new BossFlight(this);
+    private final net.minecraft.world.entity.ai.control.MoveControl groundMove;
+    private final net.minecraft.world.entity.ai.control.MoveControl flyMove;
+    /** Client: part centres in the boss's frame from the server's last pose message (null = use the synced layout offsets). */
+    private float[] clientPartLocal;
 
     private BossDefinition def;
     private BlockPos home;
@@ -74,6 +95,8 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         super(type, level);
         // The slots are made right after the boss so their ids follow its id on both sides (see setId).
         for (int i = 0; i < parts.length; i++) parts[i] = new BossPart(this, i);
+        this.groundMove = this.moveControl;
+        this.flyMove = new net.minecraft.world.entity.ai.control.FlyingMoveControl(this, 10, true);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -84,6 +107,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
                 .add(Attributes.FOLLOW_RANGE, 40.0)
                 .add(Attributes.ARMOR, 0.0)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
+                .add(Attributes.FLYING_SPEED, 0.5)
                 .add(Attributes.SCALE, 1.0);
     }
 
@@ -96,6 +120,25 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         builder.define(PHASE, 0);
         builder.define(PARTS, "");
         builder.define(BODY_PICKABLE, true);
+        builder.define(ACTION, "");
+        builder.define(ANIM_BASE, "idle|walk|0");
+        builder.define(BODY_W, 0F);
+        builder.define(BODY_H, 0F);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (BODY_W.equals(key) || BODY_H.equals(key)) refreshDimensions();
+    }
+
+    /** The JSON {@code body} size (world blocks) when set; Minecraft multiplies the default box by the scale, so it is divided here. */
+    @Override
+    protected net.minecraft.world.entity.EntityDimensions getDefaultDimensions(net.minecraft.world.entity.Pose pose) {
+        float w = entityData.get(BODY_W), h = entityData.get(BODY_H);
+        if (w <= 0.05F || h <= 0.05F) return super.getDefaultDimensions(pose);
+        float s = Math.max(0.01F, getScale());
+        return net.minecraft.world.entity.EntityDimensions.scalable(w / s, h / s).withEyeHeight(h / s * 0.85F);
     }
 
     @Override
@@ -125,6 +168,9 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         entityData.set(MODEL_ID, d.model().id());
         entityData.set(PARTS, PartLayout.format(d.parts()));
         entityData.set(BODY_PICKABLE, d.bodyHittable());
+        entityData.set(ANIM_BASE, d.animations().idle() + "|" + d.animations().walk() + "|" + d.animations().walkSpeed());
+        entityData.set(BODY_W, d.body().set() ? d.body().width() : 0F);
+        entityData.set(BODY_H, d.body().set() ? d.body().height() : 0F);
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(d.health());
         getAttribute(Attributes.ARMOR).setBaseValue(d.armor());
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(d.speed());
@@ -138,6 +184,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         applyBar(d.bar().color());
         this.xpReward = d.loot().xp();
         resetParts();
+        refreshDimensions();
         setPersistenceRequired();
         return true;
     }
@@ -151,6 +198,27 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     }
 
     public BossFight fight() { return fight; }
+    public BossAnimator animator() { return animator; }
+    public BossClimb climb() { return climb; }
+    public BossFlight flight() { return flight; }
+
+    /** The synced base loop names and walk speed: {@code idle|walk|walk_speed}. */
+    String animBase() { return entityData.get(ANIM_BASE); }
+
+    /** Server: the new action string for clients. */
+    void syncAction(String encoded) { entityData.set(ACTION, encoded); }
+
+    /** The synced action (both sides). */
+    public AnimClock.Action action() { return AnimClock.decode(entityData.get(ACTION)); }
+
+    /** Swaps between the ground and the flying move control (D47). */
+    void useFlyingControl(boolean fly) { this.moveControl = fly ? flyMove : groundMove; }
+
+    /** Client: the server's pose for this tick (parts on bones, grips and who holds them). */
+    public void acceptPose(float[] partLocal, float[] grips, int[] owners) {
+        this.clientPartLocal = partLocal == null || partLocal.length == 0 ? null : partLocal;
+        climb.acceptClient(grips, owners);
+    }
 
     /** The boss definition id this boss was made from, e.g. {@code encounter:test_warden} (empty if none). */
     public String definitionId() { return entityData.get(DEF_ID); }
@@ -209,12 +277,33 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         if (d == null || !(level() instanceof ServerLevel sl)) return;
         home();
         fight.tick(d, sl);
+        flight.tick(d);
     }
 
     @Override
     public void aiStep() {
         super.aiStep();
+        BossDefinition d = level().isClientSide ? null : definition();
+        if (d != null) {
+            double dx = getX() - xo, dz = getZ() - zo;
+            animator.tick(d, Math.sqrt(dx * dx + dz * dz) * 20.0);
+            climb.tick();
+            if (animator.partLocal() != null || animator.gripLocal() != null)
+                BossNet.sendPose(this, animator.partLocal(), animator.gripLocal(), animator.gripLocal() == null ? null : climb.owners());
+        }
         updateParts();
+    }
+
+    /** A flying boss does not lose speed to the air the way a jumping mob does (vanilla's 0.02): see {@link BossFlight}. */
+    @Override
+    protected float getFlyingSpeed() {
+        return flight.flying() ? getSpeed() * 0.06F : super.getFlyingSpeed();
+    }
+
+    @Override
+    public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+        BossDefinition d = definition();
+        return (d == null || !d.movement().flies()) && super.causeFallDamage(distance, multiplier, source);
     }
 
     // ---- hitbox parts ----
@@ -244,11 +333,14 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
             }
         }
         List<PartLayout.Box> boxes = PartLayout.parse(layout);
+        float[] local = level().isClientSide ? clientPartLocal : animator.partLocal();   // parts on bones: the server's pose (D32)
         for (int i = 0; i < boxes.size() && i < parts.length; i++) {
             PartLayout.Box b = boxes.get(i);
-            float[] r = PartLayout.rotate(b.x(), b.z(), yBodyRot);
+            boolean posed = local != null && i * 3 + 2 < local.length;
+            float x = posed ? local[i * 3] : b.x(), y = posed ? local[i * 3 + 1] : b.y(), z = posed ? local[i * 3 + 2] : b.z();
+            float[] r = PartLayout.rotate(x, z, yBodyRot);
             parts[i].setOldPosAndRot();
-            parts[i].setPos(getX() + r[0], getY() + b.y() - parts[i].getBbHeight() / 2, getZ() + r[1]);   // offset is the box centre
+            parts[i].setPos(getX() + r[0], getY() + y - parts[i].getBbHeight() / 2, getZ() + r[1]);   // offset is the box centre
         }
     }
 
@@ -257,6 +349,10 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         BossDefinition d = definition();
         if (d == null || part.slot >= d.parts().size()) return false;
         PartDef pd = d.parts().get(part.slot);
+        if (pd.climbOnly() && !(source.getEntity() instanceof Player p && p.getVehicle() == this)) {   // D44: reachable only while climbing
+            if (level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.SMOKE, part.getX(), part.getY() + part.getBbHeight() / 2, part.getZ(), 4, 0.2, 0.2, 0.2, 0.01);
+            return false;
+        }
         boolean open = pd.exposedIn().isEmpty() || pd.exposedIn().contains(phaseId());
         double mult = !open ? pd.closedMultiplier() : broken[part.slot] ? pd.brokenMultiplier() : pd.multiplier();
         if (open && pd.hp() > 0 && !broken[part.slot]) {
@@ -365,10 +461,13 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     }
 
     private boolean doHurt(DamageSource source, float amount) {
+        if (fight.invulnerableTicks() > 0 && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;   // phase enter (D42)
         if (fight.shieldTicks() > 0) amount *= (float) (1.0 - fight.shieldReduction());
         if (amount <= 0) return false;
         if (source.getEntity() instanceof ServerPlayer p) damageBy.merge(p.getUUID(), amount, Float::sum);
-        return super.hurt(source, amount);
+        boolean hurt = super.hurt(source, amount);
+        if (hurt && isAlive()) animator.hit();
+        return hurt;
     }
 
     // ---- death and loot ----
@@ -379,9 +478,57 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         super.die(source);
         if (!(level() instanceof ServerLevel sl)) return;
         if (!wasAlive || !dead) return;   // another mod cancelled the death: no Defeated event, no respawn clock (review C25)
+        climb.releaseAll();
+        animator.death();   // D40: the death clip plays before the body goes (tickDeath)
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new com.ashraf.encounter.core.events.BossFightEvent.Defeated(this, participants(sl)));
         if (spawnerId != null) BossSpawners.get(sl.getServer()).onBossGone(sl.getServer(), spawnerId);
     }
+
+    /** The body stays while the death clip plays ({@link BossAnimator#deathTicks}), not vanilla's fixed second. */
+    @Override
+    protected void tickDeath() {
+        deathTime++;
+        if (deathTime >= animator.deathTicks() && !level().isClientSide() && !isRemoved()) {
+            level().broadcastEntityEvent(this, (byte) 60);
+            remove(RemovalReason.KILLED);
+        }
+    }
+
+    // ---- climbing (D31, D44): climbers ride the boss, each at a grip ----
+
+    @Override
+    protected boolean canAddPassenger(net.minecraft.world.entity.Entity passenger) {
+        return false;   // only Climbing puts players on (it forces the ride after its own checks)
+    }
+
+    @Override
+    protected void positionRider(net.minecraft.world.entity.Entity passenger, MoveFunction callback) {
+        int g = climb.gripOf(passenger);
+        BossDefinition d = definition();
+        double hang = d != null ? d.climb().hang() : 1.5;
+        net.minecraft.world.phys.Vec3 at = g < 0 ? null : climb.hangPosition(g, level().isClientSide ? 1.5 : hang);
+        if (at == null) {
+            super.positionRider(passenger, callback);
+            return;
+        }
+        callback.accept(passenger, at.x, at.y, at.z);
+    }
+
+    /** Letting go drops the climber where they hang, not on top of the boss (vanilla's dismount spot). */
+    @Override
+    public net.minecraft.world.phys.Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        return passenger.position();
+    }
+
+    @Override
+    protected void removePassenger(net.minecraft.world.entity.Entity passenger) {
+        super.removePassenger(passenger);
+        if (!level().isClientSide && passenger instanceof ServerPlayer sp) com.ashraf.encounter.boss.climb.Climbing.onLeft(this, sp);
+    }
+
+    /** The vehicle health bar would show the boss's hundreds of hearts in place of the climber's food bar. */
+    @Override
+    public boolean showVehicleHealth() { return false; }
 
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
@@ -471,11 +618,16 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
 
     // ---- GeckoLib ----
 
+    /**
+     * One controller (D40). The server's action (windup, release, hit, phase enter, death) plays over the base loop; a windup is sped up
+     * or slowed down to last its telegraph; a clip the model lacks is skipped. The base loop is idle or walk, and the walk plays at the
+     * boss's real ground speed over {@code walk_speed} so the feet do not slide.
+     */
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "move", 4, state ->
-                state.setAndContinue(state.isMoving() ? RawAnimation.begin().thenLoop("walk") : RawAnimation.begin().thenLoop("idle"))));
+        controllers.add(new AnimationController<>(this, "main", 4, animator::animate));
     }
+
 
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() { return geoCache; }

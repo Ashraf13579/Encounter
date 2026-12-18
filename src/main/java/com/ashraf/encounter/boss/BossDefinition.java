@@ -1,7 +1,10 @@
 package com.ashraf.encounter.boss;
 
+import com.ashraf.encounter.boss.climb.ClimbDef;
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.HashSet;
 import java.util.List;
@@ -13,34 +16,71 @@ import java.util.stream.Collectors;
  * {@code body_hittable} false makes the main body box invisible to crosshairs and arrows, so only the hitbox parts can be aimed at
  * (needed when weak points sit inside the body: the body box is bigger and would always be hit first). Area damage, commands and
  * explosions still hurt the boss.
+ *
+ * <p>0.4 (D40 to D47): {@code animations} (the boss's own clips), {@code body} (collision box), {@code movement} (walk or fly) and
+ * {@code climb} (grips and stamina). The JSON stays flat; the codec is two halves joined with {@code Codec.mapPair} (DFU allows 16
+ * fields per record codec), the same way {@link AbilityDef} does it, so every older boss file still loads.
  */
 public record BossDefinition(String name, double health, double armor, double speed, double attackDamage,
                              double followRange, double bodyMultiplier, boolean bodyHittable, ModelDef model, BarDef bar, List<PartDef> parts,
-                             ResetDef reset, RespawnDef respawn, LootDef loot, ScalingDef scaling, List<PhaseDef> phases) {
+                             ResetDef reset, RespawnDef respawn, LootDef loot, ScalingDef scaling, List<PhaseDef> phases,
+                             AnimationsDef animations, BodyDef body, MovementDef movement, ClimbDef climb) {
 
-    // NOTE: this record codec now has 16 fields, DFU's limit. The next top-level field needs the mapPair split used by AbilityDef.
+    /** The 16 fields up to 0.3, unchanged. */
+    private record Main(String name, double health, double armor, double speed, double attackDamage,
+                        double followRange, double bodyMultiplier, boolean bodyHittable, ModelDef model, BarDef bar, List<PartDef> parts,
+                        ResetDef reset, RespawnDef respawn, LootDef loot, ScalingDef scaling, List<PhaseDef> phases) {}
+
+    /** 0.4 and later: new top-level fields go here. */
+    private record Tech(AnimationsDef animations, BodyDef body, MovementDef movement, ClimbDef climb) {}
+
+    /** The pre-0.4 constructor, for code and tests: every 0.4 field at its default. */
+    public BossDefinition(String name, double health, double armor, double speed, double attackDamage,
+                          double followRange, double bodyMultiplier, boolean bodyHittable, ModelDef model, BarDef bar, List<PartDef> parts,
+                          ResetDef reset, RespawnDef respawn, LootDef loot, ScalingDef scaling, List<PhaseDef> phases) {
+        this(name, health, armor, speed, attackDamage, followRange, bodyMultiplier, bodyHittable, model, bar, parts, reset, respawn, loot, scaling, phases,
+                AnimationsDef.DEFAULT, BodyDef.DEFAULT, MovementDef.DEFAULT, ClimbDef.NONE);
+    }
 
     /** Hitbox slots per boss: the entity reserves this many part ids when it is created, on both sides. */
     public static final int MAX_PARTS = 12;
 
-    public static final Codec<BossDefinition> CODEC = RecordCodecBuilder.<BossDefinition>create(i -> i.group(
-            Codec.STRING.fieldOf("name").forGetter(BossDefinition::name),
-            Codec.doubleRange(1, 1_000_000).fieldOf("health").forGetter(BossDefinition::health),
-            Codec.doubleRange(0, 30).optionalFieldOf("armor", 0.0).forGetter(BossDefinition::armor),
-            Codec.doubleRange(0.05, 1.5).optionalFieldOf("speed", 0.28).forGetter(BossDefinition::speed),
-            Codec.doubleRange(0, 1000).optionalFieldOf("attack_damage", 8.0).forGetter(BossDefinition::attackDamage),
-            Codec.doubleRange(8, 128).optionalFieldOf("follow_range", 40.0).forGetter(BossDefinition::followRange),
-            Codec.doubleRange(0, 100).optionalFieldOf("body_multiplier", 1.0).forGetter(BossDefinition::bodyMultiplier),
-            Codec.BOOL.optionalFieldOf("body_hittable", true).forGetter(BossDefinition::bodyHittable),
-            ModelDef.CODEC.optionalFieldOf("model", ModelDef.DEFAULT).forGetter(BossDefinition::model),
-            BarDef.CODEC.optionalFieldOf("bar", BarDef.DEFAULT).forGetter(BossDefinition::bar),
-            PartDef.CODEC.listOf().optionalFieldOf("parts", List.of()).forGetter(BossDefinition::parts),
-            ResetDef.CODEC.optionalFieldOf("reset", ResetDef.DEFAULT).forGetter(BossDefinition::reset),
-            RespawnDef.CODEC.optionalFieldOf("respawn", RespawnDef.NEVER).forGetter(BossDefinition::respawn),
-            LootDef.CODEC.optionalFieldOf("loot", LootDef.NONE).forGetter(BossDefinition::loot),
-            ScalingDef.CODEC.optionalFieldOf("scaling", ScalingDef.DEFAULT).forGetter(BossDefinition::scaling),
-            PhaseDef.CODEC.listOf().fieldOf("phases").forGetter(BossDefinition::phases)
-    ).apply(i, BossDefinition::new)).validate(BossDefinition::check);
+    private static final MapCodec<Main> MAIN = RecordCodecBuilder.mapCodec(i -> i.group(
+            Codec.STRING.fieldOf("name").forGetter(Main::name),
+            Codec.doubleRange(1, 1_000_000).fieldOf("health").forGetter(Main::health),
+            Codec.doubleRange(0, 30).optionalFieldOf("armor", 0.0).forGetter(Main::armor),
+            Codec.doubleRange(0.05, 1.5).optionalFieldOf("speed", 0.28).forGetter(Main::speed),
+            Codec.doubleRange(0, 1000).optionalFieldOf("attack_damage", 8.0).forGetter(Main::attackDamage),
+            Codec.doubleRange(8, 128).optionalFieldOf("follow_range", 40.0).forGetter(Main::followRange),
+            Codec.doubleRange(0, 100).optionalFieldOf("body_multiplier", 1.0).forGetter(Main::bodyMultiplier),
+            Codec.BOOL.optionalFieldOf("body_hittable", true).forGetter(Main::bodyHittable),
+            ModelDef.CODEC.optionalFieldOf("model", ModelDef.DEFAULT).forGetter(Main::model),
+            BarDef.CODEC.optionalFieldOf("bar", BarDef.DEFAULT).forGetter(Main::bar),
+            PartDef.CODEC.listOf().optionalFieldOf("parts", List.of()).forGetter(Main::parts),
+            ResetDef.CODEC.optionalFieldOf("reset", ResetDef.DEFAULT).forGetter(Main::reset),
+            RespawnDef.CODEC.optionalFieldOf("respawn", RespawnDef.NEVER).forGetter(Main::respawn),
+            LootDef.CODEC.optionalFieldOf("loot", LootDef.NONE).forGetter(Main::loot),
+            ScalingDef.CODEC.optionalFieldOf("scaling", ScalingDef.DEFAULT).forGetter(Main::scaling),
+            PhaseDef.CODEC.listOf().fieldOf("phases").forGetter(Main::phases)
+    ).apply(i, Main::new));
+
+    private static final MapCodec<Tech> TECH = RecordCodecBuilder.mapCodec(i -> i.group(
+            AnimationsDef.CODEC.optionalFieldOf("animations", AnimationsDef.DEFAULT).forGetter(Tech::animations),
+            BodyDef.CODEC.optionalFieldOf("body", BodyDef.DEFAULT).forGetter(Tech::body),
+            MovementDef.CODEC.optionalFieldOf("movement", MovementDef.DEFAULT).forGetter(Tech::movement),
+            ClimbDef.CODEC.optionalFieldOf("climb", ClimbDef.NONE).forGetter(Tech::climb)
+    ).apply(i, Tech::new));
+
+    public static final Codec<BossDefinition> CODEC = Codec.mapPair(MAIN, TECH).codec().xmap(
+            p -> {
+                Main m = p.getFirst();
+                Tech t = p.getSecond();
+                return new BossDefinition(m.name, m.health, m.armor, m.speed, m.attackDamage, m.followRange, m.bodyMultiplier, m.bodyHittable,
+                        m.model, m.bar, m.parts, m.reset, m.respawn, m.loot, m.scaling, m.phases, t.animations, t.body, t.movement, t.climb);
+            },
+            d -> Pair.of(new Main(d.name, d.health, d.armor, d.speed, d.attackDamage, d.followRange, d.bodyMultiplier, d.bodyHittable,
+                    d.model, d.bar, d.parts, d.reset, d.respawn, d.loot, d.scaling, d.phases), new Tech(d.animations, d.body, d.movement, d.climb))
+    ).validate(BossDefinition::check);
 
     private static DataResult<BossDefinition> check(BossDefinition d) {
         if (d.phases().isEmpty()) return DataResult.error(() -> "a boss needs at least one phase");
@@ -57,8 +97,24 @@ public record BossDefinition(String name, double health, double armor, double sp
             if (!seen.add(p.id())) return DataResult.error(() -> "two parts share the id " + p.id());
             for (String ph : p.exposedIn())
                 if (!phaseIds.contains(ph)) return DataResult.error(() -> "part " + p.id() + " is exposed_in unknown phase " + ph);
+            if (p.climbOnly() && !d.climb().any())
+                return DataResult.error(() -> "part " + p.id() + " is climb_only but the boss has no climb points");
         }
+        for (String ph : d.movement().landIn())
+            if (!phaseIds.contains(ph)) return DataResult.error(() -> "movement land_in names unknown phase " + ph);
         return DataResult.success(d);
+    }
+
+    /** The server rig id: {@code animations.rig}, else the model id. */
+    public String rigId() {
+        return animations.rig().isEmpty() ? model.id() : animations.rig();
+    }
+
+    /** True when any part or grip follows a bone, so the server must pose the rig every tick and send the result to clients. */
+    public boolean usesBones() {
+        for (PartDef p : parts) if (!p.bone().isEmpty()) return true;
+        for (var g : climb.points()) if (!g.bone().isEmpty()) return true;
+        return false;
     }
 
     public List<Double> thresholds() {

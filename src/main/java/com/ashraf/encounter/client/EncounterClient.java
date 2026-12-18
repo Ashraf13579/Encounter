@@ -17,6 +17,7 @@ public final class EncounterClient {
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
         ClientParty.setup();   // party screen: key, snapshots from the server (0.3, D13)
+        ClientBossTech.setup();   // boss clips, poses, climbing input and stamina bar (0.4)
         if (DevShots.ENABLED) DevShots.register();   // dev only: -Dencounter.shots=true
         if (DevMpPair.ENABLED) DevMpPair.register();   // dev only: -Dencounter.mp=host|guest (tools/mp_pair.py)
     }
@@ -24,6 +25,16 @@ public final class EncounterClient {
     @SubscribeEvent
     public static void keys(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent event) {
         ClientParty.registerKeys(event);
+    }
+
+    @SubscribeEvent
+    public static void guiLayers(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
+        ClientBossTech.layers(event);
+    }
+
+    @SubscribeEvent
+    public static void reloadListeners(net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent event) {
+        ClientBossTech.reloadListeners(event);
     }
 
     @SubscribeEvent

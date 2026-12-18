@@ -1,0 +1,71 @@
+{
+  "name": "Test Knight-King",
+  "health": 400,
+  "armor": 6,
+  "speed": 0.24,
+  "attack_damage": 10,
+  "body_hittable": false,
+  "model": { "type": "geckolib", "id": "encounter:knight", "scale": 1.5 },
+  "body": { "width": 2.0, "height": 4.9 },
+  "animations": { "walk_speed": 3.0 },
+  "bar": { "color": "yellow", "style": "notched_10" },
+  "parts": [
+    { "id": "head", "bone": "head", "size": [1.2, 1.3], "offset": [0, 0.75, 0.05], "multiplier": 2.0 },
+    { "id": "crown", "bone": "head", "size": [0.9, 0.5], "offset": [0, 1.45, 0], "multiplier": 3.0, "climb_only": true,
+      "on_break_message": "The crown cracks!", "hp": 60, "broken_multiplier": 4.0 },
+    { "id": "torso", "bone": "torso", "size": [1.5, 1.4], "offset": [0, 0.8, -0.05], "multiplier": 1.0 },
+    { "id": "core", "bone": "core", "size": [0.6, 0.6], "offset": [0, 0, 0.3], "multiplier": 3.0, "exposed_in": ["shatter"], "closed_multiplier": 0.1 },
+    { "id": "hips", "bone": "hips", "size": [1.3, 0.9], "offset": [0, -0.4, 0.05], "multiplier": 1.0 },
+    { "id": "right_arm", "bone": "right_forearm", "size": [0.6, 0.9], "offset": [0, -0.35, 0], "multiplier": 0.8 },
+    { "id": "left_arm", "bone": "left_forearm", "size": [0.6, 0.9], "offset": [0, -0.35, 0], "multiplier": 0.8 },
+    { "id": "sword", "bone": "right_item", "size": [0.5, 0.5], "offset": [0, 0, 1.6], "multiplier": 0.3 },
+    { "id": "right_leg", "bone": "right_shin", "size": [0.6, 1.2], "offset": [0, -0.2, 0.05], "multiplier": 1.0 },
+    { "id": "left_leg", "bone": "left_shin", "size": [0.6, 1.2], "offset": [0, -0.2, 0.05], "multiplier": 1.0 }
+  ],
+  "climb": {
+    "stamina": 100, "drain": 8, "shake_drain": 4, "regen": 25, "min_grab": 20, "reach": 2.0, "hop": 4.0, "safe_fall": false,
+    "points": [
+      { "id": "back_low", "bone": "torso", "offset": [0, 0.35, -0.65] },
+      { "id": "back_high", "bone": "torso", "offset": [0, 1.2, -0.65] },
+      { "id": "right_shoulder", "bone": "right_arm", "offset": [-0.25, 0.4, -0.4] },
+      { "id": "left_shoulder", "bone": "left_arm", "offset": [0.25, 0.4, -0.4] },
+      { "id": "crown", "bone": "head", "offset": [0, 1.3, -0.55] }
+    ]
+  },
+  "reset": { "radius": 40, "grace_ticks": 200, "heal": true },
+  "loot": { "mode": "per_player", "xp": 300, "entries": [ { "item": "minecraft:gold_ingot", "min": 3, "max": 6, "chance": 1.0 } ] },
+  "phases": [
+    {
+      "id": "duel",
+      "hp_below": 100,
+      "ability_delay": 40,
+      "abilities": [
+        { "type": "aoe_circle", "animation": "slam", "radius": 4.5, "telegraph": 20, "damage": 9, "at_target": false, "weight": 20 },
+        { "type": "shake_off", "windup": "phase_enter", "telegraph": 30, "damage": 4, "speed": 1.1, "amount": 0.35, "weight": 10 }
+      ]
+    },
+    {
+      "id": "court",
+      "hp_below": 60,
+      "message": "The Knight-King calls his court!",
+      "bar_color": "red",
+      "enter_invulnerable": 32,
+      "abilities": [
+        { "type": "aoe_circle", "animation": "slam", "radius": 5.5, "telegraph": 18, "damage": 11, "at_target": true, "weight": 20 },
+        { "type": "summon", "mob": "minecraft:skeleton", "count": 2, "telegraph": 20, "max_uses": 2, "weight": 8 },
+        { "type": "shake_off", "windup": "phase_enter", "telegraph": 26, "damage": 6, "speed": 1.3, "amount": 0.4, "weight": 12 }
+      ]
+    },
+    {
+      "id": "shatter",
+      "hp_below": 25,
+      "message": "His armour shatters: the heart is open!",
+      "bar_color": "purple",
+      "enter_invulnerable": 32,
+      "abilities": [
+        { "type": "aoe_circle", "animation": "slam", "radius": 6, "telegraph": 16, "damage": 13, "at_target": true, "weight": 20 },
+        { "type": "shake_off", "windup": "phase_enter", "telegraph": 22, "damage": 8, "speed": 1.5, "amount": 0.5, "weight": 12 }
+      ]
+    }
+  ]
+}

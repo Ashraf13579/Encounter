@@ -39,6 +39,8 @@ public final class BossFight {
 
     private int shieldTicks;
     private double shieldReduction;
+    /** Phase-enter invulnerability (D42). */
+    private int invulnerableTicks;
 
     private boolean engaged;
     private int idleTicks;
@@ -53,6 +55,9 @@ public final class BossFight {
     public boolean engaged() { return engaged; }
     public int shieldTicks() { return shieldTicks; }
     public double shieldReduction() { return shieldReduction; }
+    public int invulnerableTicks() { return invulnerableTicks; }
+    /** The ability whose telegraph is running now, or null. */
+    public AbilityDef activeAbility() { return active; }
 
     /** Marks the fight as started; normally set when the boss gets a target with a player in range. */
     public void engage() {
@@ -117,6 +122,7 @@ public final class BossFight {
     }
 
     void tick(BossDefinition d, ServerLevel level) {
+        if (invulnerableTicks > 0) invulnerableTicks--;
         if (shieldTicks > 0) {
             shieldTicks--;
             if (shieldTicks % 10 == 0) level.sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANT, boss.getX(), boss.getY() + boss.getBbHeight() / 2, boss.getZ(), 6, 0.6, 0.8, 0.6, 0.3);
@@ -133,9 +139,14 @@ public final class BossFight {
     private void enterPhase(BossDefinition d, int phase) {
         int from = boss.phaseIndex();
         boss.setPhase(phase);
-        clearAbility();
-        abilityDelay = 20;
+        cutAbility();
         PhaseDef p = d.phases().get(phase);
+        // D42: the phase's enter clip (or the boss's phase_enter) plays, the boss cannot be hurt for enter_invulnerable ticks and starts
+        // no ability until both are over
+        String clip = !p.enterAnimation().isEmpty() ? p.enterAnimation() : phase > 0 ? d.animations().phaseEnter() : "";
+        boss.animator().play(clip, 0, false);
+        invulnerableTicks = p.enterInvulnerable();
+        abilityDelay = Math.max(20, p.enterInvulnerable());
         NeoForge.EVENT_BUS.post(new BossFightEvent.PhaseChange(boss, from, phase, p.id()));
         runOnEnter(p);
         boss.applyBar(p.barColor().isEmpty() ? d.bar().color() : p.barColor());
@@ -144,6 +155,15 @@ public final class BossFight {
                 sp.displayClientMessage(Component.literal(p.message()), true);
             }
         }
+    }
+
+    /** An ability is stopped before it lands (phase change, reset): its windup stops and a landed flyer may take off again. */
+    private void cutAbility() {
+        if (active != null) {
+            if (!active.windupClip().isEmpty()) boss.animator().stop();
+            boss.flight().abilityDone(0);
+        }
+        clearAbility();
     }
 
     private void clearAbility() {
@@ -160,6 +180,8 @@ public final class BossFight {
                 telegraphLeft--;
             } else {
                 type.execute(context);
+                boss.animator().release(active);
+                if (active.land()) boss.flight().abilityDone(boss.definition() == null ? 40 : boss.definition().movement().landTicks());
                 uses.merge(active, 1, Integer::sum);
                 abilityDelay = Math.max(active.cooldown(), phase.abilityDelay());
                 last = type;
@@ -181,6 +203,7 @@ public final class BossFight {
     /** Starts one ability now: the warning first, then the effect. Used by the loop, and by tests and tools to try an ability on its own. */
     public void force(AbilityDef def, LivingEntity target, ServerLevel level) {
         boss.setTarget(target);
+        cutAbility();
         begin(def, target, level);
     }
 
@@ -190,6 +213,8 @@ public final class BossFight {
         active = chosen;
         context = new AbilityContext(boss, level, chosen, anchor, dir);
         telegraphLeft = chosen.telegraph();
+        boss.animator().windup(chosen);   // D40: the windup lasts the telegraph
+        if (chosen.land()) boss.flight().landForAbility();
         if (!engaged) engage();
     }
 
@@ -260,7 +285,11 @@ public final class BossFight {
         if (r.heal()) boss.setHealth(boss.getMaxHealth());
         boss.setPhase(0);
         boss.applyBar(d.bar().color());
-        clearAbility();
+        cutAbility();
+        boss.animator().stop();
+        boss.climb().releaseAll();
+        boss.flight().reset();
+        invulnerableTicks = 0;
         dashTicks = 0;
         slamPending = false;
         shieldTicks = 0;

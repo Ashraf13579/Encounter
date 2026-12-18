@@ -17,24 +17,69 @@
     "body_hittable": { "type": "boolean", "default": true, "description": "false: crosshairs and arrows pass through the body, so only the parts can be aimed at." },
     "model": {
       "type": "object", "additionalProperties": false,
+      "properties": { "type": { "enum": ["vanilla", "geckolib"], "default": "vanilla" }, "id": { "type": "string", "description": "vanilla: a texture path such as minecraft:textures/entity/zombie/zombie.png. geckolib: a model id such as encounter:sample_geo (files geo/entity/<id>.geo.json, textures/entity/<id>.png, animations/entity/<id>.animation.json with animations idle and walk)." }, "scale": { "type": "number", "minimum": 0.1, "maximum": 16, "default": 1 } }
+    },
+    "body": {
+      "type": "object", "additionalProperties": false,
+      "description": "0.4: the boss's collision box in world blocks (does not grow with model.scale). Missing or 0: the old box, 0.6 x 1.95 times the scale. Set it to the model's real size.",
+      "properties": { "width": { "type": "number", "minimum": 0, "maximum": 16, "default": 0 }, "height": { "type": "number", "minimum": 0, "maximum": 32, "default": 0 } }
+    },
+    "animations": {
+      "type": "object", "additionalProperties": false,
+      "description": "0.4: the boss's own GeckoLib clips (names of the Blender rig contract). A clip the model lacks is skipped.",
+      "properties": { "idle": { "type": "string", "default": "idle" }, "walk": { "type": "string", "default": "walk" }, "hit": { "type": "string", "default": "hit", "description": "Plays when the boss is hurt and nothing else plays." }, "death": { "type": "string", "default": "death", "description": "Plays (held on its last frame) before the body disappears." }, "phase_enter": { "type": "string", "default": "phase_enter", "description": "Plays when a later phase starts, unless the phase names enter_animation." }, "walk_speed": { "type": "number", "minimum": 0, "maximum": 64, "default": 0, "description": "Blocks per second the walk clip covers at normal speed (the Blender gates print it). The walk then plays at the boss's real ground speed. 0 = always normal speed." }, "death_ticks": { "type": "integer", "minimum": 0, "maximum": 600, "default": 0, "description": "How long the body stays after death. 0 = the death clip's length (from the server rig), else 20." }, "rig": { "type": "string", "default": "", "description": "Server copy of the model: data/<ns>/encounter/rig/<path>.geo.json and .animation.json. Empty = model.id. Needed for parts and climb points on bones." } }
+    },
+    "movement": {
+      "type": "object", "additionalProperties": false,
+      "description": "0.4: walk (default) or fly.",
       "properties": {
-        "type": { "enum": ["vanilla", "geckolib"], "default": "vanilla" },
-        "id": { "type": "string", "description": "vanilla: a texture path such as minecraft:textures/entity/zombie/zombie.png. geckolib: a model id such as encounter:sample_geo (files geo/entity/<id>.geo.json, textures/entity/<id>.png, animations/entity/<id>.animation.json with animations idle and walk)." },
-        "scale": { "type": "number", "minimum": 0.1, "maximum": 16, "default": 1 }
+        "mode": { "enum": ["walk", "fly"], "default": "walk" },
+        "fly_height": { "type": "number", "minimum": 1, "maximum": 64, "default": 5, "description": "Hover height above the target (above home without one)." },
+        "fly_speed": { "type": "number", "minimum": 0.05, "maximum": 4, "default": 0.5, "description": "About 12 x this many blocks per second at full speed." },
+        "fly_distance": { "type": "number", "minimum": 0, "maximum": 64, "default": 5, "description": "How far back from the target it hovers." },
+        "land_in": { "type": "array", "items": { "type": "string" }, "description": "Phase ids in which it walks instead (lands)." },
+        "land_ticks": { "type": "integer", "minimum": 0, "maximum": 6000, "default": 40, "description": "After an ability with land: true lands, it stays down this long." }
+      }
+    },
+    "climb": {
+      "type": "object", "additionalProperties": false,
+      "description": "0.4: grips players can grab (jump, then press use), hop between (direction keys) and let go of (sneak). Stamina drains while holding.",
+      "properties": {
+        "points": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id"],
+            "properties": {
+              "id": { "type": "string", "description": "Unique within the boss." },
+              "bone": { "type": "string", "default": "", "description": "A bone of the rig the grip moves with. Empty: fixed to the boss." },
+              "offset": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0, 0, 0], "description": "[x, y, z] in world blocks, +z the boss's front, -x its right; from the bone's pivot, or from the feet without a bone." }
+            }
+          }
+        },
+        "stamina": { "type": "number", "minimum": 1, "maximum": 10000, "default": 100 },
+        "drain": { "type": "number", "minimum": 0, "maximum": 10000, "default": 10, "description": "Stamina per second while holding." },
+        "shake_drain": { "type": "number", "minimum": 1, "maximum": 100, "default": 4, "description": "Drain multiplier while the boss shakes (shake_off telegraph)." },
+        "regen": { "type": "number", "minimum": 0, "maximum": 10000, "default": 25, "description": "Stamina per second back on the ground." },
+        "min_grab": { "type": "number", "minimum": 0, "maximum": 10000, "default": 20, "description": "Stamina needed to grab. Not above stamina." },
+        "reach": { "type": "number", "minimum": 0.5, "maximum": 6, "default": 2, "description": "Blocks from the player's hands (feet + 1.5) to a grip." },
+        "hop": { "type": "number", "minimum": 0.5, "maximum": 16, "default": 4, "description": "Longest hop between grips." },
+        "hang": { "type": "number", "minimum": 0, "maximum": 3, "default": 1.5, "description": "How far below the grip the climber's feet hang." },
+        "safe_fall": { "type": "boolean", "default": false, "description": "true: no fall damage on the fall after letting go, falling or being thrown." }
       }
     },
     "bar": {
       "type": "object", "additionalProperties": false,
-      "properties": {
-        "color": { "enum": ["pink", "blue", "red", "green", "yellow", "purple", "white"], "default": "red" },
-        "style": { "enum": ["progress", "notched_6", "notched_10", "notched_12", "notched_20"], "default": "progress" }
-      }
+      "properties": { "color": { "enum": ["pink", "blue", "red", "green", "yellow", "purple", "white"], "default": "red" }, "style": { "enum": ["progress", "notched_6", "notched_10", "notched_12", "notched_20"], "default": "progress" } }
     },
     "parts": {
-      "type": "array", "maxItems": 12,
+      "type": "array",
+      "maxItems": 12,
       "description": "Hitbox parts. Nearest box along the crosshair wins, so do not let boxes overlap along the line of sight.",
       "items": {
-        "type": "object", "additionalProperties": false, "required": ["id", "size"],
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "size"],
         "properties": {
           "id": { "type": "string", "description": "Unique within the boss." },
           "size": { "type": "array", "items": { "type": "number", "minimum": 0.1, "maximum": 32 }, "minItems": 2, "maxItems": 2, "description": "[width, height] in blocks." },
@@ -46,38 +91,26 @@
           "closed_multiplier": { "type": "number", "minimum": 0, "maximum": 100, "default": 0.25, "description": "Used when the part is not exposed." },
           "on_break_command": { "type": "string", "description": "A command without a leading slash, run as the boss when the part breaks." },
           "on_break_message": { "type": "string" },
-          "break_slow": { "type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "Fraction of walking speed lost when the part breaks." }
+          "break_slow": { "type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "Fraction of walking speed lost when the part breaks." },
+          "bone": { "type": "string", "default": "", "description": "0.4: the part follows this bone of the rig as the boss animates; offset is then from the bone's pivot (rest pose) and turns with the bone." },
+          "climb_only": { "type": "boolean", "default": false, "description": "0.4: only a player climbing this boss can damage the part. Needs climb points." }
         }
       }
     },
     "scaling": {
       "type": "object", "additionalProperties": false,
       "description": "How the boss grows with the number of players near its home when the fight starts (locked until the fight ends).",
-      "properties": {
-        "health_per_player": { "type": "number", "minimum": 0, "maximum": 10, "default": 0.5, "description": "0.5 = +50% max health for every player after the first." },
-        "damage_per_player": { "type": "number", "minimum": 0, "maximum": 10, "default": 0, "description": "The same for all the boss's damage (melee and abilities)." },
-        "max_players": { "type": "integer", "minimum": 1, "maximum": 64, "default": 6, "description": "Players beyond this do not add more." }
-      }
+      "properties": { "health_per_player": { "type": "number", "minimum": 0, "maximum": 10, "default": 0.5, "description": "0.5 = +50% max health for every player after the first." }, "damage_per_player": { "type": "number", "minimum": 0, "maximum": 10, "default": 0, "description": "The same for all the boss's damage (melee and abilities)." }, "max_players": { "type": "integer", "minimum": 1, "maximum": 64, "default": 6, "description": "Players beyond this do not add more." } }
     },
     "reset": {
       "type": "object", "additionalProperties": false,
       "description": "When a fight is lost: no living player within radius of the boss's home for grace_ticks, or the boss is dragged 1.5 x radius away.",
-      "properties": {
-        "radius": { "type": "number", "minimum": 4, "maximum": 256, "default": 48 },
-        "grace_ticks": { "type": "integer", "minimum": 0, "maximum": 72000, "default": 200 },
-        "heal": { "type": "boolean", "default": true }
-      }
+      "properties": { "radius": { "type": "number", "minimum": 4, "maximum": 256, "default": 48 }, "grace_ticks": { "type": "integer", "minimum": 0, "maximum": 72000, "default": 200 }, "heal": { "type": "boolean", "default": true } }
     },
     "respawn": {
       "type": "object", "additionalProperties": false,
       "description": "Only for bosses made with /encounter place. Negative or missing cooldown_seconds: never comes back.",
-      "properties": {
-        "cooldown_seconds": { "type": "integer", "default": -1 },
-        "real_time": { "type": "boolean", "default": true, "description": "true: real seconds (counts while the server is off). false: game time." },
-        "min_players": { "type": "integer", "minimum": 0, "maximum": 64, "default": 0 },
-        "radius": { "type": "number", "minimum": 4, "maximum": 512, "default": 64 },
-        "time_of_day": { "enum": ["any", "day", "night"], "default": "any" }
-      }
+      "properties": { "cooldown_seconds": { "type": "integer", "default": -1 }, "real_time": { "type": "boolean", "default": true, "description": "true: real seconds (counts while the server is off). false: game time." }, "min_players": { "type": "integer", "minimum": 0, "maximum": 64, "default": 0 }, "radius": { "type": "number", "minimum": 4, "maximum": 512, "default": 64 }, "time_of_day": { "enum": ["any", "day", "night"], "default": "any" } }
     },
     "loot": {
       "type": "object", "additionalProperties": false,
@@ -88,22 +121,20 @@
         "entries": {
           "type": "array",
           "items": {
-            "type": "object", "additionalProperties": false, "required": ["item"],
-            "properties": {
-              "item": { "type": "string", "description": "An item id such as minecraft:diamond." },
-              "min": { "type": "integer", "minimum": 1, "maximum": 6400, "default": 1 },
-              "max": { "type": "integer", "minimum": 1, "maximum": 6400, "default": 1, "description": "Must be at least min." },
-              "chance": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 }
-            }
+            "type": "object", "additionalProperties": false,
+            "required": ["item"],
+            "properties": { "item": { "type": "string", "description": "An item id such as minecraft:diamond." }, "min": { "type": "integer", "minimum": 1, "maximum": 6400, "default": 1 }, "max": { "type": "integer", "minimum": 1, "maximum": 6400, "default": 1, "description": "Must be at least min." }, "chance": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 } }
           }
         }
       }
     },
     "phases": {
-      "type": "array", "minItems": 1,
+      "type": "array",
+      "minItems": 1,
       "description": "The first phase has hp_below 100. Later phases have strictly falling hp_below. A phase starts when health reaches that percent; a boss never goes back a phase.",
       "items": {
-        "type": "object", "additionalProperties": false, "required": ["id"],
+        "type": "object", "additionalProperties": false,
+        "required": ["id"],
         "properties": {
           "id": { "type": "string", "description": "Unique. Referenced by exposed_in." },
           "hp_below": { "type": "number", "minimum": 0, "maximum": 100, "default": 100 },
@@ -114,9 +145,10 @@
           "abilities": {
             "type": "array",
             "items": {
-              "type": "object", "additionalProperties": false, "required": ["type"],
+              "type": "object", "additionalProperties": false,
+              "required": ["type"],
               "properties": {
-                "type": { "enum": ["aoe_circle", "shockwave", "projectile", "beam", "pull", "dash", "leap", "teleport", "summon", "effect", "heal", "shield", "command"] },
+                "type": { "enum": ["aoe_circle", "shockwave", "projectile", "beam", "pull", "dash", "leap", "teleport", "summon", "effect", "heal", "shield", "command", "shake_off"] },
                 "cooldown": { "type": "integer", "minimum": 0, "maximum": 6000, "default": 60 },
                 "telegraph": { "type": "integer", "minimum": 0, "maximum": 200, "default": 12, "description": "Warning ticks before the effect lands." },
                 "weight": { "type": "integer", "minimum": 1, "maximum": 100, "default": 10, "description": "Chance of being picked relative to the others." },
@@ -133,26 +165,21 @@
                 "max_uses": { "type": "integer", "minimum": 0, "maximum": 1000, "default": 0, "description": "Above 0: the ability can run at most this many times in one fight (1 = once, for example a single heal). A lost fight resets the count. 0 = unlimited." },
                 "projectile": {
                   "type": "object", "additionalProperties": false,
-                  "properties": {
-                    "kind": { "enum": ["custom", "fireball"], "default": "custom" },
-                    "particle": { "type": "string", "default": "minecraft:flame", "description": "A particle id with no extra settings, e.g. minecraft:soul_fire_flame." },
-                    "lifetime": { "type": "integer", "minimum": 1, "maximum": 1200, "default": 100 },
-                    "gravity": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 },
-                    "homing": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 },
-                    "explode_radius": { "type": "number", "minimum": 0, "maximum": 16, "default": 0 }
-                  }
+                  "properties": { "kind": { "enum": ["custom", "fireball"], "default": "custom" }, "particle": { "type": "string", "default": "minecraft:flame", "description": "A particle id with no extra settings, e.g. minecraft:soul_fire_flame." }, "lifetime": { "type": "integer", "minimum": 1, "maximum": 1200, "default": 100 }, "gravity": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 }, "homing": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 }, "explode_radius": { "type": "number", "minimum": 0, "maximum": 16, "default": 0 } }
                 },
                 "effect": {
                   "type": "object", "additionalProperties": false,
-                  "properties": {
-                    "id": { "type": "string", "default": "minecraft:slowness" },
-                    "duration": { "type": "integer", "minimum": 1, "maximum": 72000, "default": 100 },
-                    "amplifier": { "type": "integer", "minimum": 0, "maximum": 255, "default": 0 }
-                  }
-                }
+                  "properties": { "id": { "type": "string", "default": "minecraft:slowness" }, "duration": { "type": "integer", "minimum": 1, "maximum": 72000, "default": 100 }, "amplifier": { "type": "integer", "minimum": 0, "maximum": 255, "default": 0 } }
+                },
+                "animation": { "type": "string", "default": "", "description": "0.4: clip pair <animation>_windup (played for the telegraph) and <animation>_release (when it lands)." },
+                "windup": { "type": "string", "default": "", "description": "0.4: the windup clip by name (wins over animation)." },
+                "release": { "type": "string", "default": "", "description": "0.4: the release clip by name (wins over animation)." },
+                "land": { "type": "boolean", "default": false, "description": "0.4: a flying boss lands for this ability (from its telegraph until movement.land_ticks after it lands)." }
               }
             }
-          }
+          },
+          "enter_animation": { "type": "string", "default": "", "description": "0.4: clip played when this phase starts. Empty: the boss's animations.phase_enter (the first phase plays none)." },
+          "enter_invulnerable": { "type": "integer", "minimum": 0, "maximum": 600, "default": 0, "description": "0.4: ticks after the phase starts in which the boss takes no damage and starts no ability." }
         }
       }
     }

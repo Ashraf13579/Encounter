@@ -10,8 +10,17 @@ import java.util.List;
  * {@code message} is shown to nearby players when the phase starts. {@code abilityDelay} is the ticks between abilities.
  * {@code barColor} (optional) changes the boss bar colour for this phase. {@code onEnter} commands run as the boss when the phase starts
  * (for the first phase: when the fight starts), e.g. a sound, a title, a particle burst or a summon.
+ * {@code enterAnimation} (0.4, D42): the clip played when this phase starts (empty = the boss's {@code animations.phase_enter}; the first
+ * phase plays none); {@code enterInvulnerable}: ticks the boss takes no damage and starts no ability after the phase starts.
  */
-public record PhaseDef(String id, double hpBelow, int abilityDelay, String message, String barColor, List<String> onEnter, List<AbilityDef> abilities) {
+public record PhaseDef(String id, double hpBelow, int abilityDelay, String message, String barColor, List<String> onEnter, List<AbilityDef> abilities,
+                       String enterAnimation, int enterInvulnerable) {
+
+    /** The pre-0.4 constructor. */
+    public PhaseDef(String id, double hpBelow, int abilityDelay, String message, String barColor, List<String> onEnter, List<AbilityDef> abilities) {
+        this(id, hpBelow, abilityDelay, message, barColor, onEnter, abilities, "", 0);
+    }
+
     public static final Codec<PhaseDef> CODEC = RecordCodecBuilder.<PhaseDef>create(i -> i.group(
             Codec.STRING.fieldOf("id").forGetter(PhaseDef::id),
             Codec.doubleRange(0, 100).optionalFieldOf("hp_below", 100.0).forGetter(PhaseDef::hpBelow),
@@ -19,7 +28,9 @@ public record PhaseDef(String id, double hpBelow, int abilityDelay, String messa
             Codec.STRING.optionalFieldOf("message", "").forGetter(PhaseDef::message),
             Codec.STRING.optionalFieldOf("bar_color", "").forGetter(PhaseDef::barColor),
             Codec.STRING.listOf().optionalFieldOf("on_enter", List.of()).forGetter(PhaseDef::onEnter),
-            AbilityDef.CODEC.listOf().optionalFieldOf("abilities", List.of()).forGetter(PhaseDef::abilities)
+            AbilityDef.CODEC.listOf().optionalFieldOf("abilities", List.of()).forGetter(PhaseDef::abilities),
+            Codec.STRING.optionalFieldOf("enter_animation", "").forGetter(PhaseDef::enterAnimation),
+            Codec.intRange(0, 600).optionalFieldOf("enter_invulnerable", 0).forGetter(PhaseDef::enterInvulnerable)
     ).apply(i, PhaseDef::new)).validate(p -> p.barColor().isEmpty() || BarDef.COLORS.contains(p.barColor())
             ? DataResult.success(p) : DataResult.error(() -> "phase " + p.id() + ": bar_color must be one of " + BarDef.COLORS));
 }

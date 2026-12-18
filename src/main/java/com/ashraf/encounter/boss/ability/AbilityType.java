@@ -279,6 +279,45 @@ public enum AbilityType {
     },
 
     /** Runs a command as the boss with permission 2. The hook for anything else (WMD, Fantasia, vanilla effects). */
+    /**
+     * 0.4 (D45): the boss shakes climbers off. During the telegraph it shakes (climbers lose stamina {@code shake_drain} times faster);
+     * when it lands, a climber holding jump (bracing) keeps the grip by paying {@code amount} of the full stamina bar, everyone else is
+     * thrown off: hurt for {@code damage}, flung outward at {@code speed}. Fall damage after the throw follows the boss's {@code climb.safe_fall}.
+     */
+    SHAKE_OFF("shake_off") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) {
+            c.boss().climb().shake(ticksLeft + 1);
+            if (ticksLeft == c.def().telegraph()) sound(c, SoundEvents.RAVAGER_ROAR, 1.0F, 1.2F);
+            if (ticksLeft % 3 == 0) {
+                BossEntity b = c.boss();
+                c.level().sendParticles(ParticleTypes.POOF, b.getX(), b.getY() + b.getBbHeight() * 0.6, b.getZ(), 6, b.getBbWidth() / 2, b.getBbHeight() / 3, b.getBbWidth() / 2, 0.02);
+            }
+        }
+
+        @Override public void execute(AbilityContext c) {
+            BossEntity b = c.boss();
+            var climb = b.definition() == null ? null : b.definition().climb();
+            if (climb == null) return;
+            for (net.minecraft.server.level.ServerPlayer sp : b.climb().climbers()) {
+                var st = com.ashraf.encounter.boss.climb.Climbing.state(sp, climb);
+                double left = com.ashraf.encounter.boss.climb.ClimbRules.shake(st.stamina, climb,
+                        com.ashraf.encounter.boss.climb.Climbing.bracing(sp), c.def().amount());
+                if (left >= 0) {
+                    st.stamina = left;
+                    sp.displayClientMessage(net.minecraft.network.chat.Component.literal("You held on!"), true);
+                    continue;
+                }
+                Vec3 out = sp.position().subtract(b.position()).multiply(1, 0, 1);
+                out = out.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, b.yBodyRot) : out.normalize();
+                hit(c, sp, c.def().damage());   // damage first, then the throw: the hurt knockback would eat the push (lesson of C15)
+                com.ashraf.encounter.boss.climb.Climbing.drop(sp, b, out.scale(c.def().speed()).add(0, 0.35 + 0.25 * c.def().speed(), 0));
+                sp.displayClientMessage(net.minecraft.network.chat.Component.literal("Thrown off!"), true);
+            }
+            c.level().sendParticles(ParticleTypes.EXPLOSION, b.getX(), b.getY() + b.getBbHeight() * 0.6, b.getZ(), 3, b.getBbWidth() / 2, b.getBbHeight() / 3, b.getBbWidth() / 2, 0);
+            sound(c, SoundEvents.RAVAGER_STUNNED, 1.0F, 0.8F);
+        }
+    },
+
     COMMAND("command") {
         @Override public void telegraph(AbilityContext c, int ticksLeft) {}
 

@@ -11,10 +11,12 @@ import java.util.List;
  * {@code broken_multiplier}, runs {@code on_break_command} (as the boss) and slows the boss by {@code break_slow} (0 to 1).
  * {@code exposed_in} lists phase ids where the part is open; in other phases it uses {@code closed_multiplier}. Empty = always open.
  * {@code size} is [width, height] and {@code offset} is [x, y, z] from the boss's feet to the CENTRE of the box, turning with the boss.
+ * {@code bone} (0.4, D32/D41): the part follows that bone of the rig as the boss animates; {@code offset} is then measured from the bone's
+ * pivot (rest pose) and turns with the bone. {@code climb_only} (D44): only a player climbing this boss can damage the part.
  */
 public record PartDef(String id, List<Double> size, List<Double> offset, double multiplier, double hp,
                       double brokenMultiplier, List<String> exposedIn, double closedMultiplier,
-                      String onBreakCommand, String onBreakMessage, double breakSlow) {
+                      String onBreakCommand, String onBreakMessage, double breakSlow, String bone, boolean climbOnly) {
 
     public static final Codec<PartDef> CODEC = RecordCodecBuilder.<PartDef>create(i -> i.group(
             Codec.STRING.fieldOf("id").forGetter(PartDef::id),
@@ -27,10 +29,18 @@ public record PartDef(String id, List<Double> size, List<Double> offset, double 
             Codec.doubleRange(0, 100).optionalFieldOf("closed_multiplier", 0.25).forGetter(PartDef::closedMultiplier),
             Codec.STRING.optionalFieldOf("on_break_command", "").forGetter(PartDef::onBreakCommand),
             Codec.STRING.optionalFieldOf("on_break_message", "").forGetter(PartDef::onBreakMessage),
-            Codec.doubleRange(0, 1).optionalFieldOf("break_slow", 0.0).forGetter(PartDef::breakSlow)
+            Codec.doubleRange(0, 1).optionalFieldOf("break_slow", 0.0).forGetter(PartDef::breakSlow),
+            Codec.STRING.optionalFieldOf("bone", "").forGetter(PartDef::bone),
+            Codec.BOOL.optionalFieldOf("climb_only", false).forGetter(PartDef::climbOnly)
     ).apply(i, PartDef::new)).validate(p -> p.size().size() != 2 ? DataResult.error(() -> "part " + p.id() + ": size needs [width, height]")
             : p.offset().size() != 3 ? DataResult.error(() -> "part " + p.id() + ": offset needs [x, y, z]")
             : DataResult.success(p));
+
+    /** The pre-0.4 constructor (no bone, not climb-only). */
+    public PartDef(String id, List<Double> size, List<Double> offset, double multiplier, double hp, double brokenMultiplier,
+                   List<String> exposedIn, double closedMultiplier, String onBreakCommand, String onBreakMessage, double breakSlow) {
+        this(id, size, offset, multiplier, hp, brokenMultiplier, exposedIn, closedMultiplier, onBreakCommand, onBreakMessage, breakSlow, "", false);
+    }
 
     public float width() { return size.get(0).floatValue(); }
     public float height() { return size.get(1).floatValue(); }

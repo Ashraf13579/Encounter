@@ -24,6 +24,9 @@ public final class Encounter {
         com.ashraf.encounter.core.EncounterConfig.register(container);
         EncounterEntities.register(modBus);
         BossRegistry.register();
+        com.ashraf.encounter.boss.anim.RigRegistry.register();   // server copies of boss rigs (0.4, D41)
+        com.ashraf.encounter.boss.BossNet.register(modBus);   // boss poses, climb HUD and grab (0.4)
+        com.ashraf.encounter.boss.climb.Climbing.register();   // climbing on bosses (0.4, D31, D44)
         com.ashraf.encounter.boss.BossSpawners.register();
         EncounterCommands.register();
         com.ashraf.encounter.party.Parties.register(modBus);   // parties, friendly fire (0.2, D6, D7); screen, XP, perks (0.3, D13 to D16)
