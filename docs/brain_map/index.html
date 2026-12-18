@@ -92,7 +92,7 @@ ol.qs li{background:var(--surface);border:1px solid var(--line);padding:12px 14p
 <body>
 <div class="wrap">
   <header>
-    <div class="eyebrow">NeoForge 1.21.1 · Java 21 · 0.1 and 0.2 built</div>
+    <div class="eyebrow">NeoForge 1.21.1 · Java 21 · 0.1 to 0.3 built</div>
     <h1>Encounter Mod <span>brain map</span></h1>
     <p class="lede">Working title. A shared encounter layer for map makers: data-driven boss fights, party PvE, new PvP, quests and lore, with GUI editors. WMD and Fantasia plug in through optional bridges.</p>
   </header>
@@ -124,7 +124,7 @@ ol.qs li{background:var(--surface);border:1px solid var(--line);padding:12px 14p
     <ol class="qs" id="qs"></ol>
   </section>
 
-  <div class="note"><strong>Sources.</strong> Updated after 0.2 (18 Dec 2026) from the project's CHANGE.md and docs/VERSION_0.2.md. Fantasia D122 (drop duels, add found spell books) is proposed, not approved.</div>
+  <div class="note"><strong>Sources.</strong> Updated after 0.3 (18 Dec 2026) from CHANGE.md and docs/VERSION_0.2.md to 0.4.md. Fantasia is independent of Encounter. Fantasia D122 (drop duels, add found spell books) is proposed, not approved.</div>
 </div>
 
 <script>
@@ -141,14 +141,14 @@ const BRANCHES = [
 const VERSIONS = [
   {v:'0.1', n:'Combat core',     d:'Done: JSON bosses, 13 abilities, hitboxes, reset, respawn, loot, models, hot reload, AI authoring'},
   {v:'0.2', n:'Parties + alignment', d:'Done: parties, scaling, shared kills, factions, fight events, two-player tests'},
-  {v:'0.3', n:'Quests',          d:'Quest JSON, objectives, quest board block, dialogue'},
-  {v:'0.4', n:'PvP',             d:'Arenas, team modes, boss-assisted PvP, alignment PvP rules'},
-  {v:'0.5', n:'Editors I',       d:'Boss editor GUI, test arena button, other mods\' mobs as models'},
-  {v:'0.6', n:'Editors II',      d:'Quest and dialogue editors, animation timeline and keyframes'},
-  {v:'0.7', n:'Content',         d:'Flagship bosses from the scripted Blender pipeline'},
-  {v:'0.8', n:'Integrations',    d:'WMD and Fantasia bridges'},
-  {v:'0.9', n:'Polish',          d:'Balance, performance, multiplayer rounds, docs'},
-  {v:'1.0', n:'Release',         d:'CurseForge and Modrinth'},
+  {v:'0.3', n:'Party II',        d:'Done: party screen (key O), party XP and levels 1-10, data-driven perks'},
+  {v:'0.4', n:'Boss tech',       d:'Climbing, hitboxes on bones, ability/phase/death animations, flying, boss music; Blender pipeline (done)'},
+  {v:'0.5', n:'First flagship',  d:'The biped knight-king, end to end, judged in game'},
+  {v:'0.6', n:'Quests',          d:'Quest JSON, objectives, quest board, dialogue, party quests give party XP'},
+  {v:'0.7', n:'Flagships 2 + 3', d:'Quadruped siege beast (climbing showcase), flyer'},
+  {v:'0.8', n:'PvP',             d:'Arenas, team modes, alignment PvP'},
+  {v:'0.9', n:'Editors',         d:'Boss editor GUI, quest/dialogue editors, animation timeline'},
+  {v:'1.0', n:'Release',         d:'Polish, balance, more bosses on the three rigs'},
   {v:'later', n:'Not scheduled', d:'Ideas with no version yet'}
 ];
 // [id, branch, version, status, title, note]
@@ -166,39 +166,43 @@ const IDEAS = [
  ['b6','boss','0.1','done','Hitbox parts and weak points','Up to 12 parts, breakable, phase-exposed, body_hittable; tested with a real crosshair.'],
  ['b7','boss','0.1','done','Wipe, reset, respawn','Lost fight resets; placed bosses return by rules.'],
  ['b9','boss','0.1','done','Command hook','Commands as abilities, on_enter and on part break.'],
- ['b10','boss','0.7','decided','Flagship bosses (20 to 25)','Scripted Blender pipeline, highly animated.'],
+ ['b10','boss','0.5','decided','Flagship 1: knight-king (biped)','First flagship, end to end.'],
+ ['b12','boss','0.7','decided','Flagships 2 and 3','Quadruped siege beast, flyer.'],
+ ['b13','boss','0.4','decided','Climbing on bosses','Grip points on bones, stamina, shake_off, climb-only weak points.'],
+ ['b14','boss','0.4','decided','Hitboxes on animated bones','Weak points move with the animation.'],
+ ['b15','boss','0.4','done','Blender pipeline','Kit, rig contracts, quality gates, silhouette test; biped knight template in game.'],
  ['b11','boss','later','idea','Validate commands at load','Typos in commands should show in /encounter errors.'],
  ['p1','party','0.2','done','Parties','Create, invite, accept, leave, kick, promote, disband; saved; max 6.'],
  ['p2','party','0.2','done','Scaling by players','+50% health per extra player at fight start, optional damage, capped.'],
  ['p4','party','0.2','done','Shared kills','Damage dealers plus nearby party get loot and boss points.'],
  ['p5','party','later','idea','Safe place for dropped items','Fantasia reliquary idea.'],
  ['p6','party','0.2','done','Friendly fire','Off in parties by default; /party ff on.'],
+ ['p7','party','0.3','done','Party screen','Key O or /party: members, health, perks, invite, kick, lead, rename, friendly fire.'],
+ ['p8','party','0.3','done','Party XP and levels','From time together, kills with a member near, boss kills; levels 1-10.'],
+ ['p9','party','0.3','done','Party perks','Auras, party XP bonus, experience bonus, extra boss loot, extra slot (JSON).'],
  ['a1','pvp','0.2','done','Alignment factions','Point rules (kill, tag, boss, player by standing), tiers, kept through death.'],
- ['v1','pvp','0.4','decided','Arena dome and rules','Dome, countdown, time limit, rules as JSON.'],
- ['v2','pvp','0.4','idea','Team modes','Scoreboard teams.'],
- ['v3','pvp','0.4','idea','Boss-assisted PvP','A neutral boss teams fight over.'],
- ['q1','quest','0.3','decided','Quest JSON and objectives','Kill, collect, boss, talk, region, faction tier.'],
- ['q4','quest','0.3','decided','Quest board block','No existing mod has one.'],
- ['q5','quest','0.3','decided','Dialogue trees','Conditions on flags and faction tiers.'],
- ['q6','quest','0.3','idea','Lore codex','Unlocks as flags are set.'],
- ['t1','tools','0.5','decided','Boss editor GUI','Phase timeline, drag abilities in.'],
- ['t3','tools','0.6','decided','Quest graph editor','Node view of quests and dialogue.'],
+ ['v1','pvp','0.8','decided','Arena dome and rules','Dome, countdown, time limit, rules as JSON.'],
+ ['v2','pvp','0.8','idea','Team modes','Scoreboard teams.'],
+ ['v3','pvp','0.8','idea','Boss-assisted PvP','A neutral boss teams fight over.'],
+ ['q1','quest','0.6','decided','Quest JSON and objectives','Kill, collect, boss, talk, region, faction tier.'],
+ ['q4','quest','0.6','decided','Quest board block','No existing mod has one.'],
+ ['q5','quest','0.6','decided','Dialogue trees','Conditions on flags and faction tiers.'],
+ ['q6','quest','0.6','idea','Lore codex','Unlocks as flags are set.'],
+ ['t1','tools','0.9','decided','Boss editor GUI','Phase timeline, drag abilities in.'],
+ ['t3','tools','0.9','decided','Quest graph editor','Node view of quests and dialogue.'],
  ['t5','tools','0.1','done','AI authoring','JSON schema, prompt guide, blind-tested.'],
  ['t6','tools','0.1','done','Model hot reload','encounter_models folder, /encounter_models reload, about 1 s.'],
- ['t7','tools','0.6','decided','Animation timeline and keyframes','Writes into encounter_models; reload proven.'],
- ['i1','integ','0.8','decided','WMD bridge','Optional.'],
- ['i2','integ','0.8','decided','Fantasia bridge','Optional.'],
- ['i5','integ','0.5','idea','Other mods\' mobs as models','Client-side proxy entity, allow list.'],
+ ['t7','tools','0.9','decided','Animation timeline and keyframes','Writes into encounter_models; reload proven.'],
+ ['i1','integ','later','idea','WMD bridge','Optional, maybe.'],
+ ['i5','integ','0.9','idea','Other mods\' mobs as models','Client-side proxy entity, allow list.'],
  ['f1','fx','0.1','done','Telegraph visuals','Rings, lines, sparks, all photographed in game.'],
  ['f2','fx','0.1','done','Vanilla and GeckoLib models','Chosen per boss.'],
  ['f3','fx','0.9','idea','Music layers per phase','One track, a layer per phase.'],
  ['f4','fx','0.9','idea','Stage cinematics','Skippable shots at stage changes.']
 ];
 const QUESTIONS = [
- ['Q1','Push the latest work to GitHub?','0.1 follow-ups and 0.2 are committed locally; pushes wait for Ashraf.'],
- ['Q2','Which 3 flagship bosses first for the Blender pipeline (0.7)?','Sets the quality bar for the 20 to 25 bosses.'],
- ['Q3','Fantasia D122: duels dropped?','Decides whether 0.4 PvP owns challenges and arenas outright.'],
- ['Q4','Quest rewards and the quest board look (0.3)?','Claude proposes in the 0.3 plan; Ashraf can overrule.']
+ ['Q1','Push 0.3 and the Blender pipeline to GitHub?','Committed locally; 0.1 and 0.2 are pushed.'],
+ ['Q2','Knight-king look and story (0.5)?','Claude proposes from the biped template; Ashraf can redirect.']
 ];
 const STATUS = ['done','decided','idea','open','risk'];
 
