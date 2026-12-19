@@ -1,0 +1,154 @@
+{
+  "name": "The Ironhide Behemoth",
+  "health": 2400,
+  "armor": 12,
+  "speed": 0.2,
+  "attack_damage": 14,
+  "follow_range": 48,
+  "body_hittable": false,
+  "model": { "type": "geckolib", "id": "encounter:ironhide_behemoth", "scale": 1.0 },
+  "body": { "width": 3.0, "height": 3.6 },
+  "animations": { "walk_speed": 1.59, "run": "run", "run_speed": 4.39 },
+  "bar": { "color": "white", "style": "notched_12" },
+  "scaling": { "health_per_player": 0.5, "damage_per_player": 0.1, "max_players": 6 },
+  "reset": { "radius": 40, "grace_ticks": 200, "heal": true },
+  "respawn": { "cooldown_seconds": 3600, "real_time": true, "min_players": 1, "radius": 48, "time_of_day": "any" },
+  "loot": {
+    "mode": "per_player",
+    "xp": 900,
+    "entries": [
+      { "item": "minecraft:iron_block", "min": 2, "max": 5, "chance": 1.0 },
+      { "item": "minecraft:diamond", "min": 2, "max": 4, "chance": 0.9 },
+      { "item": "minecraft:chain", "min": 8, "max": 16, "chance": 1.0 },
+      { "item": "minecraft:netherite_scrap", "min": 1, "max": 2, "chance": 0.3 },
+      { "item": "minecraft:saddle", "min": 1, "max": 1, "chance": 0.5 }
+    ]
+  },
+  "on_reset": [
+    "attribute @s minecraft:generic.movement_speed modifier remove encounter:behemoth_rampage",
+    "attribute @s minecraft:generic.movement_speed modifier remove encounter:behemoth_unbound",
+    "attribute @s minecraft:generic.armor modifier remove encounter:anchor_front_right",
+    "attribute @s minecraft:generic.armor modifier remove encounter:anchor_front_left",
+    "attribute @s minecraft:generic.armor modifier remove encounter:anchor_back_right",
+    "attribute @s minecraft:generic.armor modifier remove encounter:anchor_back_left"
+  ],
+  "parts": [
+    { "id": "head", "bone": "head", "size": [1.4, 1.1], "offset": [0, -0.19, 0.56], "multiplier": 1.2 },
+    { "id": "goad", "bone": "goad", "size": [0.6, 1.0], "offset": [0.05, 0.41, 0.06], "multiplier": 3.0, "climb_only": true },
+    { "id": "chest", "bone": "chest", "size": [2.3, 1.8], "offset": [0, -0.12, 0.87], "multiplier": 0.8 },
+    { "id": "rump", "bone": "body", "size": [2.3, 1.7], "offset": [0, -0.03, 0.18], "multiplier": 0.8 },
+    { "id": "front_right_plate", "bone": "front_right_plate", "size": [0.9, 1.1], "offset": [0, 0.07, -0.17], "multiplier": 0.6,
+      "hp": 120, "broken_multiplier": 1.4, "break_slow": 0.1,
+      "on_break_message": "A greave splits off its foreleg: the Behemoth stumbles, slower.",
+      "on_break_command": "playsound minecraft:block.anvil.destroy hostile @a[distance=..40] ~ ~ ~ 1 0.6" },
+    { "id": "front_left_plate", "bone": "front_left_plate", "size": [0.9, 1.1], "offset": [0, 0.07, -0.17], "multiplier": 0.6,
+      "hp": 120, "broken_multiplier": 1.4, "break_slow": 0.1,
+      "on_break_message": "A greave splits off its foreleg: the Behemoth stumbles, slower.",
+      "on_break_command": "playsound minecraft:block.anvil.destroy hostile @a[distance=..40] ~ ~ ~ 1 0.6" },
+    { "id": "back_right_plate", "bone": "back_right_plate", "size": [0.9, 1.1], "offset": [0, 0.07, -0.17], "multiplier": 0.6,
+      "hp": 120, "broken_multiplier": 1.4, "break_slow": 0.1,
+      "on_break_message": "A greave splits off its hind leg: the Behemoth stumbles, slower.",
+      "on_break_command": "playsound minecraft:block.anvil.destroy hostile @a[distance=..40] ~ ~ ~ 1 0.6" },
+    { "id": "back_left_plate", "bone": "back_left_plate", "size": [0.9, 1.1], "offset": [0, 0.07, -0.17], "multiplier": 0.6,
+      "hp": 120, "broken_multiplier": 1.4, "break_slow": 0.1,
+      "on_break_message": "A greave splits off its hind leg: the Behemoth stumbles, slower.",
+      "on_break_command": "playsound minecraft:block.anvil.destroy hostile @a[distance=..40] ~ ~ ~ 1 0.6" },
+    { "id": "front_right_anchor", "bone": "back", "size": [0.6, 0.6], "offset": [-0.81, 0.25, 0.87], "multiplier": 2.5, "climb_only": true,
+      "hp": 70, "broken_multiplier": 0.5,
+      "on_break_message": "A tower anchor tears loose! The harness slackens: its hide is exposed.",
+      "on_break_command": "attribute @s minecraft:generic.armor modifier add encounter:anchor_front_right -3 add_value" },
+    { "id": "front_left_anchor", "bone": "back", "size": [0.6, 0.6], "offset": [0.81, 0.25, 0.87], "multiplier": 2.5, "climb_only": true,
+      "hp": 70, "broken_multiplier": 0.5,
+      "on_break_message": "A tower anchor tears loose! The harness slackens: its hide is exposed.",
+      "on_break_command": "attribute @s minecraft:generic.armor modifier add encounter:anchor_front_left -3 add_value" },
+    { "id": "back_right_anchor", "bone": "back", "size": [0.6, 0.6], "offset": [-0.81, 0.25, -0.88], "multiplier": 2.5, "climb_only": true,
+      "hp": 70, "broken_multiplier": 0.5,
+      "on_break_message": "A tower anchor tears loose! The harness slackens: its hide is exposed.",
+      "on_break_command": "attribute @s minecraft:generic.armor modifier add encounter:anchor_back_right -3 add_value" },
+    { "id": "back_left_anchor", "bone": "back", "size": [0.6, 0.6], "offset": [0.81, 0.25, -0.88], "multiplier": 2.5, "climb_only": true,
+      "hp": 70, "broken_multiplier": 0.5,
+      "on_break_message": "A tower anchor tears loose! The harness slackens: its hide is exposed.",
+      "on_break_command": "attribute @s minecraft:generic.armor modifier add encounter:anchor_back_left -3 add_value" }
+  ],
+  "climb": {
+    "stamina": 100, "drain": 7, "shake_drain": 4, "regen": 25, "min_grab": 20, "reach": 2.5, "hop": 4.0, "hang": 1.5, "safe_fall": false,
+    "points": [
+      { "id": "right_flank_low", "bone": "body", "offset": [-1.4, -0.35, 0.1] },
+      { "id": "left_flank_low", "bone": "body", "offset": [1.4, -0.35, 0.1] },
+      { "id": "right_flank_high", "bone": "body", "offset": [-1.4, 0.45, -0.2] },
+      { "id": "left_flank_high", "bone": "body", "offset": [1.4, 0.45, -0.2] },
+      { "id": "right_shoulder", "bone": "chest", "offset": [-1.5, 0.35, 0.8] },
+      { "id": "left_shoulder", "bone": "chest", "offset": [1.5, 0.35, 0.8] },
+      { "id": "right_saddle", "bone": "back", "offset": [-0.95, 0.35, 0.0] },
+      { "id": "left_saddle", "bone": "back", "offset": [0.95, 0.35, 0.0] },
+      { "id": "ladder_low", "bone": "tower", "offset": [-0.8, 0.35, -0.13] },
+      { "id": "ladder_mid", "bone": "tower", "offset": [-0.8, 0.7, -0.13] },
+      { "id": "ladder_high", "bone": "tower", "offset": [-0.8, 1.05, -0.13] },
+      { "id": "tower_top", "bone": "tower_top", "offset": [0.2, 0.25, 0.0] },
+      { "id": "goad", "bone": "neck", "offset": [0.45, 0.65, 0.3] }
+    ]
+  },
+  "phases": [
+    {
+      "id": "siege",
+      "hp_below": 100,
+      "ability_delay": 34,
+      "on_enter": [
+        "playsound minecraft:entity.ravager.roar hostile @a[distance=..48] ~ ~ ~ 1.5 0.5",
+        "particle minecraft:campfire_cosy_smoke ~ ~6 ~ 0.3 0.5 0.3 0.01 20"
+      ],
+      "abilities": [
+        { "type": "cleave", "animation": "gore", "radius": 5, "angle": 110, "telegraph": 14, "damage": 12, "weight": 28, "cooldown": 0 },
+        { "type": "aoe_circle", "animation": "stomp", "radius": 6, "telegraph": 24, "damage": 13, "weight": 20 },
+        { "type": "shockwave", "animation": "tail_sweep", "radius": 7, "speed": 1.2, "telegraph": 24, "damage": 9, "weight": 18 },
+        { "type": "dash", "animation": "charge", "speed": 1.1, "telegraph": 30, "damage": 14, "weight": 14, "cooldown": 60 },
+        { "type": "shake_off", "animation": "shake", "telegraph": 30, "damage": 5, "speed": 1.4, "amount": 0.35, "weight": 12 }
+      ]
+    },
+    {
+      "id": "rampage",
+      "hp_below": 60,
+      "message": "The Behemoth rears and bellows: it breaks into a run!",
+      "bar_color": "red",
+      "enter_animation": "phase_enter_rampage",
+      "enter_invulnerable": 48,
+      "ability_delay": 28,
+      "on_enter": [
+        "attribute @s minecraft:generic.movement_speed modifier add encounter:behemoth_rampage 0.6 add_multiplied_base",
+        "playsound minecraft:entity.ravager.roar hostile @a[distance=..48] ~ ~ ~ 2 0.4"
+      ],
+      "abilities": [
+        { "type": "cleave", "animation": "gore", "radius": 5, "angle": 110, "telegraph": 14, "damage": 13, "weight": 22, "cooldown": 0 },
+        { "type": "aoe_circle", "animation": "stomp", "radius": 6, "telegraph": 24, "damage": 14, "weight": 16 },
+        { "type": "shockwave", "animation": "tail_sweep", "radius": 8, "speed": 1.3, "telegraph": 24, "damage": 10, "weight": 16 },
+        { "type": "dash", "animation": "charge", "speed": 1.3, "telegraph": 30, "damage": 15, "weight": 16, "cooldown": 50 },
+        { "type": "effect", "animation": "roar", "radius": 14, "telegraph": 20, "weight": 10, "cooldown": 120,
+          "effect": { "id": "minecraft:slowness", "duration": 80, "amplifier": 1 } },
+        { "type": "shake_off", "animation": "shake", "telegraph": 30, "damage": 6, "speed": 1.5, "amount": 0.45, "weight": 14 }
+      ]
+    },
+    {
+      "id": "unbound",
+      "hp_below": 25,
+      "message": "The Behemoth bucks against its chains: it is unbound!",
+      "bar_color": "purple",
+      "enter_animation": "phase_enter_unbound",
+      "enter_invulnerable": 56,
+      "ability_delay": 22,
+      "on_enter": [
+        "attribute @s minecraft:generic.movement_speed modifier add encounter:behemoth_unbound 0.4 add_multiplied_base",
+        "playsound minecraft:entity.ravager.roar hostile @a[distance=..48] ~ ~ ~ 2 0.3",
+        "particle minecraft:flame ~ ~5.5 ~ 0.6 0.6 0.6 0.04 80"
+      ],
+      "abilities": [
+        { "type": "cleave", "animation": "gore", "radius": 5, "angle": 120, "telegraph": 14, "damage": 15, "weight": 20, "cooldown": 0 },
+        { "type": "dash", "animation": "charge", "speed": 1.4, "telegraph": 30, "damage": 16, "weight": 18, "cooldown": 40,
+          "then": [ { "type": "aoe_circle", "animation": "stomp", "radius": 6, "telegraph": 24, "damage": 14 } ] },
+        { "type": "shockwave", "animation": "tail_sweep", "radius": 9, "speed": 1.4, "telegraph": 24, "damage": 11, "weight": 16 },
+        { "type": "effect", "animation": "roar", "radius": 16, "telegraph": 20, "weight": 10, "cooldown": 100,
+          "effect": { "id": "minecraft:weakness", "duration": 100, "amplifier": 0 } },
+        { "type": "shake_off", "animation": "shake", "telegraph": 30, "damage": 8, "speed": 1.6, "amount": 0.55, "weight": 16 }
+      ]
+    }
+  ]
+}

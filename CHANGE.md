@@ -25,6 +25,9 @@ Format of an entry:
   `/encounter arena`, Crown Shard, per-player loot, +150 Light and Shadow; boss-maker features cleave, combos (`then`), `on_reset`,
   beam `at_target`, phase base clips, `hide_bone`, `movement.wander`, health past 1024. Tests 147 JUnit, 66 GameTests; King lab
   28/28, all scenes 79/79, two-player rig 24/24 (C89, on the 260-cube model).
+- **Ironhide Behemoth (0.6, C100 to C114, D80 to D89; merged with 0.5 in C114):** `encounter:ironhide_behemoth` shipped (39 bones, 372 cubes,
+  22 clips, quadruped kit and template); fight file with 3 phases, 12 parts, 13 grips; run base loop (D80). Tests are 151 JUnit and
+  71 GameTests after the merge. In-game reel, review and fight video (lab `behemoth` 17/17, C113) in `docs/models/ironhide_behemoth/`.
 - **Vaelith, the Storm Wyrm (0.7, C150 to C160, branch `v0.7-dragon`):** the winged template and the first flyer flagship
   (`encounter:storm_wyrm`, 34 clips, all gates pass), flight as moves (take-off, landing, dive, crash, perch), sky abilities (dive,
   gust, tail_strike, lightning), `when` air/ground. Seen in the real client: every clip (reel, C157) and the fight (lab `wyrm` 19/19,
@@ -1123,6 +1126,206 @@ Format of an entry:
 - `.gitignore`: `__pycache__/`.
 - Verified 0.5 on main at 6a30765: `cleanTest test runGameTestServer` 147 JUnit, 66/66 GameTests.
 
+### C100 (2026-12-19) 0.6 started: the Ironhide Behemoth, on branch `v0.6-beast` (worktree `Encounter-wt/beast`)
+- **Files:** `docs/VERSION_0.6.md` (D80 to D85), `docs/ANIMATION_QUALITY.md` (copied from the main checkout, where it was uncommitted).
+- **What:** the quadruped flagship asked by Ashraf through the coordinator: a siege beast with a ruined watchtower on its back, and
+  a reusable quadruped template. Story, fight, and the reasons are in `VERSION_0.6.md`.
+- **Verified:** n/a (planning).
+
+### C101 (2026-12-19) The quadruped kit (`tools/blender/quad_kit.py`, D81)
+- **Files:** `tools/blender/quad_kit.py` (new).
+- **What:**
+  - Two-bone analytic leg IK (knee forward, sideways splay, the foot counter-rotating for the sole's tilt, which turns about the toe
+    or the heel).
+  - A gait generator: stance at the ground speed; swing on an arc whose z is a Hermite curve landing at the stance speed.
+  - Spring chains simulated at 240 Hz, level by level. A stiff axis follows the pose exactly; the acceleration push is clipped to
+    ±0.6 of the limit; the clamp is around the pose. Loops settle over three cycles, and a loop's first sample is its settled last.
+  - One-shots start from the idle's settled state and blend back.
+  - `clear_floor` (head, neck or tail lifted until nothing sinks); `Act.floor` lifts the root (death).
+  - `foot_slip`: measured at the ankle while the sole is flat and on the floor.
+- **Why:** quadruped legs keyed by hand slide; the knight's tools are biped-only.
+- **Verified:** the gates below. Walk slip 0.20 units/s (p90) against 25.5 ground speed, run 1.25 against 70.
+
+### C102 (2026-12-19) The quadruped template, rig contract and gates
+- **Files:**
+  - new: `tools/blender/quadruped_template.py`;
+  - changed: `tools/blender/rig_contract.py` (QUADRUPED "in use"; run gaits; `GROUND_TOLERANCE["run"]`) and `tools/blender/gates.py`
+    (`quadruped_gates`: four feet planted in idle/walk/run, ground speeds, gait phase; biped pair correlation skipped when a contract
+    has gaits).
+- **What:**
+  - The skeleton with legs sized from it; a 36-cube blockout; `Params`.
+  - Builders for idle, walk (lateral sequence), run (trot), hit, death, rear, and the charge pair (dig in, hindquarters drop, head
+    low, explode into a gallop, skid, head shake).
+- **Verified:** `make_boss.py quadruped_template`: ALL GATES PASSED (24 bones, 36 cubes, walk 1.84 blocks/s, run 4.81).
+
+### C103 (2026-12-19) Strip renders for judging motion (`make_boss.py --strips`, `--clips`)
+- **Files:**
+  - new: `tools/blender/blender_strip.py`, `tools/blender/strip_sheet.py`, `tools/blender/seam.py` (which bones break a windup to
+    release seam), `tools/blender/sound_cues.py` (footfall and fastest frames per clip);
+  - changed: `tools/blender/make_boss.py`, `tools/blender/blender_view.py` (`main()` guarded).
+- **What:** filmstrips every 0.1 s per clip from side, front34, back34, top or front, with a floor and block lines, as a labelled sheet.
+- **Verified:** sheets for the Behemoth in `docs/models/ironhide_behemoth/`.
+
+### C104 (2026-12-19) The Ironhide Behemoth model and clips (D82)
+- **Files:**
+  - new: `tools/blender/ironhide_behemoth.py`, `tools/blender/behemoth_clips.py`;
+  - shipped (`--ship . --as encounter:ironhide_behemoth`): `assets/encounter/{geo,animations,textures}/entity/ironhide_behemoth*`
+    and `data/encounter/encounter/rig/ironhide_behemoth.*`.
+- **What:**
+  - **Model:** 37 bones, 297 cubes, 16 texels per block, 6.06 blocks tall, with material painters (hide, scute, iron, stone, wood,
+    strap, chain, ivory, cloth, flame).
+  - **Clips:** 22 (list in D82), every windup authored at its telegraph's length.
+- **Verified:**
+  - ALL GATES PASSED (walk 1.59 blocks/s, run 4.39).
+  - Side and three-quarter strips judged.
+  - Problems fixed on the way:
+    - the head and tusks sank up to 27 units into the floor in the stomp, roar and charge (fixed by `clear_floor`);
+    - seams of 3 to 8 degrees from springs pushed on axes they do not simulate;
+    - a 0.64 degree loop seam;
+    - the palette was too dark (hide lightened, scutes cooled for contrast).
+
+### C105 (2026-12-19) The run base loop (`animations.run`, `run_speed`, D80)
+- **Files:** `boss/AnimationsDef.java` (two fields, `runAbove` with hysteresis), `boss/BossAnimator.java` (server and client choose
+  run/walk/idle; `tick` public for GameTests), `boss/BossEntity.java` (synced base string `idle|walk|walkSpeed|run|runSpeed`),
+  `docs/BOSS_JSON.md`, `docs/boss.schema.json`.
+- **Verified:** GameTest `itRunsWhenFastWalksWhenSlowAndIdlesStill` (5 b/s runs, 2.9 keeps running, 2 walks, 3.1 keeps walking, 0 idles);
+  JUnit `runThresholdHasHysteresis`. Seen in the real client: not yet (the reel replaces the base loops; the fight lab shows a charge, not a run).
+
+### C106 (2026-12-19) The Behemoth fight (D83, D84)
+- **Files:** `data/encounter/encounter/boss/ironhide_behemoth.json` (new), `src/test/.../BehemothDataTest.java` (new, 4 tests),
+  `gametest/BehemothGameTests.java` (new, 5 GameTests).
+- **What:** three phases (siege, rampage, unbound), 12 parts, 13 grips, loot, and `on_reset` that removes the speed and armour
+  modifiers.
+- **Found:**
+  - `on_break_command` damage is swallowed by hurt cooldown frames, so anchors strip 3 armour each instead;
+  - part hp counts the raw hit (D84);
+  - shockwave telegraphs were raised to 24 ticks and a 4-tick shockwave follow-up was removed (unfair to jump).
+- **Verified:** `./gradlew cleanTest test runGameTestServer` green: 151 JUnit (0 failures), all 66 required GameTests passed.
+
+### C107 (2026-12-19) In-game reel of every Behemoth clip (D85)
+- **Files:**
+  - new: `tools/blender/ingame_reel/build_reel_quad.py`;
+  - changed: `tools/blender/ingame_reel/process.py` (boss id, phases, crop, slow-motion and take labels from `reel.json`; the Hollow
+    King's run is unchanged by default) and `reel.init.gradle` (`-DreelWorld`).
+- **What:**
+  - A 137.7 s loop: every clip twice ("take 1/2"), a three-quarter side view, then every attack at x0.4.
+  - Recorded with the client lock (taken 02:30, released 02:37), in a temporary `runs/client/saves/BehemothReel` world, with the model
+    override in the worktree's `runs/client/encounter_models`.
+- **Verified:** see the next entries (review).
+
+### C108 (2026-12-19) Sounds list
+- **Files:** `docs/sounds/ironhide_behemoth_SOUNDS.md`.
+- **What:** every sound with its clip, its frame (measured by `sound_cues.py`), an event id and a vanilla stand-in.
+- **Verified:** frames from the exported clips: walk lands at 7/15/22/30 in lateral order; run lands in diagonal pairs at 7 and 15.
+
+### C109 (2026-12-19) Animation review, round 1, and the fixes
+- **Files:**
+  - `tools/blender/behemoth_clips.py` (stomp, tail_sweep, gore);
+  - `tools/blender/quadruped_template.py` (`charge_acts`);
+  - `docs/models/ironhide_behemoth/ANIMATION_REVIEW.md`;
+  - `ingame_strips_round1_*.jpg`, `..._contact_sheet_round1.jpg`.
+- **What:** I judged every clip from frames of the in-game recording.
+  - Kept: stomp windup, both phase enters, roar, death, walk and run.
+  - Fixed:
+    - **charge coil:** body pitch -11, rump down 8, head 26; the release's first surge doubled.
+    - **tail sweep:** the hindquarters swing 26 degrees, past centre on the release.
+    - **gore:** the head cocks to 30 / 14 and hooks to -36 / -20.
+    - **stomp crash:** 0.10 s -> 0.14 s, eased in.
+- **Why:** the brief asks for fixes before the re-record. All four read weakly from the fight's usual 3/4 front view.
+
+### C110 (2026-12-19) Model polish: 297 -> 354 cubes
+- **Files:** `tools/blender/ironhide_behemoth.py`, the shipped geo, animation and texture (`make_boss.py --ship`).
+- **What:**
+  - bevels on the rump and shoulder edges;
+  - a belly sag and a brisket;
+  - neck folds and the dewlap;
+  - a heavier head: cranium dome, jowls, temples, muzzle cheeks;
+  - proud stones and moss drips on the tower;
+  - a fringe on the saddle blanket.
+  - Bone pivots are unchanged, so parts, grips and tests are unaffected.
+- **Verified:**
+  - all gates pass: 37 bones, 354 cubes, 6.06 x 2.98 blocks;
+  - `cleanTest test runGameTestServer` green: 66 GameTests;
+  - preview and filmstrips re-rendered into `docs/models/ironhide_behemoth/`.
+
+### C111 (2026-12-19) Re-record and review, round 2
+- **Files:**
+  - `docs/models/ironhide_behemoth/ironhide_behemoth_clips_ingame.mp4` (172 s, re-encoded at crf 25 to 16 MB, like the King's);
+  - `ironhide_behemoth_clips_contact_sheet.jpg`;
+  - `ingame_strips_round2_fixed.jpg`;
+  - the round 2 section of `ANIMATION_REVIEW.md`.
+- **What:** the same reel with the fixed clips and the polished model.
+  - Loop measured 137.70 s against 137.69 s.
+  - The tail sweep, gore and stomp now read. The charge coil is better but still modest from the front 3/4 (foreshortened), so it
+    is left as it is and the reason is written in the review.
+- **Lock note:** one slip. At 02:48 I started a client in the same step as the lock check, while the Hollow King session held the
+  lock. I killed it within about 40 s, told the coordinator, and since then I take the lock in its own step. The re-record itself ran
+  under the lock (02:56 to 03:03).
+- **Tooling:** `tools/blender/README.md` now lists `quad_kit.py`, the quadruped template, the Behemoth scripts, the strip tools,
+  `seam.py`, `sound_cues.py` and `ingame_reel/`. The quadruped rig contract is marked in use.
+
+### C112 (2026-12-19) The fight lab in the real client: 14/14, and the fight video
+- **Files:**
+  - `src/main/java/com/ashraf/encounter/client/DevBehemothLab.java`: camera, climb, clicks, toasts;
+  - `docs/models/ironhide_behemoth/ironhide_behemoth_fight.mp4`, `..._fight_contact_sheet.jpg`, `ingame_fight_*.jpg`;
+  - `docs/VERSION_0.6.md` (D85 results).
+- **What:** 4 runs, each under the client lock, released as each client exited.
+  1. Run 1: the attacks, phases and death passed, but the grab failed and so did the anchor (never reached). The camera was behind the
+     player and the death was cut short.
+  2. Run 2: the diagnostics showed `onGround true` at the use press, so the jump never happened. Vanilla gives movement keys only to
+     the camera entity, and the climb was on the Marker camera. The framing was moved: player home at (0.5, -2.5), camera at the
+     front-left 3/4.
+  3. Run 3: climb on the player's own third-person camera. 14/14, but the first-person clicks on the tower showed only a wall of hide.
+  4. Run 4: the clicks stay in third person; advancement toasts are off for the death (`announceAdvancements` false, toasts cleared).
+     14/14 pass.
+- **Video:** 55 s with a title card and a caption per beat (siege gore / stomp / tail sweep / charge, climb, anchor tear,
+  rampage enter / charge / roar, unbound enter / shake / gore, death). Cut from the gdigrab recording, with times from the log.
+- **Known, kept:** the charge runs out of the static wide frame (the camera does not follow); the dash itself is real movement.
+
+### C113 (2026-12-19) Coordinator review: contrast, anticipation, a 6-segment tail, a closer fight video
+- **Files:**
+  - `tools/blender/ironhide_behemoth.py`: palette, hooves, belly and face tones, ember anchor seats, the tail;
+  - `tools/blender/behemoth_clips.py`: 6-segment tail poses, the sweep arc, the gore counter-twist;
+  - `tools/blender/quadruped_template.py`: up to 6 tail segments, the charge coil, rock, splay, stretch;
+  - `tools/blender/rig_contract.py` (optional `tail_5`, `tail_6`);
+  - `tools/blender/quad_kit.py` (6-segment clearance group);
+  - `DevBehemothLab.java`: fov 30 lens, a side pass, a night beat;
+  - the shipped model files;
+  - `docs/models/ironhide_behemoth/*`.
+- **Why:** the coordinator's review of the preview and side strips.
+  1. The beast was one dark mass and would be a blob at range and at night.
+  2. The charge windup barely changed over 1.5 s from the side.
+  3. The tail read as a short stick.
+  - Later notes from the coordinator: the camera was too far (the beast was about a third of the frame); it wanted a side pass for
+    charge, stomp and tail sweep, and asked what the white specks are (the grip glints, kept white; the anchors now glow ember).
+- **What:** details in `ANIMATION_REVIEW.md`, round 3.
+  - Model: 39 bones, 372 cubes; the tail has 6 segments of 9 units, tapers, and has the club on `tail_6`; ember `brand` seats on
+    the four anchors (glowmask on `back`).
+  - Charge: dig in and splay, rump sinks, head low, a two-rock pre-load, tail up, a stretched first release frame.
+- **Verified:**
+  - all gates pass; the template also passes with 4 segments;
+  - `cleanTest test runGameTestServer` green (151 JUnit, 66 GameTests);
+  - fight lab run 6: 17/17 RESULT lines pass (the side pass adds 3); lock taken at 03:47:53 and released at 03:49:44;
+  - new `ironhide_behemoth_fight.mp4` (67 s, captioned, a long lens, a side pass, a night beat);
+  - the reel was re-recorded with the new clips: lock held 03:50:28 to 03:56:24; loop measured 137.70 s against 137.69 s;
+    `ironhide_behemoth_clips_ingame.mp4` and the contact sheet replaced.
+- **Known:** the ember seats read as small warm points at the fight's distance by night, visible but not loud. A bigger seat or a
+  pulse would need either more cubes on the anchors or renderer work; left for review.
+
+### C114 (2026-12-19) Merged `main` (0.5, 3d6ae00) into `v0.6-beast`
+- **Conflicts, both sides kept:**
+  - `BossAnimator`/`BossEntity`: the run loop (D80) and a phase's own idle/walk (D77) together. ANIM_BASE stays
+    `idle|walk|walkSpeed|run|runSpeed`, built from the phase clips by `refreshAnimBase`; `HIDDEN_BONES` kept.
+  - `DevShots`: both the `king` and `behemoth` scenes.
+  - `process.py`: main's King reel cutter kept as is; the Behemoth's version is now `ingame_reel/process_quad.py` (the README,
+    `build_reel_quad.py` and VERSION_0.6 now point there).
+  - `tools/blender/README.md`: main's King row with the quadruped rows.
+  - CHANGE.md: main's C76 to C90 and this branch's C100 to C113; the state block and open work carry both.
+- **Verified:**
+  - `cleanTest test runGameTestServer`: EXIT 0, 151 JUnit with 0 failures, all 71 GameTests pass;
+  - real client, Behemoth lab: 17/17 (lock 04:05:23 to 04:07:05);
+  - real client, King lab: 28/28 (lock 04:07:08 to 04:09:04).
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
@@ -1142,6 +1345,9 @@ Format of an entry:
 9. Boss tech (C43 to C56): (parts logic moved out in C56.) A flying boss in the real client (needs a flyer model). Logout while climbing with a real disconnect. Grip reach
    from a standing jump is tight with the default 2.0 (the knight uses 2.5, C56); consider a larger default.
    Vanilla's third-person camera can still enter a huge boss when the player stands against it (vanilla ignores entities).
+11. Ironhide Behemoth (0.6): the sound events in `docs/sounds/ironhide_behemoth_SOUNDS.md` are listed only, not made; `hit` is a
+   small flinch; the ember anchor seats are quiet at night at fight distance (a bigger seat or a pulse; coordinator: fine for now);
+   a following camera for the charge in the lab.
 8. Boss music (C60 to C64, `docs/MUSIC.md`): merge `/encounter music errors` into `/encounter errors` (one line in `EncounterCommands`);
    dedicated server and two real players; the flagship's own tracks (0.5).
 10. Hollow King (C80 to C88), open: (a) no `on_death` hook, so the braziers stay lit after a kill (they go out on reset); a general
@@ -1149,7 +1355,7 @@ Format of an entry:
     places the hall's rubble hides part of the slam and Kingsfall rings. (d) His real music (D65; placeholder vanilla tracks now).
     (e) The live AI engages a player by vanilla's random, sight-needing target check: up to a few seconds after you walk in.
     (f) Not tested: a dedicated server, 3+ players, the hall rotated by `/encounter arena`.
-11. Vaelith (0.7, C150 to C159): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); a longer walk stride and a
+12. Vaelith (0.7, C150 to C160): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); a longer walk stride and a
     walk_speed near 1.5; a livelier idle; a smaller hit_air flinch; the 264-degree dive_release rotation warning; a gate for the
     ground-penetration check of C157 (now a scratch script); a perch arena (a high perch she lands on, not flat ground); two real
     players on her; her body at night is dark between its lights (by design; judge it).

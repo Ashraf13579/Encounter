@@ -54,6 +54,8 @@ def main(argv=None):
     ap.add_argument("--as", dest="as_id", default="")
     ap.add_argument("--showcase", action="store_true")
     ap.add_argument("--ship", default="")
+    ap.add_argument("--strips", default="", help="filmstrip contact sheets of every clip: views, e.g. side,front34")
+    ap.add_argument("--clips", default="", help="with --strips: only these clips (comma list)")
     a = ap.parse_args(argv)
 
     mod = importlib.import_module(a.script)
@@ -106,6 +108,23 @@ def main(argv=None):
                 print(r.stderr[-2000:])
                 return 1
 
+    if a.strips:
+        import json as _json
+        import tempfile
+        anims = _json.load(open(paths["anim"]))["animations"]
+        names = [n for n in (a.clips.split(",") if a.clips else [c.name for c in clips]) if n in anims]
+        spec = ",".join("%s:%d" % (n, max(4, min(16, int(round(anims[n]["animation_length"] / 0.1)) + 1))) for n in names)
+        for view in a.strips.split(","):
+            tmp = tempfile.mkdtemp(prefix="strip_")
+            r = subprocess.run([BLENDER, "-b", "--factory-startup", "-P", os.path.join(HERE, "blender_strip.py"), "--", out, fid, tmp,
+                                view, spec, "300"], capture_output=True, text=True)
+            if r.returncode != 0:
+                print(r.stdout[-1500:], r.stderr[-1500:])
+                return 1
+            sheet = os.path.join(out, "%s_strips_%s.jpg" % (fid, view))
+            subprocess.run([sys.executable, os.path.join(HERE, "strip_sheet.py"), tmp, sheet, "%s: every clip, every 0.1 s" % fid])
+            shutil.rmtree(tmp, ignore_errors=True)
+            print("strips:", sheet)
     if R.failed() and not a.showcase:
         print("not installed: fix the failed gates first")
         return 1

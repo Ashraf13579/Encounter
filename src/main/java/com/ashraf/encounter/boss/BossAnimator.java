@@ -117,17 +117,20 @@ public final class BossAnimator {
         return s > 0 ? Math.max(20, Math.min(600, (int) Math.ceil(s * 20) + 10)) : 20;
     }
 
-    /** Server, every tick after the boss moved: the base loop and the bone poses. In the air (D94): hover, or fly when moving. */
-    void tick(BossDefinition d, double groundSpeed) {
+    /** Server, every tick after the boss moved: the base loop and the bone poses. In the air (D94): hover, or fly when moving. Public for GameTests. */
+    public void tick(BossDefinition d, double groundSpeed) {
         AnimationsDef a = d.animations();
         if (boss.flight().flying()) {
+            serverRunning = false;
             clock.setBase(groundSpeed > AIR_MOVING ? a.fly() : a.hover(), now(), 1.0);
             pose(d);
             return;
         }
         boolean moving = groundSpeed > 0.4;   // blocks per second
-        double speed = moving && a.walkSpeed() > 0 ? Math.max(0.25, Math.min(3.0, groundSpeed / a.walkSpeed())) : 1.0;
-        clock.setBase(moving ? boss.walkClip() : boss.idleClip(), now(), speed);   // a phase may have its own (D77)
+        serverRunning = moving && groundSpeed > a.runAbove(serverRunning) && clipSeconds(a.run()) > 0;   // the run base loop (D80)
+        double ref = serverRunning ? a.runSpeed() : a.walkSpeed();
+        double speed = moving && ref > 0 ? Math.max(0.25, Math.min(3.0, groundSpeed / ref)) : 1.0;
+        clock.setBase(serverRunning ? a.run() : moving ? boss.walkClip() : boss.idleClip(), now(), speed);   // a phase may have its own idle/walk (D77)
         pose(d);
     }
 
@@ -183,6 +186,7 @@ public final class BossAnimator {
 
     // ---- client: GeckoLib ----
 
+    private boolean serverRunning, clientRunning;
     private int clientSeq = -1;
     private boolean clientActionDone = true;
 
@@ -220,12 +224,19 @@ public final class BossAnimator {
         boolean moving = ground > 0.4 || state.isMoving() && ground > 0.05;
         double walkSpeed = 0;
         try { walkSpeed = base.length > 2 ? Double.parseDouble(base[2]) : 0; } catch (NumberFormatException ignored) { }
-        if (base.length > 3) {   // the air loops (D94): "hover|fly|0|<speed above which it plays fly>"
-            try { moving = ground > Double.parseDouble(base[3]); } catch (NumberFormatException ignored) { }
+        if (base.length > 5 && !base[5].isEmpty()) {   // the air loops (D94): "hover|fly|0||0|<speed above which it plays fly>"
+            try { moving = ground > Double.parseDouble(base[5]); } catch (NumberFormatException ignored) { }
         }
         String loop = base.length > 1 ? (moving ? base[1] : base[0]) : (moving ? "walk" : "idle");
-        c.transitionLength(4);
-        c.setAnimationSpeed(moving && walkSpeed > 0 ? Math.max(0.25, Math.min(3.0, ground / walkSpeed)) : 1.0);
+        double runSpeed = 0;
+        try { runSpeed = base.length > 4 ? Double.parseDouble(base[4]) : 0; } catch (NumberFormatException ignored) { }
+        double mid = (Math.max(0, walkSpeed) + runSpeed) / 2;
+        clientRunning = moving && runSpeed > 0 && ground > (clientRunning ? mid * 0.85 : mid * 1.1)
+                && BossEntity.clientClipTicks.applyAsDouble(b, base[3]) >= 0;
+        if (clientRunning) loop = base[3];
+        double ref = clientRunning ? runSpeed : walkSpeed;
+        c.transitionLength(clientRunning ? 6 : 4);
+        c.setAnimationSpeed(moving && ref > 0 ? Math.max(0.25, Math.min(3.0, ground / ref)) : 1.0);
         if (BossEntity.clientClipTicks.applyAsDouble(b, loop) < 0 && !loop.equals("idle") && !loop.equals("walk")) return software.bernie.geckolib.animation.PlayState.STOP;
         return state.setAndContinue(software.bernie.geckolib.animation.RawAnimation.begin().thenLoop(loop));
     }

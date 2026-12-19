@@ -31,16 +31,24 @@ picks up a new install in about a second (C18).
 | File | What |
 |---|---|
 | `encounter_kit.py` | Model (bones, cubes, styles), box-UV atlas and painter, clips (pose functions sampled into keys, optional ground lock), GeckoLib export, forward kinematics identical to GeckoLib's renderer, PNG read/write. Pure Python + numpy. |
-| `rig_contract.py` | Bone names per body type (biped in use; quadruped and flyer reserved), the standard animation set, limits. |
+| `rig_contract.py` | Bone names per body type (biped and quadruped in use; flyer reserved), the standard animation set, limits, the quadruped's gaits. |
 | `gates.py` | Quality gates on the exported files. Exit 1 on a FAIL. |
 | `blender_view.py` | Blender: silhouette sheet and textured pose preview, built from the exported files. |
-| `make_boss.py` | One command: export, gates (writes `<id>_gates.md`), renders, install / uninstall, and `--ship REPO [--as ns:id]` (copies the four files into `assets/` and geo + animation into `data/<ns>/encounter/rig/`; refuses on a gate FAIL or with `--showcase`). |
+| `make_boss.py` | One command: export, gates (writes `<id>_gates.md`), renders, install / uninstall, and `--ship REPO [--as ns:id]` (copies the four files into `assets/` and geo + animation into `data/<ns>/encounter/rig/`; refuses on a gate FAIL or with `--showcase`). `--strips side,front34` renders filmstrips (every 0.1 s) of each clip, `--clips a,b` limits them (0.6). |
 | `biped_template.py` | The biped rig and a blockout of the 2.5x armoured knight-king, with the full animation set. |
 | `hollow_king.py` | The Hollow King (`encounter:hollow_king`, 0.5 flagship): 260 cubes on 32 bones, its own painters (`Style(..., painter=f, steps=2)`) on a 2x texture (`Model(..., tex_scale=2)`), solved key poses, cape spring, pendulums (tabard, belt chain, crown pendants), head overlap, hollow variants, 41 clips (C76). |
+| `quad_kit.py` | Quadruped motion (0.6, D81): two-bone leg IK with sole tilt about toe or heel, a gait generator (stance at ground speed, Hermite swing), spring chains (tail, jaw, ears, anything hanging), floor clearance, `Act`s baked into clips, `foot_slip`. |
+| `quadruped_template.py` | The quadruped rig (`skeleton`), a 36-cube blockout, `Params`, and clip builders (idle, walk lateral sequence, run trot, hit, death, rear, the charge pair). A new beast = a model + `Params`. |
+| `ironhide_behemoth.py`, `behemoth_clips.py` | The Ironhide Behemoth (`encounter:ironhide_behemoth`, 0.6 flagship): 39 bones, 372 cubes, a 6-segment tail, a tower on its back with spring-driven tower, chains and banner, and 22 clips. |
+| `blender_strip.py`, `strip_sheet.py` | Filmstrip renders and the labelled sheet (used by `--strips`). |
+| `seam.py` | `python seam.py OUT_DIR ID ABILITY`: which bones break a windup -> release seam. |
+| `sound_cues.py` | `python sound_cues.py OUT_DIR ID [bone...]`: per clip, the frame each foot lands and where a bone moves fastest (for the sounds list). |
+| `ingame_reel/` | Every clip played in the real client, recorded and cut into a captioned video and a contact sheet (`build_reel.py` + `process.py` for the King, `build_reel_quad.py` + `process_quad.py` for the Behemoth). |
 | `pose_solver.py` | `python pose_solver.py MODEL [KEY...]`: solves arm/forearm/item rotations so the sword grip and point (and the left hand on a two-handed grip) reach the targets a model lists in `KEY_TARGETS`; prints a `KEY = {...}` block. |
 | `fantasia_original/` | Fantasia's `boss_kit.py` and `boss_stage.py` as they were (reference only; they import bpy and Fantasia's staff kit). |
 | `../../docs/models/biped_knight/` | The template's exported files, gate report, silhouette and preview, kept in git. |
 | `../../docs/models/hollow_king/` | The King's exported files, gates, silhouette, preview and in-game shots. |
+| `../../docs/models/ironhide_behemoth/` | The Behemoth's gates, silhouette, preview, filmstrips, the in-game reel, contact sheets and `ANIMATION_REVIEW.md`. |
 
 A new boss is a new script with `build()` returning `(model, clips, META)`; copy `biped_template.py` and keep the bone names.
 
@@ -68,14 +76,16 @@ Optional, with fixed parents if present: `neck` (torso), `jaw` (head), `right_fo
 (hand: the weapon or shield, so a boss can swap weapons and keep its animations), `cape` (torso), `core` (torso: the usual weak
 point; give it glowing texels).
 
-**Quadruped (slot, draft, for the siege beast in 0.7).** `root` > `body` > `chest` > `neck` > `head`; `chest` >
-`front_right_leg` > `front_right_shin` (and `front_left_`); `body` > `back_right_leg` > `back_right_shin` (and `back_left_`);
-`body` > `tail`. Optional: `jaw`, `tail_2`, `tail_3`, `back` (climb points, D31), `core`, `*_foot`.
+**Quadruped (in use, 0.6).** `root` > `body` > `chest` > `neck` > `head`; `chest` > `front_right_leg` > `front_right_shin` >
+`front_right_foot` (and `front_left_`); `body` > `back_right_leg` > `back_right_shin` > `back_right_foot` (and `back_left_`);
+`body` > `tail`. Optional: `jaw`, `right_ear`/`left_ear` (head), `tail_2` to `tail_6`, `back` (on `body`: saddles, towers, climb
+points), `core`. Extra clip: `run` (a trot; the boss JSON's `animations.run_speed` turns it on). Gates: four feet planted in idle,
+walk and run; walk is a lateral sequence, run a trot.
 
 **Flyer (slot, draft, for the wyvern in 0.7).** `root` > `body` > `chest` > `neck` > `head`; `chest` > `right_wing` >
 `right_wing_tip` (and `left_`); `body` > `right_leg`, `left_leg`, `tail`. Optional: `jaw`, `tail_2`, `tail_3`, `core`, `*_shin`.
 
-The two drafts are names only: they are confirmed (or changed, then fixed here) when those bosses are built.
+The flyer draft is names only: it is confirmed (or changed, then fixed here) when that boss is built.
 
 ## Standard animation set (D33)
 

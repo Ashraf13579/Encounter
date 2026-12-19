@@ -89,6 +89,24 @@ public final class SkyGameTests {
         });
     }
 
+    /** C161: a phase change in the air keeps the air loops synced (the 0.5/0.6 base string would put idle and walk back); landing restores them. */
+    @GameTest(template = ARENA, timeoutTicks = 160)
+    public static void aPhaseChangeInTheAirKeepsTheAirLoops(GameTestHelper h) {
+        BossEntity b = spawn(h, flyer("\"landing_ticks\":20,\"land_in\":[\"down\"]",
+                "[{\"id\":\"up\"},{\"id\":\"mid\",\"hp_below\":80},{\"id\":\"down\",\"hp_below\":40}]"));
+        h.runAfterDelay(60, () -> {
+            h.assertTrue(b.flight().flying() && b.animBase().startsWith("hover|fly|"), "flying: " + b.animBase());
+            b.setHealth(150);
+        });
+        h.runAfterDelay(65, () -> h.assertTrue(b.phaseIndex() == 1 && b.animBase().startsWith("hover|fly|"),
+                "phase mid, still in the air: " + b.phaseIndex() + " " + b.animBase()));
+        h.runAfterDelay(70, () -> b.setHealth(70));
+        h.runAfterDelay(130, () -> {
+            h.assertTrue(!b.flight().flying() && b.animBase().startsWith("idle|walk|"), "landed for down: " + b.animBase());
+            h.succeed();
+        });
+    }
+
     /** C158: an ability with land chosen in the air waits for the landing, then warns and strikes on the ground. */
     @GameTest(template = ARENA, timeoutTicks = 160)
     public static void aLandAbilityLandsFirstThenWarnsOnTheGround(GameTestHelper h) {

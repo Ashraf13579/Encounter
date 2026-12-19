@@ -113,7 +113,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         builder.define(PARTS, "");
         builder.define(BODY_PICKABLE, true);
         builder.define(ACTION, "");
-        builder.define(ANIM_BASE, "idle|walk|0");
+        builder.define(ANIM_BASE, "idle|walk|0|run|0");
         builder.define(HIDDEN_BONES, "");
         builder.define(BODY_W, 0F);
         builder.define(BODY_H, 0F);
@@ -206,13 +206,8 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     /** The synced action (both sides). */
     public AnimClock.Action action() { return AnimClock.decode(entityData.get(ACTION)); }
 
-    /** Server (D94): the synced base loops follow the flight: {@code hover|fly|0|<fly above>} in the air, idle and walk on the ground. */
-    void syncAirBase(boolean air) {
-        BossDefinition d = definition();
-        if (d == null) return;
-        AnimationsDef a = d.animations();
-        entityData.set(ANIM_BASE, air ? a.hover() + "|" + a.fly() + "|0|" + BossAnimator.AIR_MOVING : a.idle() + "|" + a.walk() + "|" + a.walkSpeed());
-    }
+    /** Server (D94): the synced base loops follow the flight (take-off, landing). */
+    void syncAirBase(boolean air) { refreshAnimBase(); }
 
     /**
      * Where beams start (0.7): the centre of the part with the id {@code head} when the boss has one (its mouth follows the bone
@@ -257,10 +252,16 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     String walkClip() { return PhaseAnimations.or(phaseAnimations().walk(), definition().animations().walk()); }
     String hitClip() { return PhaseAnimations.or(phaseAnimations().hit(), definition().animations().hit()); }
 
+    /**
+     * Server: the synced base loops, {@code idle|walk|walkSpeed|run|runSpeed|flyAbove} (D77, D80, D94). In the air (a flyer flying) the
+     * first two are its hover and fly loops, no run, and {@code flyAbove} is the speed above which fly plays; on the ground it is empty.
+     */
     private void refreshAnimBase() {
         BossDefinition d = definition();
         if (d == null || level().isClientSide) return;
-        entityData.set(ANIM_BASE, idleClip() + "|" + walkClip() + "|" + d.animations().walkSpeed());
+        AnimationsDef a = d.animations();
+        if (flight != null && flight.flying()) entityData.set(ANIM_BASE, a.hover() + "|" + a.fly() + "|0||0|" + BossAnimator.AIR_MOVING);
+        else entityData.set(ANIM_BASE, idleClip() + "|" + walkClip() + "|" + a.walkSpeed() + "|" + a.run() + "|" + a.runSpeed() + "|");
     }
 
     /** Server: the bones of broken parts with {@code hide_bone}, for every client (D77). */

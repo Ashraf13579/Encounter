@@ -1,9 +1,9 @@
-// Model session: plain client straight into the HollowKingReel world (no DevShots). The property name contains "encounter.shots"
+// Model session: plain client straight into the HollowKingReel world (no DevShots; -DreelWorld=<name> picks another world, 0.6). The property name contains "encounter.shots"
 // only so other sessions' "one client at a time" check sees this client; Boolean.getBoolean("encounter.shots") stays false.
 allprojects {
     afterEvaluate {
         runs.client {
-            arguments.addAll('--width', '1280', '--height', '720', '--quickPlaySingleplayer', 'HollowKingReel')
+            arguments.addAll('--width', '1280', '--height', '720', '--quickPlaySingleplayer', (System.getProperty('reelWorld') ?: 'HollowKingReel'))
             systemProperty 'encounter.shots_reel_model_session', 'true'
         }
     }

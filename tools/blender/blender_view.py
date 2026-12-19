@@ -209,4 +209,5 @@ def main():
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, fid + ".blend"))
 
 
-main()
+if __name__ == "__main__":      # blender -P runs it as __main__; blender_strip.py imports the helpers
+    main()

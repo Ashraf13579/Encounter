@@ -235,8 +235,8 @@ def run(folder, fid, body="biped", scale=1.0, glow_bones=()):
             R.check(glo <= min(ys) and max(ys) <= ghi, "anim: %s ground" % name,
                     "lowest point stays between %.1f and %.1f units (allowed %g to %g)" % (min(ys), max(ys), glo, ghi))
     for r, l in C.get("walk_pairs", []):
-        if "walk" not in anims:
-            break
+        if "walk" not in anims or C.get("gaits"):
+            break                      # a body type with gait checks (quadruped) is judged by footfall phase instead
         w = anims["walk"]
         sr = [K.sample_pose(w, w["animation_length"] * k / 8).get(r, {}).get("rot", (0, 0, 0))[0] for k in range(8)]
         sl = [K.sample_pose(w, w["animation_length"] * k / 8).get(l, {}).get("rot", (0, 0, 0))[0] for k in range(8)]
@@ -256,6 +256,8 @@ def run(folder, fid, body="biped", scale=1.0, glow_bones=()):
         info["walk_blocks_per_s"] = round(speed, 2)
         R.add("PASS", "anim: walk ground speed", "feet cover about %.1f blocks/s at scale %g (2 steps of %.1f units per %.2f s): "
               "match the boss's walking speed or the feet slide" % (speed, scale, step, w["animation_length"]))
+    if len(feet) == 4 and all(f in by for f in feet):
+        quadruped_gates(R, info, bones, anims, C, feet, scale)
     for name in C.get("air_loops", []):
         R.check(name in anims and anims[name].get("loop") is True, "anim: " + name, "present, loops" if name in anims else "missing")
     for r, l in C.get("flap_pairs", []):
@@ -272,6 +274,61 @@ def run(folder, fid, body="biped", scale=1.0, glow_bones=()):
         moving = bool(anims["idle"].get("bones"))
         R.check(moving, "anim: idle breathes", "idle moves" if moving else "idle is frozen", warn_only=True)
     return R, info
+
+
+def _phase(an, bone, n=24):
+    """Phase (0..1) of the first harmonic of a bone's x rotation over a loop: when it swings."""
+    L = an["animation_length"]
+    xs = np.array([K.sample_pose(an, L * k / n).get(bone, {}).get("rot", (0, 0, 0))[0] for k in range(n)])
+    c = np.sum(xs * np.exp(-2j * np.pi * np.arange(n) / n))
+    return (-np.angle(c) / (2 * np.pi)) % 1.0, float(np.std(xs))
+
+
+def _pdiff(a, b):
+    """a - b as a fraction of a cycle in -0.5..0.5."""
+    return (a - b + 0.5) % 1.0 - 0.5
+
+
+def quadruped_gates(R, info, bones, anims, C, feet, scale):
+    """Four-legged checks (0.6, D81): planted feet do not slide (idle, walk, run), the gait's footfall order, ground speed."""
+    import quad_kit as Q
+    for name, extra in C.get("extra_animations", {}).items():
+        if name not in anims:
+            R.add("WARN", "anim: " + name, "missing (recommended for this body type)")
+        elif anims[name].get("loop", False) != extra:
+            R.add("FAIL", "anim: " + name, "loop is %s, must be %s" % (json.dumps(anims[name].get("loop")), json.dumps(extra)))
+        else:
+            R.add("PASS", "anim: " + name, "present, loop=%s" % json.dumps(extra))
+    for name in ("idle", "walk", "run"):
+        if name not in anims:
+            continue
+        v, worst, p90 = Q.foot_slip(bones, anims[name], feet)
+        allowed = max(1.0, 0.15 * abs(v))
+        R.check(p90 <= allowed, "anim: %s feet planted" % name,
+                "grounded feet slip %.2f units/s (90th pct, worst %.2f) against a ground speed of %.2f (allowed %.2f)" % (p90, worst, v, allowed))
+        if name in ("walk", "run"):
+            info[name + "_blocks_per_s"] = round(abs(v) * K.UNIT * scale, 2)
+            R.add("PASS", "anim: %s ground speed" % name, "feet carry the body at %.2f blocks/s at scale %g: the boss JSON's "
+                  "animations.%s_speed" % (abs(v) * K.UNIT * scale, scale, name))
+    legs = {f: f[:-len("_foot")] + "_leg" for f in feet}
+    for name, kind in C.get("gaits", {}).items():
+        if name not in anims:
+            continue
+        ph = {}
+        for f, lg in legs.items():
+            ph[lg], amp = _phase(anims[name], lg)
+        fr, fl, br, bl = (ph[n + "_leg"] for n in ("front_right", "front_left", "back_right", "back_left"))
+        if kind == "lateral_sequence":
+            # hind leads the fore leg of its side by a quarter cycle (a thigh swings forward when its phase comes)
+            lead = [_pdiff(fr, br), _pdiff(fl, bl)]
+            ok = all(0.12 <= x <= 0.38 for x in lead) and abs(_pdiff(fr, fl)) > 0.4 and abs(_pdiff(br, bl)) > 0.4
+            R.check(ok, "anim: %s gait" % name, "four-beat lateral sequence: fore follows hind by %.2f / %.2f cycle (want 0.12 to "
+                    "0.38), left and right %.2f / %.2f apart (want ~0.5)" % (lead[0], lead[1], abs(_pdiff(fr, fl)), abs(_pdiff(br, bl))))
+        elif kind == "trot":
+            dg = [abs(_pdiff(fr, bl)), abs(_pdiff(fl, br))]
+            ok = all(x <= 0.1 for x in dg) and abs(_pdiff(fr, fl)) > 0.4
+            R.check(ok, "anim: %s gait" % name, "trot: diagonal pairs %.2f / %.2f cycle apart (want <= 0.1), left and right %.2f apart"
+                    % (dg[0], dg[1], abs(_pdiff(fr, fl))))
 
 
 def pose_gap(a, b):
