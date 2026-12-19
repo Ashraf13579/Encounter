@@ -1529,6 +1529,20 @@ Format of an entry:
 - Open work item 12 no longer says the winged section waits for the dragon session.
 - Verified: `cleanTest test runGameTestServer` 164 JUnit with 0 failures, 89/89 GameTests.
 
+### C134 (2026-12-19) The Gravewarden: an arc on the chop, and a warden's look (coordinator's review)
+- **Files:** `tools/blender/biped_template.py` (`strike_acts(strike=...)`: in-between keys on the strike); `tools/blender/gravewarden.py`;
+  the shipped gravewarden model files; `GravewardenDataTest` (the cloak is checked too); `docs/models/gravewarden/` (reel, contact
+  sheet, strips, preview, gates, still, `gravewarden_chop_ingame.jpg`, `ANIMATION_REVIEW.md` round 3); `docs/TEMPLATES.md`,
+  `docs/VERSION_0.6.md`, `tools/blender/README.md`.
+- **What:**
+  - The chop passes through a solved downswing pose (`CHOP_ARC`, the halberd out ahead at head height): 4 frames from overhead
+    to the ground, an arc instead of a cut. The template default (no `strike`) is unchanged: the King and the knight do not use it.
+  - The look: an open helm with cheek guards and a crown of 7 nails; a tattered grave-cloak (`cape`) on a spring; rusted scraps
+    (a broken right pauldron, a lame, a tasset, a vambrace); soul-glow in the eye sockets; a crescent halberd blade with horns, a
+    hooked back spike and a longer point. 22 bones, 66 cubes, all gates pass.
+- **Verified:** in-game reel take 3 (lock 05:39:20 to 05:42:19; the loop measured 64.15 s against 64.15 s); the Hollow King's
+  export still byte-identical; `cleanTest test runGameTestServer` 164 JUnit with 0 failures, 89/89 GameTests.
+
 ### C95 (2026-12-19) Coordinator: 0.7 lands on main with the Warg and the templates guide
 - main fast-forwarded to `v0.7-dragon` (386522a, which already held main b709138), then `v0.6-warg` (4d6bff6) merged in. The only
   conflict was CHANGE.md's state block; both lines are kept.

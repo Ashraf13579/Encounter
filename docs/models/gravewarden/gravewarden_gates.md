@@ -6,8 +6,8 @@ PASS  rig: parents                 as the contract says
 PASS  rig: unique bone names       ok
 PASS  rig: right is -x             right_* pivots at -x, left_* at +x
 PASS  rig: extra bones             2 model-specific bones (allowed): loincloth, loincloth_back
-PASS  count: bones                 21 (max 64)
-PASS  count: cubes                 47 (max 400)
+PASS  count: bones                 22 (max 64)
+PASS  count: cubes                 66 (max 400)
 PASS  texture: size matches geo    png 128x128, geo 128x128
 PASS  texture: size                128x128 (powers of two, max 1024)
 PASS  glowmask: size               128x128
@@ -17,12 +17,12 @@ PASS  texture: UVs inside          ok
 PASS  texture: no shared texels    ok
 PASS  texture: texel density       16.0 to 16.0 texels per block in game at scale 1 (want 8 to 32, even)
 PASS  texture: faces painted       ok
-PASS  glowmask: present            96 glowing texels
+PASS  glowmask: present            98 glowing texels
 PASS  glowmask: on the model       ok
-PASS  glowmask: head               2 glowing texels on bone head
+PASS  glowmask: head               4 glowing texels on bone head
 PASS  glowmask: core               94 glowing texels on bone core
 PASS  pose: feet on the ground     lowest point y=0.00 units (want 0)
-PASS  pose: height in game         3.97 blocks at scale 1 (want 2.5 to 8)
+PASS  pose: height in game         4.22 blocks at scale 1 (want 2.5 to 8)
 PASS  geometry: no floating parts  every cube touches the body
 PASS  geo: visible bounds          cover the model
 PASS  anim: idle                   present, loop=true
@@ -43,4 +43,4 @@ PASS  anim: walk ground speed      feet cover about 2.8 blocks/s at scale 1 (2 s
 PASS  anim: idle breathes          idle moves
 ```
 
-ALL GATES PASSED  (bones 21, cubes 47, texels_per_block 16.0, height_blocks 3.97, width_blocks 1.12, walk_blocks_per_s 2.78)
+ALL GATES PASSED  (bones 22, cubes 66, texels_per_block 16.0, height_blocks 4.22, width_blocks 1.16, walk_blocks_per_s 2.78)

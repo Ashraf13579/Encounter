@@ -157,7 +157,7 @@ howl. `ash_warg.py` is the whole of it. Model, colours, numbers, reel settings a
 - **Bones.** The contract's 15 required bones: `root`, `hips`, `torso`, `head`; each arm has `arm`, `forearm`, `hand`;
   each leg has `leg`, `shin`. Optional bones: `neck`, `jaw`, `*_foot`, `*_item` (the weapon or shield: swap the item and keep
   the clips), `cape`, `core` (the usual weak point).
-- **Start from** `gravewarden.py` (under 300 lines, every part labelled 1 to 7). Copy it and change it. `biped_template.py`
+- **Start from** `gravewarden.py` (about 320 lines, every part labelled 1 to 7). Copy it and change it. `biped_template.py`
   also keeps the blockout knight (the rig tests' fixture) with its own simple clips; do not start from those.
 - **The motion kit** (`biped_kit.py`, 0.6): what the Hollow King's clips are made with, moved out of his script so every biped
   shares it:
@@ -195,19 +195,24 @@ howl. `ash_warg.py` is the whole of it. Model, colours, numbers, reel settings a
 | Hanging cloth, chains, a loose jaw | `SPRINGS`: one `B.Spring(bone, parents, Hz, damping, lim=, lo=)` each; lower Hz swings slower |
 | An ability | Three solved key poses (wind, contact, follow) and one `T.strike_acts(...)` line; the windup's length is `WIND[name]` = telegraph / 20 |
 | A different tell | `strike_acts(hold=, load=, strain=, wind_layers=...)`: how long and how hard the held pose strains (the Gravewarden adds a bone rattle) |
+| A heavy weapon's arc | `strike_acts(strike=((0.91, ARC_POSE, "in"),))`: in-between keys on the strike, so the swing passes through them instead of cutting straight to the contact |
 | Colours | `STYLES` and their painters |
 
 ### Worked example 1: the Gravewarden (`gravewarden.py`, small, two-handed)
 
-- A skeletal halberd-bearer, 4 blocks tall and thin, at scale 1.0: 21 bones and 47 cubes in 7 styles; `gravewarden.py` is
-  278 lines including the solved poses.
+- A skeletal halberd-bearer, 4.2 blocks tall and thin, at scale 1.0: 22 bones and 66 cubes in 7 styles; `gravewarden.py` is
+  320 lines including the solved poses. Its warden look (crown of nails, grave-cloak, rusted scraps, soul-lit eyes, a crescent
+  halberd) came in a second pass (C134): 19 cubes and 40 lines.
 - Every clip comes from the builders: `idle_act`, `walk_act` and `hit_act` from the stance, `death_act` from its kneel and
   slump, and two `strike_acts`:
   - the sweep (`cleave`, 180°, telegraph 20): coil with the halberd high over the right shoulder, cut across, the left foot
     steps;
   - the chop (`shockwave`, telegraph 24): raised behind the head and held, down into the ground on the seam, the blade sticks,
     then is wrenched out.
-- Its own code is a bone rattle layer (the tell) and a short phase entry. Springs: the two loincloths and the jaw.
+- Its own code is a bone rattle layer (the tell) and a short phase entry. Springs: the grave-cloak, the two loincloths and the
+  jaw.
+- The chop's downswing has an in-between key (`strike_acts(strike=...)`): overhead, the halberd out ahead at head height, the
+  ground, so it arcs over 4 frames instead of cutting in 2.
 - Fight file `gravewarden.json`: phases `watch`, then `risen` at 50 % (20 % faster; the chop also raises 2 skeletons, at most
   twice).
 - What it taught the kit:

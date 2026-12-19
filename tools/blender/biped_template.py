@@ -329,7 +329,7 @@ def death_act(base, kneel, slump, P, name="death", length=4.0, step="right"):
 
 
 def strike_acts(name, base, wind, contact, follow, P, wind_len, rel_len, *, anticipation=0.12, load=0.06, hold=0.2,
-                contact_in_windup=True, strain=0.6, step=None, recover=None, wind_layers=(), rel_layers=()):
+                contact_in_windup=True, strain=0.6, step=None, recover=None, wind_layers=(), rel_layers=(), strike=()):
     """A windup and its release from three key poses (wind = fully loaded, contact = the moment it lands, follow = the end of the
     swing), with the principles built in:
       anticipation: the windup starts with a small move the other way (`anticipation` of the way back from wind) and a knee dip;
@@ -339,13 +339,16 @@ def strike_acts(name, base, wind, contact, follow, P, wind_len, rel_len, *, anti
       follow-through: the release snaps past contact into follow (ease "snap"), drifts a little further and holds;
       settle: it recovers through `recover` (default: halfway back with a counter-overshoot) into the stance, so it blends into idle;
       overlap: the head and the item trail the body (biped_kit.bake's lags), springs swing on.
-    step = (side, t0, t1, height): a foot steps in the release (to catch the swing's weight). Wind keys at fractions of wind_len,
+    strike = ((fraction, pose, ease), ...): in-between keys on the strike itself, between the held load and the contact (an arc:
+    a big weapon's downswing passes through them instead of cutting straight to the contact); the contact key then passes through
+    at full speed. step = (side, t0, t1, height): a foot steps in the release (to catch the swing's weight). Wind keys at fractions of wind_len,
     release keys in seconds. The windup's last pose is the release's first: no pop at the seam."""
     ant = B.addp(B.mixp(base, wind, -anticipation), dip(P, 3))
     loaded = B.mixp(base, wind, 1.0 + load)
     if contact_in_windup:
         wk = [(0, base, "io"), (0.15, ant, "io"), (0.6, wind, "out"), (0.6 + hold * 0.4, loaded, "io"),
-              (min(0.97, 0.6 + hold * 0.4 + 0.12), B.mixp(loaded, wind, 1.0), "io"), (1.0, contact, "in")]
+              (min(0.97, 0.6 + hold * 0.4 + 0.12), B.mixp(loaded, wind, 1.0), "io")]
+        wk += [(u, p, e) for u, p, e in strike] + [(1.0, contact, "lin" if strike else "in")]
         first = contact
     else:
         wk = [(0, base, "io"), (0.15, ant, "io"), (0.6, wind, "out"), (1.0, loaded, "io")]

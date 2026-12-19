@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The Gravewarden (0.6, the biped template's second boss after the Hollow King, docs/TEMPLATES.md): two phases, every clip the
  * fight names is shipped at its telegraph's length, the server rig is the same export, and the template's secondary motion (the
- * loincloth and the jaw on springs) moves in every clip.
+ * loincloths, the jaw and the grave-cloak on springs) moves in every clip.
  */
 class GravewardenDataTest {
     private static final String BOSS = "src/main/resources/data/encounter/encounter/boss/gravewarden.json";
@@ -43,7 +43,7 @@ class GravewardenDataTest {
         JsonObject anim = clips(ANIM);
         for (String clip : anim.keySet()) {
             JsonObject bones = anim.getAsJsonObject(clip).getAsJsonObject("bones");
-            for (String b : List.of("loincloth", "loincloth_back", "jaw"))
+            for (String b : List.of("loincloth", "loincloth_back", "jaw", "cape"))
                 assertTrue(bones != null && bones.has(b), clip + ": " + b + " is animated");
         }
     }

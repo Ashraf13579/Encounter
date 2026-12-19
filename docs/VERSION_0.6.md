@@ -163,5 +163,8 @@ Found while testing: `BossParts` subtracts the hit's amount before the multiplie
   the shaft near the butt, the guard forward.
 - **Time:** 33 minutes from the task to a documented boss, the kit and the builders included. The timeline is in
   `docs/TEMPLATES.md`.
+- **Then a second pass on the coordinator's review** (C134): an arc on the chop (in-between strike keys, a template option) and
+  a warden's look (helm and nails, a grave-cloak on a spring, scraps, soul-lit eyes, a crescent halberd). He is the template's
+  proof, not a flagship, so it stayed at 66 cubes.
 - **Then the Warg's two weak points** (C131): the howl's neck now leads, the head overlaps and settles, and the howl swells and
   sways; the ruff is tufts instead of slabs. The Warg was re-recorded in game.

@@ -37,12 +37,19 @@ recorded; take 2 recorded 140 s. Loop measured 64.15 s against 64.15 s expected.
 
 - The template carried the whole clip set: no clip needed hand-written motion code beyond its key poses.
 - The secondary motion (head lag, the halberd's head trailing the arms, the loincloths and the jaw on springs) comes from the kit
-  and makes a 47-cube model look alive.
+  and makes a small model look alive.
+
+## Round 3 (coordinator's review, C134)
+
+| clip / part | finding | fix |
+|---|---|---|
+| chop_windup | The strike went from overhead to the ground in 2 frames: a cut, not an arc | `strike_acts` gained in-between strike keys; the chop passes through a solved downswing pose (the halberd out ahead at head height) at 0.91 of the windup. 4 frames from the held pose to the ground. In game: `gravewarden_chop_ingame.jpg` (the slow pass). |
+| look | At 47 cubes he read as a vanilla skeleton holding an axe | A warden's identity: a battered open helm with cheek guards and a crown of 7 nails driven through it; a tattered grave-cloak on a spring (held off his back, pushed back by the thighs); a broken right pauldron and a lame under the left; a tasset; a vambrace; soul-glow filling the eye sockets; a long crescent blade with horns, a hooked back spike and a longer point. 66 cubes, 22 bones. |
+
+Re-recorded in game (lock 05:39:20 to 05:42:19; loop 64.15 s against 64.15 s).
 
 ## Still weak
 
-- The chop's strike lasts 2 frames (overhead to the ground between the windup's last two keys). It reads as a blow in game, but a
-  smear frame or one more in-between key would sell the weight.
 - The rear-hand slide between the guard grip and the attack grip happens within the windup's anticipation: visible at x0.4.
 - From the front the skeleton is thin (1.1 blocks wide with the halberd). In a dark crypt the soul-fire and the eyes carry it, but
   this was only checked in daylight.

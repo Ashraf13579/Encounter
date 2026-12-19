@@ -42,7 +42,7 @@ picks up a new install in about a second (C18).
 | `ironhide_behemoth.py`, `behemoth_clips.py` | The Ironhide Behemoth (`encounter:ironhide_behemoth`, 0.6 flagship): 39 bones, 372 cubes, a 6-segment tail, a tower on its back with spring-driven tower, chains and banner, and 22 clips. |
 | `ash_warg.py` | The Ash Warg (`encounter:ash_warg`, 0.6): the quadruped template's second beast, a lean wolf mini-boss in one file (24 bones, 89 cubes, pounce and howl). The worked example in `docs/TEMPLATES.md`. |
 | `biped_kit.py` | The biped motion kit (0.6): poses, eased tracks, layers, flat feet and foot lock, overlap, springs, `bake()`. Cut out of `hollow_king.py` (his export is byte-identical); `biped_template.py`'s clip builders (`idle_act`, `walk_act`, `hit_act`, `death_act`, `strike_acts`) stand on it. |
-| `gravewarden.py` | The Gravewarden (`encounter:gravewarden`, 0.6): the biped template's second boss, a skeletal halberd-bearer built from the clip builders (21 bones, 47 cubes, sweep and chop). The biped worked example in `docs/TEMPLATES.md`. |
+| `gravewarden.py` | The Gravewarden (`encounter:gravewarden`, 0.6): the biped template's second boss, a skeletal halberd-bearer built from the clip builders (22 bones, 66 cubes, sweep and chop). The biped worked example in `docs/TEMPLATES.md`. |
 | `blender_strip.py`, `strip_sheet.py` | Filmstrip renders and the labelled sheet (used by `--strips`). |
 | `seam.py` | `python seam.py OUT_DIR ID ABILITY`: which bones break a windup -> release seam. |
 | `sound_cues.py` | `python sound_cues.py OUT_DIR ID [bone...]`: per clip, the frame each foot lands and where a bone moves fastest (for the sounds list). |

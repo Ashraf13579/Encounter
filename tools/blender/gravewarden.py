@@ -6,7 +6,7 @@ green soul-fire in the ribs (the weak point), a long two-handed halberd. Two abi
   python tools/blender/pose_solver.py gravewarden          solves the key poses (paste the KEY it prints below)
   python tools/blender/make_boss.py gravewarden --strips side,front34     gates, strips; --ship . to ship
 
-Its parts: 1. META + DIMS, 2. look (STYLES), 3. the model, 4. key poses (solved), 5. Params, 6. clips, 7. build. Under 300 lines.
+Its parts: 1. META + DIMS, 2. look (STYLES), 3. the model, 4. key poses (solved), 5. Params, 6. clips, 7. build. About 320 lines.
 """
 import math
 import os
@@ -75,6 +75,7 @@ def build_model():
     hips = M.bone("hips", "root", (0, HIP_Y, 0))
     hips.box("bone", (0, 31, 0), (9, 4, 5))                                       # pelvis
     hips.box("iron", (0, 33.5, 0), (10, 1, 6))                                    # a rusted belt
+    hips.box("iron", (-4.5, 30.5, -3), (4, 5, 1), rotation=(-10, 0, 8), pivot=(-4.5, 33, -3))   # one tasset left on the belt
     front = M.bone("loincloth", "hips", (0, 33, -3))
     front.box("rag", (0, 27, -3.5), (6, 12, 1))
     back = M.bone("loincloth_back", "hips", (0, 33, 3))
@@ -96,15 +97,26 @@ def build_model():
         torso.box("bone", (0, y, 0), (wdt, 1, 6))                                # ribs
     torso.box("bone", (0, 45, -3), (2, 8, 1))                                    # sternum
     torso.box("bone", (0, 50, 0.5), (14, 2, 3))                                  # collarbones
-    torso.box("iron", (7, 51.5, 0.5), (5, 2, 6))                                 # one rusted pauldron (his left)
+    torso.box("iron", (7, 51.5, 0.5), (5, 2, 6))                                 # a rusted pauldron (his left) ...
+    torso.box("iron", (7.5, 49.5, 0.5), (4, 2, 5), tone=-0.2)                    # ... with a lame under it
+    torso.box("iron", (-7, 51.5, 0.5), (4, 1, 5), tone=-0.3)                     # and a broken one on the right
+    cloak = M.bone("cape", "torso", (0, 50, 3))                                  # the grave-cloak: tattered, on a spring
+    cloak.box("rag", (0, 39, 3.5), (13, 22, 1), paint={"south": [cloak_tears]}, face_style={"north": "dark"})
+    cloak.box("rag", (0, 50, 2.5), (14, 2, 3))                                   # its gathered top on the shoulders
     core = M.bone("core", "torso", (0, 44, 0))
     core.box("soul", (0, 44, 0), (4, 5, 3))                                      # the soul-fire: the weak point
 
     head = M.bone("head", "torso", (0, 52, 0))
     head.box("bone", (0, 53, 0.5), (2, 5, 2))                                    # neck
     head.box("bone", (0, 58.5, 0), (7, 7, 7), paint={"north": [eyes]})          # skull
-    head.box("iron", (0, 62.5, 0), (8, 2, 8))                                    # half-helm
-    head.box("iron", (0, 61, -4.5), (2, 3, 1))                                   # nose guard
+    head.box("iron", (0, 62.5, 0), (8, 2, 8))                                    # an open helm, battered ...
+    head.box("iron", (0, 61, -4.5), (2, 3, 1))                                   # ... its nose guard
+    for sx in (-1, 1):
+        head.box("iron", (sx * 4, 59.5, -1), (1, 5, 5), tone=-0.15)              # cheek guards
+    for k, (x, z, hgt, lean) in enumerate(((0, -4, 4, -8), (-3, -3.5, 3, -6), (3, -3.5, 3, 6), (-4, 0, 4, -10), (4, 0, 4, 10),
+                                           (-2.5, 3.5, 3, -4), (2.5, 3.5, 3, 4))):
+        head.box("iron", (x, 63.5 + hgt / 2, z), (1, hgt, 1), rotation=(0, 0, -lean), pivot=(x, 63.5, z),
+                 tone=0.15 if k % 2 else 0.0)                                    # a crown of nails, driven through the helm
     jaw = M.bone("jaw", "head", (0, 56, 0))
     jaw.box("bone", (0, 55, -1), (5, 2, 5))
 
@@ -117,16 +129,35 @@ def build_model():
     hand = M.bone("right_hand", "right_forearm", (-7, 28.5, 0.5))
     hand.box("bone", (-7, 27, 0), (3, 3, 3))
     M.mirror("right_")
+    M.bones["left_forearm"].box("iron", (7, 33, 0.5), (3, 5, 3), tone=-0.1)      # a rusted vambrace (left only)
 
     item = M.bone("right_item", "right_hand", (-7, 27, 0))                       # the halberd, held forward at rest
     item.box("wood", (-7, 27, -14), (2, 2, 48))                                  # shaft: z +10 .. -38
     item.box("iron", (-7, 27, 10.5), (3, 3, 1))                                  # butt cap
-    item.box("edge", (-7, 23.5, -33), (1, 5, 6))                                 # axe blade (below the shaft at rest)
-    item.box("edge", (-7, 20.5, -33), (1, 1, 8))                                 # its edge
-    item.box("iron", (-7, 30, -33), (1, 4, 2))                                   # back spike
-    item.box("edge", (-7, 27, -40), (1, 2, 4))                                   # spear point
+    item.box("edge", (-7, 22.5, -33), (1, 7, 8))                                 # a long crescent blade (below the shaft at rest)
+    item.box("edge", (-7, 18.5, -33), (1, 1, 10))                                # its edge, wider than the blade
+    item.box("edge", (-7, 19, -38.5), (1, 2, 1))                                 # the crescent's upper horn
+    item.box("edge", (-7, 19, -27.5), (1, 2, 1))                                 # ... and lower horn
+    item.box("iron", (-7, 31, -33), (1, 6, 2))                                   # back spike ...
+    item.box("iron", (-7, 34, -34.5), (1, 1, 2))                                 # ... hooked forward
+    item.box("edge", (-7, 27, -41), (1, 2, 6))                                   # a long spear point
+    item.box("iron", (-7, 27, -27.5), (2, 2, 1))                                 # binding below the head
     item.box("iron", (-7, 27, -36.5), (3, 3, 3))                                 # the socket
     return M
+
+
+def cloak_tears(w, h):
+    """The cloak's back: holes and a torn, ragged hem (dark texels read as tears at a distance)."""
+    rng = np.random.default_rng(5)
+    o = []
+    for i in range(w):
+        cut = int(rng.integers(0, 6))
+        for j in range(h - cut, h):
+            o.append((i, j, "dark", 0))
+    for _ in range(5):
+        i, j = int(rng.integers(1, w - 1)), int(rng.integers(3, h - 8))
+        o += [(i, j, "dark", 0), (i, j + 1, "dark", 1)]
+    return o
 
 
 def eyes(w, h):
@@ -139,6 +170,7 @@ def eyes(w, h):
                 if 0 <= i < w:
                     o.append((i, j, "dark", 0))
         o.append((x0, h // 2 - 1, "soul", 4))
+        o.append((x0, h // 2, "soul", 3))                                        # the soul-glow fills the socket (glowmask)
     o.append((int(c), h // 2 + 1, "dark", 0))
     for i in range(1, w - 1):
         o.append((i, h - 1, "dark", 1 if i % 2 else 3))                         # teeth line
@@ -161,6 +193,8 @@ KEY_TARGETS = {   # name: (body, right hand, spear point, item roll, two-handed,
                (-4, 62, 4), (-4, 78, 44), 0, True, None),
  "CHOP_HIT": (L(torso=(34, 0, 0), head=(-12, 0, 0), right_leg=(24, 0, 4), right_shin=(20, 0, 0), left_leg=(-42, 0, -4), left_shin=(48, 0, 0)),
               (-4, 18, -18), (-4, 1, -56), 0, True, None),
+ "CHOP_ARC": (L(torso=(14, 0, 0), head=(-14, 0, 0), right_leg=(10, 0, 4), right_shin=(16, 0, 0), left_leg=(-28, 0, -4), left_shin=(32, 0, 0)),
+              (-4, 46, -16), (-4, 64, -56), 0, True, None),       # the downswing: the halberd out ahead at head height, coming down
  "RISE": (L(torso=(-22, 0, 0), head=(-26, 0, 0), right_leg=(-4, 0, 6), right_shin=(6, 0, 0), left_leg=(4, 0, -6), left_shin=(4, 0, 0)),
           (-14, 46, -6), (-12, 86, -18), 0, False, None),
  "KNEEL": (L(torso=(20, 0, 0), head=(28, 0, 0), right_leg=(10, 0, 4), right_shin=(85, 0, 0), left_leg=(-85, 0, -4), left_shin=(85, 0, 0)),
@@ -176,6 +210,7 @@ KEY = {  # solved by pose_solver.py (BASE with the left hand forward on the shaf
     "SWEEP_END": {'hips': (0.0, -22.0, 0.0, 0.0, -2.6, 0.0), 'torso': (12.0, -32.0, 0.0), 'head': (-6.0, 36.0, 0.0), 'right_leg': (10.0, 0.0, 4.0), 'right_shin': (8.0, 0.0, 0.0), 'left_leg': (-22.0, 0.0, -4.0), 'left_shin': (22.0, 0.0, 0.0), 'right_arm': (11.5, -8.0, -14.0), 'right_forearm': (-76.1, 0.0, 0.0), 'right_hand': (3.5, 0.0, 0.0), 'right_item': (0.8, 53.8, -90.0), 'left_arm': (32.6, 0.7, 31.5), 'left_forearm': (-64.6, 0.0, 0.0)},
     "CHOP_WIND": {'torso': (-16.0, 0.0, 0.0), 'head': (-12.0, 0.0, 0.0), 'right_leg': (-4.0, 0.0, 4.0), 'right_shin': (12.0, 0.0, 0.0), 'left_leg': (-14.0, 0.0, -4.0), 'left_shin': (16.0, 0.0, 0.0), 'hips': (0.0, 0.0, 0.0, 0.0, -2.0, 0.0), 'right_arm': (-114.2, -4.9, 10.1), 'right_forearm': (-92.5, 0.0, 0.0), 'right_hand': (4.0, 0.0, 0.0), 'right_item': (59.6, 4.1, 0.0), 'left_arm': (-100.1, 26.9, -26.2), 'left_forearm': (-71.2, 0.0, 0.0)},
     "CHOP_HIT": {'torso': (34.0, 0.0, 0.0), 'head': (-12.0, 0.0, 0.0), 'right_leg': (24.0, 0.0, 4.0), 'right_shin': (20.0, 0.0, 0.0), 'left_leg': (-42.0, 0.0, -4.0), 'left_shin': (48.0, 0.0, 0.0), 'hips': (0.0, 0.0, 0.0, 0.0, -5.6, 0.0), 'right_arm': (-54.9, -4.4, -5.2), 'right_forearm': (0.0, 0.0, 0.0), 'right_hand': (5.2, 0.0, 0.0), 'right_item': (42.3, 4.4, 0.0), 'left_arm': (-11.0, 18.2, 27.0), 'left_forearm': (-41.3, 0.0, 0.0)},
+    "CHOP_ARC": {'torso': (14.0, 0.0, 0.0), 'head': (-14.0, 0.0, 0.0), 'right_leg': (10.0, 0.0, 4.0), 'right_shin': (16.0, 0.0, 0.0), 'left_leg': (-28.0, 0.0, -4.0), 'left_shin': (32.0, 0.0, 0.0), 'hips': (0.0, 0.0, 0.0, 0.0, -3.2, 0.0), 'right_arm': (-43.4, -14.6, -11.4), 'right_forearm': (-106.0, 0.0, 0.0), 'right_hand': (5.9, 0.0, 0.0), 'right_item': (105.9, -14.9, 0.0), 'left_arm': (-14.7, 56.6, 10.7), 'left_forearm': (-105.6, 0.0, 0.0)},
     "RISE": {'torso': (-22.0, 0.0, 0.0), 'head': (-26.0, 0.0, 0.0), 'right_leg': (-4.0, 0.0, 6.0), 'right_shin': (6.0, 0.0, 0.0), 'left_leg': (4.0, 0.0, -6.0), 'left_shin': (4.0, 0.0, 0.0), 'hips': (0.0, 0.0, 0.0, 0.0, -2.1, 0.0), 'right_arm': (-7.6, 24.2, 16.0), 'right_forearm': (-98.6, 0.0, 0.0), 'right_hand': (3.5, 0.0, 0.0), 'right_item': (52.0, -9.0, 0.0)},
     "KNEEL": {'torso': (20.0, 0.0, 0.0), 'head': (28.0, 0.0, 0.0), 'right_leg': (10.0, 0.0, 4.0), 'right_shin': (85.0, 0.0, 0.0), 'left_leg': (-85.0, 0.0, -4.0), 'left_shin': (85.0, 0.0, 0.0), 'hips': (0.0, 0.0, 0.0, 0.0, -14.3, 0.0), 'right_arm': (33.0, 5.2, -8.7), 'right_forearm': (-115.5, 0.0, 0.0), 'right_hand': (6.0, 0.0, 0.0), 'right_item': (90.2, -0.1, 0.0)},
     "SLUMP": {'torso': (46.0, 0.0, 10.0), 'head': (42.0, 0.0, 0.0), 'right_leg': (10.0, 0.0, 4.0), 'right_shin': (85.0, 0.0, 0.0), 'left_leg': (-85.0, 0.0, -4.0), 'left_shin': (85.0, 0.0, 0.0), 'left_arm': (-20.0, 0.0, -10.0), 'left_forearm': (-20.0, 0.0, 0.0), 'hips': (0.0, 0.0, 0.0, 0.0, -14.3, 0.0), 'right_arm': (-52.1, 6.9, 1.2), 'right_forearm': (0.0, 0.0, 0.0), 'right_hand': (4.5, 0.0, 0.0), 'right_item': (17.9, 12.9, 0.0)},
@@ -201,7 +236,11 @@ WIND = {"sweep": 1.0, "chop": 1.2}          # = the telegraphs in gravewarden.js
 SPRINGS = (B.Spring("loincloth", ("hips",), 1.7, 0.3, lim=lambda p: p.get("hips", (0,) * 6)[0] + min(0.0, p.get("right_leg", (0,) * 6)[0], p.get("left_leg", (0,) * 6)[0]) + 2.0),
            B.Spring("loincloth_back", ("hips",), 1.4, 0.32,
                     lo=lambda p: p.get("hips", (0,) * 6)[0] + max(0.0, p.get("right_leg", (0,) * 6)[0], p.get("left_leg", (0,) * 6)[0]) - 2.0),
-           B.Spring("jaw", ("hips", "torso", "head"), 3.2, 0.25, rest=(4.0, 0.0)))
+           B.Spring("jaw", ("hips", "torso", "head"), 3.2, 0.25, rest=(4.0, 0.0)),
+           # the cloak hangs behind him: held off his back and pushed back by a thigh swinging back
+           B.Spring("cape", ("hips", "torso"), 1.2, 0.38,
+                    lo=lambda p: max(p.get("hips", (0,) * 6)[0] + p.get("torso", (0,) * 6)[0] + 4.0,
+                                     p.get("hips", (0,) * 6)[0] + max(p.get("right_leg", (0,) * 6)[0], p.get("left_leg", (0,) * 6)[0]) + 6.0)))
 LAGS = (B.HEAD, ("right_item", ("right_arm", "right_forearm"), 0.05, 0.12))
 
 
@@ -233,7 +272,10 @@ def ability_acts():
     # the chop: rise onto the toes with the halberd high behind the head, hold (the rattle is the tell), then down into the ground;
     # the blade sticks for a beat and is wrenched out
     stuck = B.addp(key("CHOP_HIT"), B.V({"torso": (4, 0, 0)}))
-    chop = T.strike_acts("chop", base, key("CHOP_WIND"), key("CHOP_HIT"), stuck, P, WIND["chop"], 1.4, hold=0.3,
+    # the downswing gets an in-between (C134): overhead -> the halberd out ahead at head height -> the ground, an arc over 4 frames
+    # instead of a straight cut in 2
+    chop = T.strike_acts("chop", base, key("CHOP_WIND"), key("CHOP_HIT"), stuck, P, WIND["chop"], 1.4, hold=0.25,
+                         strike=((0.91, key("CHOP_ARC"), "in"),),
                          recover=B.addp(key("CHOP_HIT"), B.V({"torso": (-10, 0, 0), "right_arm": (-25, 0, 0), "left_arm": (-25, 0, 0)})),
                          wind_layers=(lambda u: rattle(0.6, 0.96, 0.8)(u),))
     return sweep + chop
