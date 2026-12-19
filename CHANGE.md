@@ -596,6 +596,22 @@ Format of an entry:
 - **Verified:** 130 JUnit, 53 GameTests; `-DencounterScenes=all` 51/51 (grips at 1.89 and 1.98 from the hands when use was pressed);
   `mp_pair.py` 18/18.
 
+## 2026-12-19 (0.8, the quest core, C200 to C249; decisions D110 to D129 in `docs/VERSION_0.8.md`; branch `v0.8-quests`)
+
+### C200 (2026-12-19) 0.8 design: the quest core
+- **What:** `docs/VERSION_0.8.md` (D110 to D129):
+  - quests as datapack files, made of stages in order with objectives in any order;
+  - six objective types: kill, boss, collect, deliver, reach (a place or near a living boss), flag;
+  - prerequisites (quests, faction points, party level, flags) and rewards (items, XP, party XP, faction points, loot table,
+    commands);
+  - personal or party quests, with party progress stored on the party;
+  - repeatable quests with cooldowns, QuestEvents, commands and flags;
+  - a quest board block with board ids, and a quest log screen on J;
+  - the Hollow King chain as the worked example.
+- **Why:** the coordinator's 0.8 brief (Ashraf's "custom quest systems with layers of integration, quest boards and an easy GUI").
+  Read for it: MINDMAP, research/CUSTOMNPC (scripts-only and no board there), PARTIES_AND_ALIGNMENT.
+- **Not built yet:** everything; the design comes first.
+
 ## 2026-12-19 (0.7, Vaelith the Storm Wyrm: the flyer flagship, C150 to C199; decisions D90 to D99 in `docs/VERSION_0.7.md`)
 
 ### C150 (2026-12-19) Pipeline for flyers: scale keys, `motion_kit`, contact sheets, flyer gates
