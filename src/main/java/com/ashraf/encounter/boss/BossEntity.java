@@ -78,6 +78,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     private final BossAnimator animator = new BossAnimator(this);
     private final BossClimb climb = new BossClimb(this);
     private final BossFlight flight = new BossFlight(this);
+    private final BossLoops loops = new BossLoops(this);
     private final net.minecraft.world.entity.ai.control.MoveControl groundMove;
     private final net.minecraft.world.entity.ai.control.MoveControl flyMove;
 
@@ -163,7 +164,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         entityData.set(MODEL_ID, d.model().id());
         entityData.set(PARTS, PartLayout.format(d.parts()));
         entityData.set(BODY_PICKABLE, d.bodyHittable());
-        refreshAnimBase();
+        loops.refresh();
         entityData.set(BODY_W, d.body().set() ? d.body().width() : 0F);
         entityData.set(BODY_H, d.body().set() ? d.body().height() : 0F);
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(d.health());
@@ -196,6 +197,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     public BossAnimator animator() { return animator; }
     public BossClimb climb() { return climb; }
     public BossFlight flight() { return flight; }
+    BossLoops loops() { return loops; }
 
     /** The synced base loop names and walk speed: {@code idle|walk|walk_speed}. */
     public String animBase() { return entityData.get(ANIM_BASE); }
@@ -206,22 +208,12 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     /** The synced action (both sides). */
     public AnimClock.Action action() { return AnimClock.decode(entityData.get(ACTION)); }
 
-    /** Server (D94): the synced base loops follow the flight (take-off, landing). */
-    void syncAirBase(boolean air) { refreshAnimBase(); }
+    /** Server: the synced base loops ({@link BossLoops}) and the hidden bones ({@link BossParts}). */
+    void setAnimBase(String base) { entityData.set(ANIM_BASE, base); }
+    void setHiddenBones(String bones) { entityData.set(HIDDEN_BONES, bones); }
 
-    /**
-     * Where beams start (0.7): the centre of the part with the id {@code head} when the boss has one (its mouth follows the bone
-     * pose), else the eyes.
-     */
-    public net.minecraft.world.phys.Vec3 beamOrigin() {
-        BossDefinition d = definition();
-        if (d != null) {
-            BossPart[] ps = parts.array();
-            for (int i = 0; i < d.parts().size() && i < ps.length; i++)
-                if ("head".equals(d.parts().get(i).id())) return ps[i].position().add(0, ps[i].getBbHeight() / 2, 0);
-        }
-        return getEyePosition();
-    }
+    /** Where beams start (0.7): the centre of the part with the id {@code head} when the boss has one, else the eyes. */
+    public net.minecraft.world.phys.Vec3 beamOrigin() { return parts.beamOrigin(); }
 
     /** Swaps between the ground and the flying move control (D47). */
     void useFlyingControl(boolean fly) { this.moveControl = fly ? flyMove : groundMove; }
@@ -239,41 +231,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     public int phaseIndex() { return entityData.get(PHASE); }
     public void setPhase(int phase) {
         entityData.set(PHASE, phase);
-        refreshAnimBase();
-    }
-
-    private PhaseAnimations phaseAnimations() {
-        BossDefinition d = definition();
-        return d == null || d.phases().isEmpty() ? PhaseAnimations.NONE : d.phases().get(Math.min(phaseIndex(), d.phases().size() - 1)).animations();
-    }
-
-    /** The base loops now: the phase's own (D77) or the boss's. */
-    String idleClip() { return PhaseAnimations.or(phaseAnimations().idle(), definition().animations().idle()); }
-    String walkClip() { return PhaseAnimations.or(phaseAnimations().walk(), definition().animations().walk()); }
-    String hitClip() { return PhaseAnimations.or(phaseAnimations().hit(), definition().animations().hit()); }
-
-    /**
-     * Server: the synced base loops, {@code idle|walk|walkSpeed|run|runSpeed|flyAbove} (D77, D80, D94). In the air (a flyer flying) the
-     * first two are its hover and fly loops, no run, and {@code flyAbove} is the speed above which fly plays; on the ground it is empty.
-     */
-    private void refreshAnimBase() {
-        BossDefinition d = definition();
-        if (d == null || level().isClientSide) return;
-        AnimationsDef a = d.animations();
-        if (flight != null && flight.flying()) entityData.set(ANIM_BASE, a.hover() + "|" + a.fly() + "|0||0|" + BossAnimator.AIR_MOVING);
-        else entityData.set(ANIM_BASE, idleClip() + "|" + walkClip() + "|" + a.walkSpeed() + "|" + a.run() + "|" + a.runSpeed() + "|");
-    }
-
-    /** Server: the bones of broken parts with {@code hide_bone}, for every client (D77). */
-    void syncHiddenBones() {
-        BossDefinition d = definition();
-        if (d == null || level().isClientSide) return;
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < d.parts().size(); i++) {
-            String bone = d.parts().get(i).hideBone();
-            if (!bone.isEmpty() && parts.broken(i)) sb.append(sb.isEmpty() ? "" : ",").append(bone);
-        }
-        entityData.set(HIDDEN_BONES, sb.toString());
+        loops.refresh();
     }
 
     /** The bones to hide now (both sides), comma-separated. */

@@ -790,6 +790,22 @@ Format of an entry:
   - the checks before shipping.
 - It is a file of its own because TEMPLATES.md is being written on another branch. Paste it in as the winged section, then delete it.
 
+### C164 (2026-12-19) BossEntity split under the size guideline: BossLoops, and the part helpers into BossParts
+- **Why:** BossEntity had grown to 610 lines (open item 12; the guideline is about 600).
+- **What:**
+  - New `boss/BossLoops.java` (32 lines): the phase's or the boss's idle, walk and hit clips, and `refresh()`, which writes the
+    synced base string (`idle|walk|walkSpeed|run|runSpeed|flyAbove`, hover and fly while flying).
+    - BossEntity calls it on a new definition and a phase change; BossFlight calls it on take-off and landing (was `syncAirBase`).
+    - BossAnimator asks `boss.loops()` for the clips (was `idleClip` / `walkClip` / `hitClip`).
+  - `syncHiddenBones` and `beamOrigin` moved into BossParts, where the broken flags and the part entities live.
+  - The synced-data accessors (`ANIM_BASE`, `HIDDEN_BONES`) stay in BossEntity, because their ids depend on the order they are
+    defined in. Two package-private setters write them.
+- **Result:** BossEntity is 568 lines (was 610); BossParts 178. Behaviour unchanged.
+- **Checks:**
+  - With only these changes on 8a5f830: 161 JUnit and 87/87 GameTests pass.
+  - Real client, each run under the lock: wyrm 16/16, behemoth 17/17. The king lab failed 2 of 29 once (cleave and lunge missed:
+    after the free duel he stood farther off). On main with these changes it then passed 29/29.
+
 ## 2026-12-19 (0.5, the Hollow King: the fight session, C80 to C89; decisions D75 to D79 in `docs/VERSION_0.5.md`)
 
 ### C80 (2026-12-19) Ability library for the King: `cleave`, combos (`then`), `on_reset`, beam `at_target`, shockwave timing ring
@@ -1529,6 +1545,6 @@ Format of an entry:
 12. Vaelith (0.7, C150 to C163): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); throat veins and a
     membrane-edge gradient (not needed after C160, judge again); paste `docs/TEMPLATES_WINGED.md` into TEMPLATES.md; the flaky
     `theTeleportLandsOnItsMark` (C161: 0.28 blocks off once in four runs; the boss likely moves after landing, so check the mark at
-    the landing tick); BossEntity is 610 lines (main 588), over the ~600 guideline; the 264-degree dive_release rotation warning; a gate for the
+    the landing tick, fixed in C96); the 264-degree dive_release rotation warning; a gate for the
     ground-penetration check of C157 (now a scratch script); a perch arena (a high perch she lands on, not flat ground); two real
     players on her; her body at night is dark between its lights (by design; judge it).

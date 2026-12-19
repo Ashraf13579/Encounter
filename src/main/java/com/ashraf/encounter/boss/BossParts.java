@@ -105,7 +105,7 @@ final class BossParts {
         broken[slot] = true;
         BossDefinition def = boss.definition();
         if (pd.breakSlow() > 0 && def != null && def.movement().flies()) boss.flight().ground(def.movement().landTicks());   // D98: a crippled wing brings it down
-        boss.syncHiddenBones();
+        syncHiddenBones();
         if (!(boss.level() instanceof ServerLevel sl)) return;
         sl.sendParticles(ParticleTypes.EXPLOSION, parts[slot].getX(), parts[slot].getY() + parts[slot].getBbHeight() / 2, parts[slot].getZ(), 3, 0.3, 0.3, 0.3, 0);
         if (!pd.onBreakMessage().isBlank()) {
@@ -123,6 +123,27 @@ final class BossParts {
         }
     }
 
+    /** Server: the bones of broken parts with {@code hide_bone}, for every client (D77). */
+    private void syncHiddenBones() {
+        BossDefinition d = boss.definition();
+        if (d == null || boss.level().isClientSide) return;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < d.parts().size(); i++) {
+            String bone = d.parts().get(i).hideBone();
+            if (!bone.isEmpty() && broken(i)) sb.append(sb.isEmpty() ? "" : ",").append(bone);
+        }
+        boss.setHiddenBones(sb.toString());
+    }
+
+    /** Where beams start (0.7): the centre of the part with the id {@code head} (its mouth follows the bone pose), else the eyes. */
+    net.minecraft.world.phys.Vec3 beamOrigin() {
+        BossDefinition d = boss.definition();
+        if (d != null)
+            for (int i = 0; i < d.parts().size() && i < parts.length; i++)
+                if ("head".equals(d.parts().get(i).id())) return parts[i].position().add(0, parts[i].getBbHeight() / 2, 0);
+        return boss.getEyePosition();
+    }
+
     boolean broken(int slot) { return slot >= 0 && slot < broken.length && broken[slot]; }
 
     /** Repairs every part and removes the slow. Used by a fight reset and when a definition is applied. */
@@ -133,7 +154,7 @@ final class BossParts {
         }
         var speed = boss.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) speed.removeModifier(BREAK_SLOW);
-        boss.syncHiddenBones();
+        syncHiddenBones();
     }
 
     void save(CompoundTag tag) {
@@ -152,6 +173,6 @@ final class BossParts {
             broken[i] = (bits & (1L << i)) != 0;
             if (hp.contains(Integer.toString(i))) partHp[i] = hp.getDouble(Integer.toString(i));
         }
-        boss.syncHiddenBones();
+        syncHiddenBones();
     }
 }

@@ -263,7 +263,7 @@ public final class BossFlight {
         flying = on;
         boss.setNoGravity(on);
         boss.useFlyingControl(on);
-        boss.syncAirBase(on);
+        boss.loops().refresh();   // the synced base loops follow the flight (D94)
         var fly = boss.getAttribute(Attributes.FLYING_SPEED);
         BossDefinition d = boss.definition();
         if (fly != null && d != null) fly.setBaseValue(d.movement().flySpeed());
