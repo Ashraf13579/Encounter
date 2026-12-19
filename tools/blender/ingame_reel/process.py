@@ -55,21 +55,20 @@ def frame_at(reel_t):
     return files[min(max(k, 0), len(files) - 1)]
 
 
-CROP = (200, 125, 1000, 575)   # 800 x 450 around the King, scaled 1.6x
-SQ = (370, 115, 830, 575)
+BOSS = R.get("id", "hollow_king")
+CROP = tuple(R.get("crop", (200, 125, 1000, 575)))   # default: 800 x 450 around the King, scaled 1.6x
+SQ = tuple(R.get("square", (370, 115, 830, 575)))
 font_big = ImageFont.truetype("C:/Windows/Fonts/consolab.ttf", 64)
 font_mid = ImageFont.truetype("C:/Windows/Fonts/consolab.ttf", 30)
 font_small = ImageFont.truetype("C:/Windows/Fonts/consola.ttf", 20)
 
 PHASE = {}
-ph = "duel"
+STARTS = R.get("phase_starts", {"phase_enter_court": "court", "phase_enter_hollow": "hollow"})   # clip that starts a phase -> phase
+ph = R.get("first_phase", "duel")
 for s in R["segments"]:
     n = s["name"]
-    if n == "phase_enter_court":
-        ph = "court"
-    if n == "phase_enter_hollow":
-        ph = "hollow"
-    PHASE[n] = ph
+    ph = STARTS.get(n, ph)
+    PHASE.setdefault(n, ph)
 
 seq = os.path.join(out_dir, "seq")
 shutil.rmtree(seq, ignore_errors=True)
@@ -84,17 +83,22 @@ def emit(img):
 
 def title_card(seg, idx, total):
     n = seg["name"]
+    slow = seg.get("slow", 1.0)
     img = Image.new("RGB", (1280, 720), (14, 12, 20))
     dr = ImageDraw.Draw(img)
-    dr.text((640, 300), n, font=font_big, fill=(230, 220, 160), anchor="mm")
-    sub = "phase: %s   |   %.2f s%s   |   clip %d of %d" % (PHASE[n], seg["length"] / seg["reps"],
+    dr.text((640, 300), n + ("  (slow x%.1f)" % slow if slow != 1.0 else ""), font=font_big, fill=(230, 220, 160), anchor="mm")
+    sub = "phase: %s   |   %.2f s%s   |   clip %d of %d" % (PHASE[n], seg["length"] / seg["reps"] * slow,
                                                           (" (x%d)" % seg["reps"]) if seg["reps"] > 1 else "", idx, total)
+    if seg.get("take"):
+        sub += "   |   take %d" % seg["take"]
     dr.text((640, 380), sub, font=font_mid, fill=(170, 200, 210), anchor="mm")
     if n.endswith("_windup"):
         dr.text((640, 440), "windup: its release follows straight after", font=font_small, fill=(150, 150, 150), anchor="mm")
-    if n == "phase_enter":
+    if seg.get("note"):
+        dr.text((640, 470), seg["note"], font=font_small, fill=(150, 150, 150), anchor="mm")
+    elif n == "phase_enter" and BOSS == "hollow_king":
         dr.text((640, 440), "the default phase_enter is the court's clip", font=font_small, fill=(150, 150, 150), anchor="mm")
-    dr.text((640, 680), "encounter:hollow_king  -  played in game (Minecraft 1.21.1, GeckoLib)", font=font_small, fill=(110, 110, 120), anchor="mm")
+    dr.text((640, 680), "encounter:" + BOSS + "  -  played in game (Minecraft 1.21.1, GeckoLib)", font=font_small, fill=(110, 110, 120), anchor="mm")
     for _ in range(FPS):
         emit(img)
 
@@ -102,7 +106,8 @@ def title_card(seg, idx, total):
 def captioned(path, seg, t_in):
     img = Image.open(path).convert("RGB").crop(CROP).resize((1280, 720), Image.LANCZOS)
     dr = ImageDraw.Draw(img)
-    label = "%s   t=%.2f s" % (seg["name"], t_in)
+    slow = seg.get("slow", 1.0)
+    label = "%s   t=%.2f s" % (seg["name"], t_in * slow) + ("   SLOW x%.1f" % slow if slow != 1.0 else "")
     dr.rectangle((0, 664, 1280, 720), fill=(0, 0, 0))
     dr.text((16, 692), label, font=font_mid, fill=(255, 230, 120), anchor="lm")
     dr.text((1264, 692), "in game  |  phase: " + PHASE[seg["name"]], font=font_small, fill=(180, 200, 210), anchor="rm")
@@ -131,9 +136,10 @@ for idx, seg in enumerate(segs, 1):
         kt = L * frac
     else:
         kt = L * 0.5
-    key_frames.append((n, frame_at(seg["start"] + kt)))
+    if seg.get("take", 1) == 1 and seg.get("slow", 1.0) == 1.0:
+        key_frames.append((n, frame_at(seg["start"] + kt)))
 
-mp4 = os.path.join(out_dir, "hollow_king_clips_ingame.mp4")
+mp4 = os.path.join(out_dir, BOSS + "_clips_ingame.mp4")
 subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", os.path.join(seq, "%05d.png"),
                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "slow", "-movflags", "+faststart", mp4], check=True)
 print("video", mp4, os.path.getsize(mp4) // 1024, "KB", count[0], "frames", "%.1f s" % (count[0] / FPS))
@@ -150,6 +156,6 @@ for i, (n, p) in enumerate(key_frames):
     x, y = (i % cols) * T, (i // cols) * (T + 22)
     sheet.paste(tile, (x, y))
     dr.text((x + T // 2, y + T + 11), n, font=ImageFont.truetype("C:/Windows/Fonts/consola.ttf", 14), fill=(230, 220, 160), anchor="mm")
-sp = os.path.join(out_dir, "hollow_king_clips_contact_sheet.jpg")
+sp = os.path.join(out_dir, BOSS + "_clips_contact_sheet.jpg")
 sheet.save(sp, quality=88)
 print("sheet", sp, sheet.size)

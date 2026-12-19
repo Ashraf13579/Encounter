@@ -111,7 +111,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         builder.define(PARTS, "");
         builder.define(BODY_PICKABLE, true);
         builder.define(ACTION, "");
-        builder.define(ANIM_BASE, "idle|walk|0");
+        builder.define(ANIM_BASE, "idle|walk|0|run|0");
         builder.define(BODY_W, 0F);
         builder.define(BODY_H, 0F);
     }
@@ -158,7 +158,8 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         entityData.set(MODEL_ID, d.model().id());
         entityData.set(PARTS, PartLayout.format(d.parts()));
         entityData.set(BODY_PICKABLE, d.bodyHittable());
-        entityData.set(ANIM_BASE, d.animations().idle() + "|" + d.animations().walk() + "|" + d.animations().walkSpeed());
+        entityData.set(ANIM_BASE, d.animations().idle() + "|" + d.animations().walk() + "|" + d.animations().walkSpeed()
+                + "|" + d.animations().run() + "|" + d.animations().runSpeed());
         entityData.set(BODY_W, d.body().set() ? d.body().width() : 0F);
         entityData.set(BODY_H, d.body().set() ? d.body().height() : 0F);
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(d.health());

@@ -1,0 +1,117 @@
+# Version 0.6: the quadruped flagship, the Ironhide Behemoth
+
+Asked by Ashraf (through the coordinator, 2026-12-19, overnight): a huge armoured siege beast with a ruined watchtower strapped to
+its back, fightable and polished, plus a reusable quadruped template in the Blender pipeline. The details were left to Claude
+("decide yourself and write the reason down"). Decision numbers D80 to D89; changes C100 to C149. Branch `v0.6-beast`.
+
+## D80. Who it is (story) and the run base loop
+**The Ironhide Behemoth.** An old war beast the siege lords bred to carry a watchtower into battle. The war ended; the lords did not
+come back; the beast still carries the tower, chained to an iron harness, and still marches the old siege road. Its keepers drove it
+with a glowing branding goad, which is still stuck in its neck. It hates the tower and anything that climbs it.
+**Rule a player learns:** "climb it, tear the anchors that strap the tower on (they are its armour harness), break the greaves on its
+legs to slow it, and stay out of the line of its charge".
+
+**Java:** `animations.run` and `animations.run_speed` (`AnimationsDef`, `BossAnimator`, `BossEntity`). A third base loop. With
+`run_speed` above 0 and the clip in the model, the boss runs once its ground speed passes halfway between `walk_speed` and
+`run_speed` (+10 %), and walks again below that (-15 %, so it does not flicker), the run playing at ground speed / `run_speed`.
+The client and the server make the same choice (the synced base string is now `idle|walk|walkSpeed|run|runSpeed`).
+**Why:** a quadruped's walk (lateral sequence) and run (trot) are different gaits. Playing a walk at 3x looks like a wind-up toy,
+and the beast runs in its later phases.
+
+## D81. The quadruped kit: IK feet, a gait generator, spring chains (`tools/blender/quad_kit.py`)
+- **Feet are targets, legs are solved.** Each leg is two bones (thigh and shin) plus a foot, solved analytically every frame. The knee
+  is forward, the thigh splays sideways to reach a foot off-line, and the foot bone counter-rotates for the sole's tilt. A tilted sole
+  turns about its toe (heel up) or its heel (toes up), so the toes stay planted while the heel lifts.
+- **The gait generator:**
+  - in stance, a foot moves back at stride / (duty x period), i.e. it stands still on the ground while the body moves;
+  - in swing, it moves on an arc; z is a Hermite curve that leaves and lands at the stance speed, so there is no skid at touchdown;
+  - walk is a lateral sequence (back-left, front-left, back-right, front-right a quarter cycle apart);
+  - run is a trot (diagonal pairs together).
+- **Spring chains:** the tail, jaw, ears, tower, tower top, hanging chains and banner are damped springs. They follow their parent's
+  world angle plus the authored offset, pushed by its acceleration, and are simulated level by level at 240 Hz. Loops run three cycles
+  and spread the drift; one-shots start from the idle's settled state and blend back over the last 0.4 s; a windup's state carries
+  into its release.
+- **Floor clearance:** a head swung down or a tail swung low turns up (bisection, smooth frame to frame) until its lowest corner
+  touches the floor. Death lifts the whole body instead (`Act.floor`).
+- **Why:** hand-keyed quadruped legs slide. Here the gates measure a walk foot slip of 0.2 units/s against a ground speed of 25.5
+  (p90; the bar is 15 %).
+
+## D82. The template and the Behemoth (rig contract `quadruped`)
+- `tools/blender/quadruped_template.py`: the skeleton (root, body, chest, neck, head, jaw, ears, four legs of thigh/shin/foot, a
+  4-segment tail, `back`), a 36-cube blockout, `Params` and the clip builders.
+  - **Base clips:** idle (breathing, weight shift, look, ear flicks, tail sway, a foot shuffle), walk, run, hit, death (front knees
+    buckle, then the hind legs, it rolls) and a rear.
+  - **Charge pair:** front legs dig in, hindquarters drop, head lowers, then it explodes forward into a gallop, skids and shakes its head.
+  - A new beast is a model plus `Params`.
+- **The rig contract** (`rig_contract.QUADRUPED`) names the required and optional bones, the gaits (walk lateral sequence, run trot),
+  the `run` clip and the limits.
+- **New gates** (`gates.quadruped_gates`):
+  - all four feet planted in idle, walk and run;
+  - the ground speeds;
+  - the gait phase from each thigh's first harmonic: lateral means fore follows hind by 0.12 to 0.38 of a cycle; trot means diagonals
+    within 0.1.
+- **The Behemoth** (`tools/blender/ironhide_behemoth.py`, clips in `behemoth_clips.py`):
+  - **Size:** 37 bones, 297 cubes, 16 texels per block, 6.06 blocks tall to the banner, 2.98 wide, about 6.5 long with the tusks and
+    tail.
+  - **Body:** layered armour (flank shingles, hump spikes, collar, scutes on every leg), iron greaves on the shins (`<leg>_plate`
+    bones, the breakable parts), tusks built from aligned rods, a club tail, and the glowing goad in its neck.
+  - **On its back:** a saddle with four iron anchors, and a stone tower (moss, arrow slits, a ladder, hoarding beams) with a brazier
+    and a banner on its platform.
+  - **Glow:** only the eyes, the goad's brand and the brazier.
+- **Its clips** (22):
+  - idle, walk, run, hit, death;
+  - phase_enter (= rampage), phase_enter_rampage (rears and roars), phase_enter_unbound (bucks, crashes, half-rears roaring);
+  - windup and release of charge (30 ticks), stomp (24), tail_sweep (24), roar (20), shake (30) and gore (14).
+  - Windups are authored at their telegraph's length, so the server's stretch is 1.0.
+- **Why the size:** at scale 1.0 the texels stay at 16 per block (Minecraft's own density); 6 blocks to the banner is a siege beast
+  that still fits a 3-block body box and a normal arena. Climbing the tower reaches 5 blocks up.
+
+## D83. The fight (`data/encounter/encounter/boss/ironhide_behemoth.json`)
+- **Stats:** 2400 health, armour 12, speed 0.2, body 3 x 3.6, `body_hittable: false` (aiming goes to the 12 parts).
+- **The 12 parts:**
+  - head 1.2x; chest and rump 0.8x;
+  - four greaves 0.6x, which break at 120 (raw hits), break_slow 0.1 each and are 1.4x once broken;
+  - the goad 3x, climbers only;
+  - four tower anchors 2.5x, climbers only; each breaks at 70 and strips 3 armour (all four: 12 to 0).
+- **Phases:**
+  1. **Siege** (100 %): gore (cleave), stomp (aoe), tail sweep (shockwave you jump), charge (dash), shake_off.
+  2. **Rampage** (60 %): rears and roars (48 invulnerable ticks), +60 % speed (it runs), faster charges, and a roar that slows.
+  3. **Unbound** (25 %): bucks against its chains (56 ticks), +40 % more, a charge that ends in a stomp, a roar that weakens,
+     harder shakes.
+- **Grips (13):** flanks (low and high), shoulders, saddle, a 3-rung ladder up the tower, the tower top, and the goad.
+- **Telegraphs:** shockwaves 24 ticks (a ring to time the jump), the charge 30 (a long dig-in you can read from far away), the
+  rest at least 14. Tested in `BehemothDataTest`.
+- **Why anchors strip armour instead of dealing a damage burst:** vanilla hurt cooldown frames swallow a second hit in the same
+  tick. `damage @s` in `on_break_command` landed but the triggering hit then only counted its difference, so the "bonus" was lost
+  (found by the GameTest). An armour modifier is reliable, visible in the damage numbers, and `on_reset` removes it.
+
+## D84. Part hp counts the raw hit
+Found while testing: `BossParts` subtracts the hit's amount before the multiplier from a part's hp. So a 2.5x anchor with hp 70 takes
+70 raw damage, not 28. Kept as it is (the Hollow King's numbers rely on it) and written into the Behemoth's numbers and tests.
+
+## D85. Proof in the real client
+- **The in-game reel** (`tools/blender/ingame_reel/build_reel_quad.py`; `process.py` now reads the boss id, phases, crop and
+  slow-motion flags from `reel.json`):
+  - every clip twice, from a three-quarter side view, each with a title card;
+  - then every attack at x0.4.
+  - Outputs: `docs/models/ironhide_behemoth/ironhide_behemoth_clips_ingame.mp4` and `..._contact_sheet.jpg`.
+- **The fight lab** (`-DencounterScenes=behemoth`, `DevBehemothLab`): the real fight with its own choice turned off, so the video
+  shows each attack, a climb with the player's keys, real sword clicks tearing an anchor, both phase entries and the death.
+  RESULT lines are in the log.
+- **Reviews:** `docs/models/ironhide_behemoth/ANIMATION_REVIEW.md`. Sounds: `docs/sounds/ironhide_behemoth_SOUNDS.md`.
+- **Results (run 4, 2026-12-19 03:30):** 14 of 14 RESULT lines pass.
+  - The 8 forced attacks play their windups.
+  - Jump + use grabs `left_flank_high`, and forward hops reach `tower_top`.
+  - Six real clicks tear `back_left_anchor`, taking armour from 12 to 9.
+  - Rampage and unbound play their enter clips.
+  - The body stays for the death clip.
+  - Video: `docs/models/ironhide_behemoth/ironhide_behemoth_fight.mp4` (55 s, captioned), with
+    `..._fight_contact_sheet.jpg` and the `ingame_fight_*.jpg` stills.
+- **Lab lessons, kept in the code's comments:**
+  - Vanilla feeds movement keys (jump, forward) only to the camera entity, so the climb runs on the player's own third-person
+    camera, not on the Marker camera used for the wide shots.
+  - The crosshair picks from the camera entity, so the clicks stay in third person; in first person on the tower the screen is a
+    wall of hide.
+  - The player is placed under the grip just before the jump, because the beast turns to face the player.
+  - The player's home is well in front of the beast, so the beast turns toward the player and shows its three-quarter side to the
+    camera.

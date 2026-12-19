@@ -94,12 +94,14 @@ public final class BossAnimator {
         return s > 0 ? Math.max(20, Math.min(600, (int) Math.ceil(s * 20) + 10)) : 20;
     }
 
-    /** Server, every tick after the boss moved: the base loop and the bone poses. */
-    void tick(BossDefinition d, double groundSpeed) {
+    /** Server, every tick after the boss moved: the base loop and the bone poses. Public for GameTests. */
+    public void tick(BossDefinition d, double groundSpeed) {
         AnimationsDef a = d.animations();
         boolean moving = groundSpeed > 0.4;   // blocks per second
-        double speed = moving && a.walkSpeed() > 0 ? Math.max(0.25, Math.min(3.0, groundSpeed / a.walkSpeed())) : 1.0;
-        clock.setBase(moving ? a.walk() : a.idle(), now(), speed);
+        serverRunning = moving && groundSpeed > a.runAbove(serverRunning) && clipSeconds(a.run()) > 0;
+        double ref = serverRunning ? a.runSpeed() : a.walkSpeed();
+        double speed = moving && ref > 0 ? Math.max(0.25, Math.min(3.0, groundSpeed / ref)) : 1.0;
+        clock.setBase(serverRunning ? a.run() : moving ? a.walk() : a.idle(), now(), speed);
         pose(d);
     }
 
@@ -152,6 +154,7 @@ public final class BossAnimator {
 
     // ---- client: GeckoLib ----
 
+    private boolean serverRunning, clientRunning;
     private int clientSeq = -1;
     private boolean clientActionDone = true;
 
@@ -190,8 +193,15 @@ public final class BossAnimator {
         double walkSpeed = 0;
         try { walkSpeed = base.length > 2 ? Double.parseDouble(base[2]) : 0; } catch (NumberFormatException ignored) { }
         String loop = base.length > 1 ? (moving ? base[1] : base[0]) : (moving ? "walk" : "idle");
-        c.transitionLength(4);
-        c.setAnimationSpeed(moving && walkSpeed > 0 ? Math.max(0.25, Math.min(3.0, ground / walkSpeed)) : 1.0);
+        double runSpeed = 0;
+        try { runSpeed = base.length > 4 ? Double.parseDouble(base[4]) : 0; } catch (NumberFormatException ignored) { }
+        double mid = (Math.max(0, walkSpeed) + runSpeed) / 2;
+        clientRunning = moving && runSpeed > 0 && ground > (clientRunning ? mid * 0.85 : mid * 1.1)
+                && BossEntity.clientClipTicks.applyAsDouble(b, base[3]) >= 0;
+        if (clientRunning) loop = base[3];
+        double ref = clientRunning ? runSpeed : walkSpeed;
+        c.transitionLength(clientRunning ? 6 : 4);
+        c.setAnimationSpeed(moving && ref > 0 ? Math.max(0.25, Math.min(3.0, ground / ref)) : 1.0);
         if (BossEntity.clientClipTicks.applyAsDouble(b, loop) < 0 && !loop.equals("idle") && !loop.equals("walk")) return software.bernie.geckolib.animation.PlayState.STOP;
         return state.setAndContinue(software.bernie.geckolib.animation.RawAnimation.begin().thenLoop(loop));
     }

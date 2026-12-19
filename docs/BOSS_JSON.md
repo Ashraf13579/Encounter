@@ -91,10 +91,11 @@ Negative or missing `cooldown_seconds` = never. It waits until its chunk is load
 
 ## Animations (0.4, GeckoLib bosses)
 ```json
-"animations": { "idle": "idle", "walk": "walk", "hit": "hit", "death": "death", "phase_enter": "phase_enter", "walk_speed": 3.0, "death_ticks": 0, "rig": "" }
+"animations": { "idle": "idle", "walk": "walk", "hit": "hit", "death": "death", "phase_enter": "phase_enter", "walk_speed": 3.0, "death_ticks": 0, "rig": "", "run": "run", "run_speed": 0 }
 ```
 Clip names in the model's animation file (these are the defaults, the rig contract's names). The server decides what plays and every player sees the same: the
 windup lasts exactly the telegraph. `walk_speed` = blocks per second the walk clip covers at normal speed (the Blender kit writes it), so feet do not slide.
+`run` / `run_speed` (0.6): a third base loop for a fast boss (a quadruped's trot); with `run_speed` above 0 (blocks per second the run clip covers, from the Blender gates) it plays once the boss moves faster than halfway between `walk_speed` and `run_speed`, at its real ground speed. 0 = never.
 `death_ticks` = how long the body stays dying (0 = the death clip's length + 10 ticks). `hit` plays on damage when nothing else is playing.
 **Rig on the server:** bone parts and climb points need a copy of the model's geo and animation files in the data pack:
 `data/<ns>/encounter/rig/<model id path>.geo.json` and `.animation.json` (`rig` names another one). Molang in clips reads as 0 on the server.

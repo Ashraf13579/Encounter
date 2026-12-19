@@ -11,9 +11,20 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
  * plays faster or slower with the boss's real ground speed so the feet do not slide; 0 = always normal speed. {@code death_ticks}
  * 0 = the death clip's own length when the server knows the rig, else 20 (vanilla). {@code rig} is the server copy of the model
  * ({@code data/<ns>/encounter/rig/<path>.geo.json} and {@code .animation.json}); empty = the model id.
+ * {@code run} / {@code run_speed} (0.6, D80): a third base loop for fast movement (a quadruped's trot or gallop). With {@code run_speed}
+ * above 0 and the model having the clip, the boss runs once its ground speed passes halfway between {@code walk_speed} and
+ * {@code run_speed} (and walks again a little below it, so it does not flicker), the run playing at ground speed / {@code run_speed}.
  */
-public record AnimationsDef(String idle, String walk, String hit, String death, String phaseEnter, double walkSpeed, int deathTicks, String rig) {
-    public static final AnimationsDef DEFAULT = new AnimationsDef("idle", "walk", "hit", "death", "phase_enter", 0, 0, "");
+public record AnimationsDef(String idle, String walk, String hit, String death, String phaseEnter, double walkSpeed, int deathTicks, String rig,
+                            String run, double runSpeed) {
+    public static final AnimationsDef DEFAULT = new AnimationsDef("idle", "walk", "hit", "death", "phase_enter", 0, 0, "", "run", 0);
+
+    /** Ground speed (blocks/s) above which the run plays, given whether it is playing now (hysteresis); infinite without a run. */
+    public double runAbove(boolean running) {
+        if (runSpeed <= 0) return Double.POSITIVE_INFINITY;
+        double mid = (Math.max(0, walkSpeed) + runSpeed) / 2;
+        return running ? mid * 0.85 : mid * 1.1;
+    }
 
     public static final Codec<AnimationsDef> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.optionalFieldOf("idle", "idle").forGetter(AnimationsDef::idle),
@@ -23,6 +34,8 @@ public record AnimationsDef(String idle, String walk, String hit, String death, 
             Codec.STRING.optionalFieldOf("phase_enter", "phase_enter").forGetter(AnimationsDef::phaseEnter),
             Codec.doubleRange(0, 64).optionalFieldOf("walk_speed", 0.0).forGetter(AnimationsDef::walkSpeed),
             Codec.intRange(0, 600).optionalFieldOf("death_ticks", 0).forGetter(AnimationsDef::deathTicks),
-            Codec.STRING.optionalFieldOf("rig", "").forGetter(AnimationsDef::rig)
+            Codec.STRING.optionalFieldOf("rig", "").forGetter(AnimationsDef::rig),
+            Codec.STRING.optionalFieldOf("run", "run").forGetter(AnimationsDef::run),
+            Codec.doubleRange(0, 64).optionalFieldOf("run_speed", 0.0).forGetter(AnimationsDef::runSpeed)
     ).apply(i, AnimationsDef::new));
 }
