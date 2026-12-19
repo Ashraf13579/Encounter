@@ -118,6 +118,10 @@ final class DevMpPair {
             mc.execute(() -> DevMpPvp.guestWatch(mc));
         } else if (text.equals("[rig] pvp duel over")) {
             mc.execute(() -> DevMpPvp.guestDuelOver(mc));
+        } else if (text.startsWith("[rig] pvp cmd ")) {
+            mc.execute(() -> mc.player.connection.sendCommand(text.substring("[rig] pvp cmd ".length())));
+        } else if (text.equals("[rig] pvp queue over")) {
+            mc.execute(() -> DevMpPvp.guestQueueOver(mc));
         } else if (text.equals("[rig] pvp team over")) {
             mc.execute(() -> DevMpPvp.guestTeamOver(mc));
         } else if (text.equals("[rig] let go")) {
@@ -207,7 +211,9 @@ final class DevMpPair {
         if (mc.level == null && mc.screen instanceof TitleScreen && !creating) {
             creating = true;
             String name = "EncounterMp_" + (System.currentTimeMillis() / 1000);
-            LevelSettings settings = new LevelSettings(name, GameType.SURVIVAL, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+            GameRules rules = new GameRules();
+            rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);   // C256: no slimes from the first seconds (one killed Dev once)
+            LevelSettings settings = new LevelSettings(name, GameType.SURVIVAL, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
             mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(4242L, false, false),
                     reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
             return;
@@ -226,6 +232,7 @@ final class DevMpPair {
                 level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, server);
                 level.setDayTime(6000);
                 groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0);
+                for (Entity e : level.getAllEntities()) if (e instanceof net.minecraft.world.entity.monster.Slime) e.discard();
             });
         }
         if (opened && joinedAt < 0 && server.getPlayerCount() >= 2) {

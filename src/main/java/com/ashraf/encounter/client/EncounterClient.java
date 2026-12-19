@@ -20,6 +20,7 @@ public final class EncounterClient {
         ClientQuests.setup();   // quest board and quest log: key J, views from the server (0.8, D120, D121)
         ClientDialogue.setup();   // NPC dialogue screen (0.8, D133)
         PvpHud.setup();   // the fight HUD during a match (0.9, D160)
+        HudLayout.setup();   // keeps the boss bars, the quest tracker and the fight HUD apart (C255)
         ClientBossTech.setup();   // boss clips, poses, climbing input and stamina bar (0.4)
         if (DevShots.ENABLED) DevShots.register();   // dev only: -Dencounter.shots=true
         if (DevMpPair.ENABLED) DevMpPair.register();   // dev only: -Dencounter.mp=host|guest (tools/mp_pair.py)

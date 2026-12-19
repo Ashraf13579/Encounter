@@ -44,10 +44,15 @@ Format of an entry:
   real-client lab `quests` 22/22, two-player rig 29/29 (C201 to C205); HUD tracker (C205); quest givers and dialogue, the Hollow Herald (C206, C207; herald lab 21/21);
   the throne hall places the herald (C208); **mod_version 0.8.0** (C210). Now 194 JUnit, 103 GameTests, rig 33/33, labs quests 22/22,
   herald 21/21, king 29/29, behemoth 17/17.
-- **PvP (0.9, C250 on, D150 to D162, branch `v0.9-pvp`):** matches (duel, team, boss_assisted) in arenas or a field dome,
-  elimination instead of death, snapshot and restore, `/pvp` challenge and queue, fight HUD, moments (last stand, overtime, first
-  blood), Light and Shadow for wins. 208 JUnit, 108 GameTests, two-player rig 41/41 (a real duel and a team match, C252); safety rules D163 (C254).
-  mod_version still 0.8.0 (C253). Guide `docs/PVP_JSON.md`.
+- **PvP (0.9.0, C250 to C257, D150 to D163, branch `v0.9-pvp`):** **mod_version 0.9.0** (C257).
+  - Matches: duel, team and boss_assisted, in arenas or a field dome.
+  - No death and no loss: elimination instead of death, snapshot and restore (crash-safe, D163).
+  - `/pvp` challenge and queue.
+  - A fight HUD that moves out of the way of boss bars and the quest tracker (C255).
+  - Fight moments: last stand, overtime, first blood. Light and Shadow for wins.
+  - Tests: 208 JUnit, 108 GameTests, two-player rig 49/49. The rig has a real duel, a team match, a boss brawl with the boon, and
+    a queued box duel (C252, C256).
+  - Guide: `docs/PVP_JSON.md`.
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -730,6 +735,71 @@ Format of an entry:
 - **Verified:** GameTests 108/108, twice.
 - **Open:** a real crash with real clients is not tested; the GameTest simulates it by dropping the match and saving and loading the
   player.
+
+### C255 (2026-12-19) Top-of-screen panels never overlap: boss bars, quest tracker, fight HUD
+- **Files:**
+  - new `client/HudLayout.java`;
+  - `client/QuestTracker.java`;
+  - `client/PvpHud.java`;
+  - `client/EncounterClient.java` (one setup line).
+- **What:**
+  - **Boss bars:** `HudLayout` measures them each frame from NeoForge's boss bar event: the bar, its name, and every bar shown.
+  - **Quest tracker:** moves down below the boss bars when it would overlap them.
+  - **Fight panel:** moves down below the boss bars and the tracker.
+  - The last frame's boxes are kept for the rig.
+- **Why:** the coordinator's item 3. At GUI scale 4 on the smallest window it allows (320x240 GUI units), the fixed spots
+  overlapped:
+  - the fight panel at the top left, under the boss bar's left end;
+  - the tracker at the top right, against the bar.
+- **Verified:** two-player rig at GUI scale 4, with the window set to 1280x960 (320x240 GUI units):
+  - the boss bar, the tracker and the fight panel all show and none overlaps (boss bar x 69 to 251, y 2 to 18; tracker below it
+    on the right; panel moved to y 20);
+  - shot `encounter_mp_host_pvp_brawl_scale4.png` (scratchpad `mp_pvp5`).
+- **Open:** a second mod's top-left HUD (minimaps) is not measured.
+
+### C256 (2026-12-19) The rig fights a boss brawl and a queued box duel; a stop counts for nothing; box edges visible
+- **Files:**
+  - `client/DevMpPvp.java` (`brawl`, `queueInABox`, `strikeBoss`, guest queue check);
+  - `client/DevMpPair.java`:
+    - the guest runs any `[rig] pvp cmd` command;
+    - mob spawning off when the world is created, and slimes removed at LAN open;
+  - `tools/mp_pair.py` (EXPECTED 41 to 49);
+  - `pvp/Match.java`: `stopped`, and the box edge lines;
+  - `docs/PVP_JSON.md`.
+- **What:**
+  - **Boss brawl:** Dev against Dev2's party, with the Ash Warg in the middle.
+    - The warg is held still (no AI) and worn down to 4 health at the first strike; Dev's real sword hits land the last hit.
+    - Dev's team gets the Strength boon and Dev2's does not; nothing drops (no items, no XP orbs).
+    - An operator stop gives both their own things back.
+  - **Queued box duel:** a box arena that hosts only the rig's duel. Both players run a real `/pvp queue`, and the queue puts them
+    in the box. Dev, teleported out, is put back inside. Dev wins with real hits, and both are restored.
+  - **A stop counts for nothing:** an operator stop or a server shutdown gives no rewards and no stats, and says "The match was
+    stopped: nobody wins, and it counts for nothing." Before, it was recorded as a draw, which went against D155 and the guide.
+  - **Box edges:** drawn as two lines round the walls, 1.4 and 2.9 blocks above the box's lowest layer. The old floor line was
+    inside the ground when the box's lowest layer was one block down.
+  - **Rig world:** mob spawning was turned off only at LAN open, about 10 s after world creation. A slime from those seconds
+    killed Dev at the start of one run, and 34 checks failed with it. It is now off from the start, and leftover slimes are
+    removed.
+- **Why:** the coordinator's items 1 and 2.
+- **Verified:** two-player rig:
+  - 49/49 ALL PASS in three runs (`mp_pvp5`, `mp_pvp6`, and `mp_pvp8`, the last with mod_version 0.9.0).
+  - Run `mp_pvp4` was 48/49: the warg died to something other than Dev at 4 health, so there was no last hitter and no boon.
+    Fixed by holding the warg still and wearing it down only at the strike.
+  - Run `mp_pvp7` was the slime.
+  - Shot `encounter_mp_host_pvp_box.png` shows the box's edge line.
+- **Open:** the warg's own fighting in a brawl, with two real players and no help from the rig, is not tested (the GameTest
+  covers the boon path).
+
+### C257 (2026-12-19) 0.9.0
+- **Files:** `gradle.properties` (`mod_version` 0.8.0 to 0.9.0); `CHANGELOG.md` (0.9.0, no longer "in progress"); this file.
+- **What:** 0.9 is done for this round.
+  - Item 4 (a shipped example arena structure) is not done. An arena file uses world coordinates, so a shipped structure needs a
+    command that places it and writes the matching arena file at run time. That is more than "cheap". Meanwhile the field dome
+    works anywhere, and `docs/PVP_JSON.md` has an example arena.
+- **Verified:**
+  - 208 JUnit pass; GameTests 108/108;
+  - rig 49/49 with mod_version 0.9.0 (`mp_pvp8`).
+- **Open:** Open work 14.
 
 ## 2026-12-19 (0.8, the quest core, C200 to C249; decisions D110 to D129 in `docs/VERSION_0.8.md`; branch `v0.8-quests`)
 
@@ -2183,11 +2253,15 @@ Format of an entry:
     - Not tested: a dedicated server; 3+ real players; `party_range` with real players (GameTest only).
     - Lab `king`: one aiming flake in 4 runs (the crosshair picked another part, C209).
     - main has the `KingArenaGameTests` chunk bug fixed here in C208 until 0.8 lands.
-14. PvP (0.9, C250 to C253), still open:
-    - Not built: arena files are hand-written (no in-game wand or editor); no shipped arena (the field dome covers it); ranked
-      queues and seasons; spectating with a free camera (the eliminated use vanilla spectator mode inside the bounds); kit
-      selection screens.
-    - Not tested: a dedicated server; 3+ real players; boss_brawl with real players (GameTest only); `/pvp queue` with real
-      players (GameTest of the pairing only via commands' test hooks); a box arena in the real client; login restore after a
-      real crash (the attachment path is the same as logout, which the GameTest covers through `Snapshot.restore`).
-    - The HUD has not been checked at GUI scale 4 or with the boss bar and the quest tracker all showing at once.
+14. PvP (0.9, C250 to C257), still open:
+    - Not built:
+      - a shipped arena structure (needs a place-and-write command, C257); arena files are hand-written, with no wand or editor;
+      - ranked queues and seasons;
+      - a free spectator camera (the eliminated use vanilla spectator mode inside the bounds);
+      - kit selection screens.
+    - Not tested:
+      - a dedicated server;
+      - 3+ real players;
+      - the warg's own fighting in a brawl without rig help (C256);
+      - a real crash with real clients (simulated in a GameTest, C254);
+      - a minimap mod's HUD next to the fight panel.

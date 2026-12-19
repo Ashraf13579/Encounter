@@ -20,7 +20,7 @@ or in a **field dome** raised on the spot when there is no arena. Both are datap
 | `/pvp list` | modes, arenas and running matches |
 | `/pvp stats [player]` | wins, losses and draws per match type |
 | `/encounter pvp start <mode> <arena or field> <players> vs <players>` | operators: start a match with these teams |
-| `/encounter pvp stop <match>` | operators: stop a match now; nobody wins and everyone is sent back |
+| `/encounter pvp stop <match>` | operators: stop a match now; nobody wins, it counts for nothing (no stats, no rewards) and everyone is sent back. A server shutting down stops matches the same way |
 
 `/pvp` is a short form of `/encounter pvp`; turn it off in `config/encounter-common.toml` (`pvp.shortCommand`) if another mod owns it.
 
@@ -123,11 +123,13 @@ up to 8 per moment).
 | `boss` | none | the boss point (needed for boss-assisted modes) |
 | `modes` | `[]` = all | the modes this arena hosts |
 
-Only one match uses an arena at a time. Players in a match cannot leave its space (they are put back); other players are pushed
+The edge is drawn in particles: two rings on a dome, two lines round the walls of a box (red in overtime). No block is ever
+placed or changed. Only one match uses an arena at a time. Players in a match cannot leave its space (they are put back); other players are pushed
 out and cannot hurt match players or be hurt by them.
 
 ## The fight HUD
-During a match a panel at the top left shows the mode, the time left (red in the last 10 s and in overtime), both teams with how
+During a match a panel at the top left (moved down below the boss bars and the quest tracker when they would overlap, at any
+GUI scale) shows the mode, the time left (red in the last 10 s and in overtime), both teams with how
 many are standing (or their score) and your lives; at the end, Victory, Defeat or Draw.
 
 ## Shipped modes

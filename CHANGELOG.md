@@ -105,7 +105,7 @@
 - In singleplayer, a hit on a boss's weak point could count as a hit on the part next to it (the crown as the head), so parts
   did not break when they should. A boss and its parts now always agree on which part is which.
 
-## 0.9.0 (in progress): PvP matches
+## 0.9.0: PvP matches
 
 **Fight anyone, anywhere, and lose nothing**
 - `/pvp challenge <player>` sends a challenge with [Accept] and [Decline]. On Accept, a dome of light rises between you (or the
@@ -114,7 +114,8 @@
   have lives left) or until the match ends. No death screen, nothing dropped, no totem used.
 - At the end everyone gets back exactly what they brought, and returns to where they stood: arrows shot, potions drunk, golden
   apples eaten and armour worn down all come back. Nothing won in a match is kept either, so a match never costs or pays items.
-- A panel at the top left shows the time, both sides and how many are still standing (or the score), and your lives.
+- A panel at the top left shows the time, both sides and how many are still standing (or the score), and your lives. It moves
+  out of the way of boss bars and the quest tracker, at any GUI scale.
 
 **Ways to play**
 - **Duel**: one against one, with your own gear, or **Iron Duel** with the same iron kit for both.
@@ -135,5 +136,6 @@
 - Players in a match stay inside it, others are kept out, and nobody outside can hurt them or be hurt by them. Containers and
   dropping items are blocked in a match. A player who logs out is out of the match and gets their things back on their return,
   even after a crash.
-- `/encounter pvp start <mode> <arena|field> <players> vs <players>` and `/encounter pvp stop <match>` for operators. `/pvp` can be
+- `/encounter pvp start <mode> <arena|field> <players> vs <players>` and `/encounter pvp stop <match>` for operators. A stopped
+  match counts for nothing: no win, no loss, no points. `/pvp` can be
   turned off in the common config if another mod uses it (`/encounter pvp` always works).

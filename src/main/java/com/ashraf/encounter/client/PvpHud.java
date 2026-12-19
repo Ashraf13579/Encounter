@@ -66,6 +66,15 @@ public final class PvpHud {
         return out;
     }
 
+    /** The tracker's box when it has not drawn yet this frame: the last frame's (the layers' order is NeoForge's). */
+    private static HudLayout.Rect lastTrackerSeen;
+
+    private static HudLayout.Rect trackerGuess(Minecraft mc) {
+        return QuestTracker.showing(mc) ? lastTrackerSeen : null;
+    }
+
+    static void remember(HudLayout.Rect tracker) { lastTrackerSeen = tracker; }
+
     private static void render(GuiGraphics g, DeltaTracker dt) {
         PvpNet.Hud h = hud;
         Minecraft mc = Minecraft.getInstance();
@@ -74,7 +83,12 @@ public final class PvpHud {
         List<Object[]> l = lines(h);
         int w = 0;
         for (Object[] x : l) w = Math.max(w, f.width((String) x[0]));
-        int x0 = 4, y0 = 4, pad = 4, lh = f.lineHeight + 2;
+        int pad = 4, lh = f.lineHeight + 2;
+        // C255: below the boss bars and the quest tracker when they would overlap (the tracker's box is from this frame or the last)
+        HudLayout.Rect at = HudLayout.place(new HudLayout.Rect(4, 4, w + pad * 2, l.size() * lh + pad * 2 - 2), HudLayout.boss(),
+                HudLayout.lastTracker != null ? HudLayout.lastTracker : trackerGuess(mc));
+        HudLayout.lastPanel = at;
+        int x0 = at.x(), y0 = at.y();
         g.fill(x0, y0, x0 + w + pad * 2, y0 + l.size() * lh + pad * 2 - 2, 0x90000000);
         for (int i = 0; i < l.size(); i++) g.drawString(f, (String) l.get(i)[0], x0 + pad, y0 + pad + i * lh, 0xFF000000 | (Integer) l.get(i)[1], true);
     }

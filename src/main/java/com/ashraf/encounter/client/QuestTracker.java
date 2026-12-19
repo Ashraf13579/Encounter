@@ -62,6 +62,12 @@ final class QuestTracker {
         int x = right ? sw - boxW - 4 : 4;
         int y = pos.startsWith("top") ? 4 : Math.max(4, (sh - boxH) / 2);
         if (pos.equals("top_right")) y = 24;   // below where vanilla shows status effect icons
+        // C255: never over the boss bars (measured this frame, in GUI units; the tracker draws scaled)
+        HudLayout.Rect at = HudLayout.place(new HudLayout.Rect(Math.round(x * scale), Math.round(y * scale), Math.round(boxW * scale), Math.round(boxH * scale)),
+                HudLayout.boss());
+        y = (int) Math.ceil(at.y() / scale);
+        HudLayout.lastTracker = at;
+        PvpHud.remember(at);
         g.pose().pushPose();
         g.pose().scale(scale, scale, 1f);
         g.fill(x, y, x + boxW, y + boxH, 0x80000000);

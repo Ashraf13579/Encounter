@@ -242,14 +242,17 @@ public final class Match {
                 }
             }
         } else {
-            double y = bounds.minY() + 0.2;
-            for (double x = bounds.minX(); x <= bounds.maxX(); x += 1) {
-                level.sendParticles(over, x, y, bounds.minZ(), 1, 0, 0, 0, 0);
-                level.sendParticles(over, x, y, bounds.maxZ(), 1, 0, 0, 0, 0);
-            }
-            for (double z = bounds.minZ(); z <= bounds.maxZ(); z += 1) {
-                level.sendParticles(over, bounds.minX(), y, z, 1, 0, 0, 0, 0);
-                level.sendParticles(over, bounds.maxX(), y, z, 1, 0, 0, 0, 0);
+            // two lines round the walls, at knee and head height whether the floor is the box's lowest layer or one above it (C256)
+            for (double y : new double[] {bounds.minY() + 1.4, bounds.minY() + 2.9}) {
+                if (y > bounds.maxY()) continue;
+                for (double x = bounds.minX(); x <= bounds.maxX(); x += 1) {
+                    level.sendParticles(over, x, y, bounds.minZ(), 1, 0, 0, 0, 0);
+                    level.sendParticles(over, x, y, bounds.maxZ(), 1, 0, 0, 0, 0);
+                }
+                for (double z = bounds.minZ(); z <= bounds.maxZ(); z += 1) {
+                    level.sendParticles(over, bounds.minX(), y, z, 1, 0, 0, 0, 0);
+                    level.sendParticles(over, bounds.maxX(), y, z, 1, 0, 0, 0, 0);
+                }
             }
         }
     }
@@ -397,8 +400,14 @@ public final class Match {
     // ---- the end ----
 
     /** Stops the match now with no winner (an operator, or the server stopping). */
+    /** True when an operator or a server stop ended the match: no result, no rewards, no stats (D155, C256). */
+    private boolean stopped;
+
     void stop() {
-        if (!ended()) state.end(MatchState.DRAW);
+        if (!ended()) {
+            stopped = true;
+            state.end(MatchState.DRAW);
+        }
         if (endTimer < 0) finish();
         endTimer = 0;
         restoreAll();
@@ -415,11 +424,13 @@ public final class Match {
             Component title = w == MatchState.DRAW ? Component.literal("Draw").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)
                     : w == t ? Component.literal("Victory").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                     : Component.literal("Defeat").withStyle(ChatFormatting.GRAY, ChatFormatting.BOLD);
-            title(p, title, Component.literal(w == MatchState.DRAW ? "Nobody wins" : teamNames[w] + " wins"), 5, 50, 10);
-            PvpRewards.result(p, this, w == MatchState.DRAW ? 0 : w == t ? 1 : -1);
+            if (stopped) title = Component.literal("Stopped").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD);
+            title(p, title, Component.literal(stopped ? "Nobody wins" : w == MatchState.DRAW ? "Nobody wins" : teamNames[w] + " wins"), 5, 50, 10);
+            if (!stopped) PvpRewards.result(p, this, w == MatchState.DRAW ? 0 : w == t ? 1 : -1);
             PvpNet.sendHud(p, this);
         }
-        tell(Component.literal(w == MatchState.DRAW ? "The match is a draw." : teamNames[w] + " wins the match.").withStyle(ChatFormatting.GOLD));
+        tell(Component.literal(stopped ? "The match was stopped: nobody wins, and it counts for nothing."
+                : w == MatchState.DRAW ? "The match is a draw." : teamNames[w] + " wins the match.").withStyle(ChatFormatting.GOLD));
         for (UUID u : everyone()) {
             tell(Component.literal("  " + name(u) + ": " + state.kills(u) + " eliminations, " + Math.round(state.damage(u)) + " damage")
                     .withStyle(CHAT[state.teamOf(u)]));
