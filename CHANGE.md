@@ -28,10 +28,11 @@ Format of an entry:
 - **Ironhide Behemoth (0.6, C100 to C114, D80 to D89; merged with 0.5 in C114):** `encounter:ironhide_behemoth` shipped (39 bones, 372 cubes,
   22 clips, quadruped kit and template); fight file with 3 phases, 12 parts, 13 grips; run base loop (D80). Tests are 151 JUnit and
   71 GameTests after the merge. In-game reel, review and fight video (lab `behemoth` 17/17, C113) in `docs/models/ironhide_behemoth/`.
-- **Vaelith, the Storm Wyrm (0.7, C150 to C160, branch `v0.7-dragon`):** the winged template and the first flyer flagship
+- **Vaelith, the Storm Wyrm (0.7, C150 to C163, branch `v0.7-dragon`):** the winged template and the first flyer flagship
   (`encounter:storm_wyrm`, 34 clips, all gates pass), flight as moves (take-off, landing, dive, crash, perch), sky abilities (dive,
   gust, tail_strike, lightning), `when` air/ground. Seen in the real client: every clip (reel, C157) and the fight (lab `wyrm` 19/19,
-  `docs/models/storm_wyrm/storm_wyrm_fight.mp4`, C158).
+  `docs/models/storm_wyrm/storm_wyrm_fight.mp4`, C158). Up to date with main 0.6 and b709138 (C161). Walk, idle and hit_air were
+  rebuilt and re-recorded at close range (C162).
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -739,6 +740,52 @@ Format of an entry:
   idle and walk (D77) are ground loops; in the air hover and fly play, and a phase's hit still gets its `_air` version.
   155 JUnit, 75 GameTests, all pass after the merge.
 
+### C161 (2026-12-19) Merges of main (0.6, 2d9ee18, and b709138); lightning marks every victim; a phase change in the air
+- **0.6 merge:**
+  - One synced animation base (`ANIM_BASE`, `idle|walk|walkSpeed|run|runSpeed|flyAbove`), written only by
+    `BossEntity.refreshAnimBase()`. In the air it is `hover|fly|0||0|2.5`.
+  - `AnimationsDef` carries both 0.6's run / run_speed and 0.7's hover / fly / takeoff / land, with the 8-, 10- and 14-argument
+    constructors. The schema has all of them.
+  - `gates.py` runs the quadruped and the flyer checks.
+  - `DevShots` has the king, behemoth and wyrm scenes.
+- **b709138 merge:** `BossEntity.die()` plays the air death clip, then runs `on_death`. CHANGE.md keeps both sets of entries.
+- **Lightning (`SkyAbilities.mark`):**
+  - Before: it capped all its marks at `count`, so with count 1 only an arbitrary first victim got a bolt. A GameTest failed once
+    the new main put another entity in range.
+  - Now it marks one bolt under every victim (at most 24), plus `count - 1` around them, as BOSS_JSON.md and the schema say.
+- **New GameTest** `aPhaseChangeInTheAirKeepsTheAirLoops`: a phase change while she flies keeps hover / fly as the base, and
+  idle / walk come back after landing.
+- **Tests:** 159 JUnit and 85 GameTests pass. `theTeleportLandsOnItsMark` (from main, C92) failed once in four runs, landing 0.28
+  blocks from the mark. It is flaky; see Open work.
+
+### C162 (2026-12-19) Vaelith: walk, idle and hit_air rebuilt; a stronger wing-beat bob; a close-camera focus reel
+- **Why:** the coordinator's last notes: close the weak clips (walk stride, quiet idle, hit_air), re-record them closer, and
+  confirm the body bob on each downstroke.
+- **What (`tools/blender/storm_wyrm_clips.py`, model reshipped, all gates pass):**
+  - walk: +-40° steps over 1.1 s with a high knee lift, body roll and dip. It is now 1.8 blocks/s (was 0.59), and
+    `storm_wyrm.json` `walk_speed` is 1.8.
+  - idle: 8 s, with two deep breaths through the chest and neck, a slow head scan, a right-wing resettle and two tail-tip flicks.
+  - hit_air: the body and head recoil while the beat carries on damped, instead of a full extra downbeat.
+  - bob(): +-6 units (was +-3.2).
+- **Reel tools:**
+  - `storm_wyrm_reel.py --focus` makes a short reel where each clip gets its own close camera (three-quarter, side, below), driven
+    by a loop clock in the datapack. Takeoff, land, dive and breath get all three.
+  - `storm_wyrm_process.py --full` keeps the whole frame.
+  - The King's and the Behemoth's process scripts are unchanged.
+- **Docs:** see `docs/models/storm_wyrm/`:
+  - `storm_wyrm_focus_ingame.mp4` and its contact sheet;
+  - `storm_wyrm_bob_side.jpg` (the bob, confirmed on screen);
+  - `storm_wyrm_idle_walk_hitair.jpg`;
+  - ANIMATION_REVIEW.md, take 4.
+
+### C163 (2026-12-19) The winged section for docs/TEMPLATES.md
+- `docs/TEMPLATES_WINGED.md`:
+  - the flyer rig contract;
+  - what `winged_template.py` gives a new winged boss;
+  - the clips a flyer needs (the D95 air variants);
+  - the checks before shipping.
+- It is a file of its own because TEMPLATES.md is being written on another branch. Paste it in as the winged section, then delete it.
+
 ## 2026-12-19 (0.5, the Hollow King: the fight session, C80 to C89; decisions D75 to D79 in `docs/VERSION_0.5.md`)
 
 ### C80 (2026-12-19) Ability library for the King: `cleave`, combos (`then`), `on_reset`, beam `at_target`, shockwave timing ring
@@ -1389,7 +1436,9 @@ Format of an entry:
 10. Hollow King (C80 to C94): (a) `on_death` (C91), (b) the teleport's landing mark (C92), (c) warnings on top of rubble (C93) and
     (e) instant engagement (C94) are done. Open: (d) his real music (D65; the coordinator wires it). (f) Not tested: a dedicated
     server, 3+ players, the hall rotated by `/encounter arena`.
-12. Vaelith (0.7, C150 to C160): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); a longer walk stride and a
-    walk_speed near 1.5; a livelier idle; a smaller hit_air flinch; the 264-degree dive_release rotation warning; a gate for the
+12. Vaelith (0.7, C150 to C163): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); throat veins and a
+    membrane-edge gradient (not needed after C160, judge again); paste `docs/TEMPLATES_WINGED.md` into TEMPLATES.md; the flaky
+    `theTeleportLandsOnItsMark` (C161: 0.28 blocks off once in four runs; the boss likely moves after landing, so check the mark at
+    the landing tick); BossEntity is 610 lines (main 588), over the ~600 guideline; the 264-degree dive_release rotation warning; a gate for the
     ground-penetration check of C157 (now a scratch script); a perch arena (a high perch she lands on, not flat ground); two real
     players on her; her body at night is dark between its lights (by design; judge it).

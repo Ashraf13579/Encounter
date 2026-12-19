@@ -110,3 +110,44 @@ The coordinator's checklist, checked against the clip data and the real client:
 
 The shot from below is in the fight video too (`storm_wyrm_fight.mp4`, "From below, as players see her"), along with a night stretch
 (grounded and taking off). The reel (`storm_wyrm_clips_ingame.mp4`, contact sheet) was re-recorded with the new palette.
+
+## Take 4: the weak clips closed, closer cameras (C161)
+The three clips Take 2 marked as weak were rebuilt. A new focus reel was then recorded in the real client (`storm_wyrm_focus_ingame.mp4`,
+contact sheet `storm_wyrm_focus_contact_sheet.jpg`). Each clip plays from its own close camera:
+- three-quarter;
+- side, square to her left flank;
+- from below: on the ground just ahead of her, looking up.
+
+On the ground she fills about 60-70% of the frame width; in the air, about 60%. Takeoff, land, dive and breath each have all three
+passes. It was made with `storm_wyrm_reel.py ... --focus` and processed with `storm_wyrm_process.py ... --full`, both my own variant
+(the King's `process.py` and the Behemoth's `process_quad.py` are unchanged).
+
+- **walk: fixed.**
+  - Before: +-24° steps over 1.4 s, 0.59 blocks/s.
+  - Now: +-40° steps with a high knee lift over 1.1 s, 1.8 blocks/s.
+  - The body turns 8° and rolls 5° over the planted leg and dips 2 units each time the weight lands.
+  - The neck counters the turn and bobs, the folded wings shift with the roll, and the tail swings against the hips.
+  - `walk_speed` in `storm_wyrm.json` is now 1.8, the gate's measurement, so the feet don't slide at her real 0.14 speed.
+- **idle: fixed.** Now an 8 s loop (was 4 s):
+  - two deep breaths that lift the chest (+-4°) and the neck (+-5° at the base), with the core brightening on each inhale;
+  - a slow head scan: to her right, hold, to her left, hold, back (+-24°, the head dipping a little as it turns);
+  - one wing resettle: the right wing lifts 16°, the hand opens, then it folds back down and settles;
+  - two flicks of the tail tip (22° at the last segment).
+
+  See `storm_wyrm_idle_walk_hitair.jpg`, rows 1-2, side view.
+- **hit_air: fixed.**
+  - Before: the wings threw a full extra downbeat.
+  - Now: the body pitches back 30° and the head tosses back with the jaw open; the legs kick up and the tail curls.
+  - The hover beat carries on at 55% amplitude while the wings check (lift a little, tips swept back), then the beat recovers.
+
+  See `storm_wyrm_idle_walk_hitair.jpg`, row 4, from below.
+- **The body bob on every downstroke: confirmed on screen.** `storm_wyrm_bob_side.jpg` shows hover and fly from the side, sampled
+  every 0.1 s and 0.2 s against a fixed red line. The shoulders sit on the line at the top of the stroke and rise above it through
+  the downstroke. I also doubled the bob, from +-3.2 to +-6 units (0.75 blocks peak to peak), with a matching 3° body pitch, so it
+  reads from fight distance.
+- **The ground check, for the record.** My offline check flags takeoff and crash_release for a wing tip below the model's feet for
+  about 0.1 s. That is the blend from the air pose to the ground lock. In game the entity is still about 2 blocks up at that moment,
+  so it never shows in the reel or the fight video. No change.
+- **Not changed (a decision):** the finger-bone darkening and the membrane-edge gradient. After C160's lighter membranes, the dark
+  finger bones already stand out against them (see the focus contact sheet, hover and dive from below). The throat veins are left
+  for the next model pass.

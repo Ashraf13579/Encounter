@@ -12,6 +12,7 @@ import os
 import sys
 
 repo, out = sys.argv[1], sys.argv[2]
+FOCUS = "--focus" in sys.argv[3:]   # C161: a short reel of chosen clips, each from close three-quarter, side and below cameras
 sys.path.insert(0, os.path.join(repo, "tools", "blender"))
 import encounter_kit as K  # noqa: E402
 import storm_wyrm as SW  # noqa: E402
@@ -66,9 +67,10 @@ plan, segs = [], []   # plan: (start, length, kind, data)
 t = MARK
 
 
-def add_unit(n, reps, speed=1.0, tag=""):
+def add_unit(n, reps, speed=1.0, tag="", cam="q"):
     global t
     names = units(n)
+    unit_start = t
     for r in range(reps):
         for k, cn in enumerate(names):
             c = by[cn]
@@ -82,12 +84,22 @@ def add_unit(n, reps, speed=1.0, tag=""):
         hold = 1.0 if last.startswith("death") else HOLD
         plan.append((t, hold + BLEND, "tail", (last, hold)))
         t += hold + BLEND
+    cams.append((unit_start, t, cam, any(lift(cn, 0) > 0 or lift(cn, by[cn].length) > 0 or cn in AIRY for cn in names)))
 
 
-for n in GROUND1 + AIR1 + END1:
-    add_unit(n, 2)
-for n in SLOW:
-    add_unit(n, 1, 0.25, " (0.25x)")
+cams = []   # (start, end, camera, airborne) per unit, for the focus reel's camera track
+CAM_TAG = {"q": "", "s": " (side)", "b": " (from below)"}
+if FOCUS:
+    FOCUS_UNITS = [("idle", 1, "qs"), ("walk", 2, "qs"), ("hit", 2, "q"), ("hover", 2, "sb"), ("fly", 1, "s"), ("hit_air", 2, "qb"),
+                   ("takeoff", 1, "qsb"), ("land", 1, "qsb"), ("dive", 1, "qsb"), ("breath", 1, "qsb")]
+    for n, reps, views in FOCUS_UNITS:
+        for v in views:
+            add_unit(n, reps, tag=CAM_TAG[v], cam=v)
+else:
+    for n in GROUND1 + AIR1 + END1:
+        add_unit(n, 2)
+    for n in SLOW:
+        add_unit(n, 1, 0.25, " (0.25x)")
 total = t
 
 # each tail blends to the first pose of what comes next (or the reel's first pose)
@@ -137,6 +149,29 @@ json.dump({"mark": MARK, "total": total, "hold": HOLD, "blend": BLEND, "segments
            "title": "encounter:storm_wyrm  -  Vaelith, the Storm Wyrm  -  played in game (Minecraft 1.21.1, GeckoLib)"},
           open(os.path.join(out, "reel.json"), "w"), indent=1)
 
+# ---- the focus reel's cameras (C161): the loop clock #c = (#t - 71) mod the loop's ticks (the model's loop starts when the boss is
+# spawned at #t 70 and first drawn a tick later); each unit gets its camera. Closer than the full reel: ground clips about 10 blocks
+# out, air clips 15; side views square to her left flank; the below view from the ground just ahead and to the side, looking up.
+BX, BY, BZ = 2000.5, -60.0, 2000.5
+AIR_UP = AIR_Y / 16.0
+VIEWS = {("q", False): ((BX + 7.5, BY + 4.0, BZ + 7.0), (BX, BY + 2.2, BZ + 1.0)),
+         ("q", True): ((BX + 11.0, BY + 5.5 + AIR_UP, BZ + 10.0), (BX, BY + 2.4 + AIR_UP, BZ + 0.5)),
+         ("s", False): ((BX + 11.0, BY + 2.6, BZ + 0.5), (BX, BY + 2.2, BZ + 0.5)),
+         ("s", True): ((BX + 16.0, BY + 2.6 + AIR_UP, BZ + 0.5), (BX, BY + 2.4 + AIR_UP, BZ + 0.5)),
+         ("b", True): ((BX + 3.0, BY + 0.2, BZ + 5.0), (BX, BY + 2.0 + AIR_UP, BZ + 0.5)),
+         ("b", False): ((BX + 3.0, BY + 0.2, BZ + 5.0), (BX, BY + 2.0 + AIR_UP, BZ + 0.5))}
+LOOP_T = int(round(total * 20))
+lines = ["scoreboard players operation #c reel = #t reel", "scoreboard players remove #c reel 71",
+         "scoreboard players operation #c reel %= #L reel"]
+for a, b, cam, airy in cams:
+    (ex, ey, ez), (fx, fy, fz) = VIEWS[(cam, airy)]
+    lines.append("execute if score #t reel matches 80.. if score #c reel matches %d..%d run tp @a %.2f %.2f %.2f facing %.2f %.2f %.2f"
+                 % (int(round(a * 20)), int(round(b * 20)) - 1, ex, ey, ez, fx, fy, fz))
+(ex, ey, ez), (fx, fy, fz) = VIEWS[("q", False)]
+lines.append("execute if score #t reel matches 80.. if score #c reel matches 0..%d run tp @a %.2f %.2f %.2f facing %.2f %.2f %.2f"
+             % (int(round(MARK * 20)) - 1, ex, ey, ez, fx, fy, fz))
+CAMERA_TRACK = "\n".join(lines) + "\n"
+
 # ---- the datapack: flat world, boss at (2000.5, -60, 2000.5) facing south (+z), camera at a three-quarter side view
 dp = os.path.join(out, "datapack")
 for d in ("data/minecraft/tags/function", "data/reel/function"):
@@ -154,7 +189,8 @@ gamerule doImmediateRespawn true
 time set 6000
 weather clear
 scoreboard players set #t reel 0
-""")
+scoreboard players set #L reel %d
+""" % int(round(total * 20)))
 # camera: front-right three-quarter, 21 blocks out, 7 up, aimed 4.5 blocks above the feet (air clips fly 3 blocks; the wings reach 12)
 open(os.path.join(dp, "data/reel/function/tick.mcfunction"), "w").write("""execute if entity @a run scoreboard players add #t reel 1
 execute if score #t reel matches 1 run gamemode spectator @a
@@ -163,8 +199,7 @@ execute if score #t reel matches 60 run kill @e[type=encounter:boss,distance=..6
 execute if score #t reel matches 70 positioned 2000.5 -60 2000.5 rotated 0 0 run encounter spawn "encounter:storm_wyrm"
 execute if score #t reel matches 71.. as @e[type=encounter:boss,distance=..12,x=2000.5,y=-60,z=2000.5] run attribute @s minecraft:generic.movement_speed base set 0
 execute if score #t reel matches 71.. as @e[type=encounter:boss,distance=..12,x=2000.5,y=-60,z=2000.5] run tp @s 2000.5 -60 2000.5 0 0
-execute if score #t reel matches 80.. run tp @a 2019.5 -53.0 2011.0 facing 2000.5 -55.5 2001.5
-execute if score #t reel matches 80 run say reel camera ready
+""" + (CAMERA_TRACK if FOCUS else "execute if score #t reel matches 80.. run tp @a 2019.5 -53.0 2011.0 facing 2000.5 -55.5 2001.5\n") + """execute if score #t reel matches 80 run say reel camera ready
 time set 6000
 """)
 print("reel %.2f s, %d segments" % (total, len(segs)))

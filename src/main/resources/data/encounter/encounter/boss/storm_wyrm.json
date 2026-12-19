@@ -8,7 +8,7 @@
   "body_hittable": false,
   "model": { "type": "geckolib", "id": "encounter:storm_wyrm", "scale": 1.0 },
   "body": { "width": 3.2, "height": 3.6 },
-  "animations": { "walk_speed": 0.59 },
+  "animations": { "walk_speed": 1.8 },
   "movement": {
     "mode": "fly", "fly_height": 7, "fly_speed": 0.6, "fly_distance": 9, "land_ticks": 150,
     "takeoff_ticks": 40, "landing_ticks": 32, "takeoff_blast": 7, "perch": true

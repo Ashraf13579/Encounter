@@ -122,7 +122,8 @@ def flap(u, amp=1.0, top=58.0, bottom=-34.0, sweep=0.0, down_frac=0.42, fold=1.0
 def bob(u, amp=1.0, down_frac=0.42):
     """The body rises on the downstroke and sinks on the upstroke, a beat behind the wings; the chest pitches with it."""
     s = math.sin(2 * math.pi * (u - 0.18))
-    return P({"body": (2.0 * amp * s, 0, 0, 0, 3.2 * amp * s, 0), "chest": (-2.0 * amp * s, 0, 0)})
+    # C161: +-6 units (0.75 blocks peak to peak; was +-3.2) so the lift of every downstroke reads from fight distance
+    return P({"body": (3.0 * amp * s, 0, 0, 0, 6.0 * amp * s, 0), "chest": (-3.0 * amp * s, 0, 0)})
 
 
 # ================================================================ springs
@@ -145,21 +146,33 @@ AIRW = lambda t: 0.0          # air clips: the body floats at the hover height (
 
 
 # ================================================================ loops
-def idle_body(L=4.0):
+def idle_body(L=8.0):
+    """At rest but alive (C161, the coordinator's notes): two deep breaths a loop that lift the chest and the neck, a slow head scan
+    to her left and right with holds, one wing resettle (the right wing lifts, the fingers spread, then it folds back down and
+    settles), and two flicks of the tail tip."""
     def f(t):
-        w = wave(t, L)
-        twitch = env(2.3, 2.6, 2.75, 3.3)(t)
+        br = wave(t, L / 2, -0.25)                           # breath: -1 out, +1 in
+        inhale = 0.5 + 0.5 * br
+        scan = 24 * (ss(0.6, 2.0, t) - ss(3.0, 4.6, t) * 2 + ss(5.4, 6.8, t))   # look right, hold, left, hold, back
+        settle = env(4.4, 4.9, 5.3, 6.2)(t)                 # the right wing lifts and refolds
+        jolt = math.sin(math.pi * ss(4.4, 5.3, t)) * (1 - ss(5.3, 6.4, t))
+        flick = math.sin(2 * math.pi * ss(1.4, 1.8, t)) + math.sin(2 * math.pi * ss(6.6, 7.0, t))
         return S(STAND,
-                 P({"chest": (-1.6 * w, 0, 0), "body": (0.6 * w, 0, 0.8 * wave(t, L, 0.25), 0, 0.4 * w, 0)}),
-                 neck_s(-2.2 * w, 0.8 * w, 0, 1.6 * w, 0.0, turn=9 * wave(t, L, 0.1)),
-                 tail_curve(swing=5, ph=2 * math.pi * t / L * 2, curl=2 * wave(t, L / 2)),
-                 core(0.12 * (0.5 + 0.5 * w)),
-                 P({"right_wing": (0, 0, 2.0 * w + 6 * twitch), "left_wing": (0, 0, -2.0 * w),
-                    "right_wing_tip": (0, -14 * twitch, 0), "jaw": (2.0 * max(0.0, wave(t, L, 0.55)), 0, 0)}))
+                 P({"chest": (-4.0 * br, 0, 0), "body": (1.2 * br, 0, 0.8 * wave(t, L, 0.25), 0, 1.0 * inhale, 0)}),
+                 neck_s(-5.0 * br, 2.0 * br, 0.5 * br, 3.0 * br - 2.5 * abs(scan) / 24, 0.0, turn=scan),
+                 tail_curve(swing=4, ph=2 * math.pi * t / L * 2, curl=2 * wave(t, L / 2)),
+                 P({"tail_5": (0, 10 * flick, 0), "tail_6": (4 * abs(flick), 22 * flick, 0)}),
+                 core(0.06 + 0.12 * inhale),
+                 P({"right_wing": (0, -4 * jolt, 2.0 * br + 16 * settle), "left_wing": (0, 0, -2.0 * br),
+                    "right_wing_fore": (0, 10 * settle, 0), "right_wing_tip": (0, -18 * settle, 0),
+                    "jaw": (3.0 * max(0.0, wave(t, L, 0.55)), 0, 0)}))
     return f
 
 
-def walk_body(L=1.4):
+def walk_body(L=1.1):
+    """A heavy, long stride (C161: was +-24 degrees over 1.4 s, 0.6 blocks/s, and read as shuffling from fight distance): the legs
+    swing +-40 with a high knee lift, the body rolls and turns over the planted leg and dips when the weight lands, the neck counters
+    the turn and bobs, the folded wings shift with the roll, the tail swings against the hips."""
     def f(t):
         s = wave(t, L)                                       # +1: right leg forward
         c = wave(t, L, 0.25)
@@ -167,11 +180,11 @@ def walk_body(L=1.4):
         lift_l = max(0.0, -c)
         plant = max(0.0, -wave(t, L / 2, 0.08))             # the weight lands twice a cycle
         return S(STAND,
-                 P({"body": (1.5 * plant, 6 * s, -3 * s, 0, -1.2 * plant, 0), "chest": (-1.5 * plant, -4 * s, 2 * s)}),
-                 legs(-32 + 24 * s, 62 + 34 * lift_l, -30 - 12 * lift_l, rt=(-32 - 24 * s, 62 + 34 * lift_r, -30 - 12 * lift_r)),
-                 neck_s(2 * plant, -1.5 * plant, 0, 2 * plant, turn=-5 * s),
-                 tail_curve(swing=-9, ph=2 * math.pi * t / L, lift=2 * plant),
-                 P({"right_wing": (0, 0, 2.5 * plant + 1.5 * s), "left_wing": (0, 0, -2.5 * plant + 1.5 * s)}))
+                 P({"body": (2.5 * plant, 8 * s, -5 * s, 0, -2.2 * plant, 0), "chest": (-2.5 * plant, -6 * s, 3 * s)}),
+                 legs(-34 + 40 * s, 60 + 52 * lift_l, -26 - 22 * lift_l, rt=(-34 - 40 * s, 60 + 52 * lift_r, -26 - 22 * lift_r)),
+                 neck_s(4 * plant, -2.5 * plant, 0, 4 * plant, turn=-8 * s),
+                 tail_curve(swing=-13, ph=2 * math.pi * t / L, lift=3 * plant),
+                 P({"right_wing": (0, 2 * s, 4 * plant + 4 * s), "left_wing": (0, -2 * s, -4 * plant + 4 * s)}))
     return f
 
 
@@ -269,8 +282,14 @@ def hits():
     flinch = ON(STAND, body(-8, chest=-6), neck_s(-14, -6, -4, -16), legs(-6, 10, 6), wings(spread=0.0, lift=6), tail_curve(lift=6))
     flinch = S(flinch, P({"right_wing_tip": (0, -20, 0), "left_wing_tip": (0, 20, 0), "jaw": (14, 0, 0)}))
     g = T((0, STAND, "io"), (0.08, flinch, "snap"), (0.5, STAND, "io"))
-    ga = air([(0, HOVER_BODY, "io"), (0.07, ON(HOVER_BODY, body(-14, up=3), neck_s(-12, -6, -6, -18, jaw=16), tail_curve(lift=10)), "snap"),
-              (0.5, HOVER_BODY, "io")], lambda t: flap(t / 0.5 * 0.5 + 0.0))
+    # in the air (C161: the wings used to throw a full extra downbeat, too big for a flinch): the body and neck recoil, the head
+    # tosses back, the legs kick, while the hover's beat carries on at a damped amplitude and the wings check (lift a little, tips back)
+    recoil = ON(HOVER_BODY, body(-30, up=2, fwd=2), neck_s(-20, -10, -10, -24, jaw=16), tail_curve(lift=4, curl=18), legs(4, 60, 50))
+    damp = env(0.0, 0.06, 0.18, 0.45)
+    ga = air([(0, HOVER_BODY, "io"), (0.07, recoil, "snap"), (0.5, HOVER_BODY, "io")],
+             lambda t: addp(flap(t / 1.2, amp=1.0 - 0.45 * damp(t)),
+                            P({"right_wing": (0, 8 * damp(t), 6 * damp(t)), "left_wing": (0, -8 * damp(t), -6 * damp(t)),
+                               "right_wing_tip": (0, 16 * damp(t), 0), "left_wing_tip": (0, -16 * damp(t), 0)})))
     return [Act("hit", 0.5, False, g, lock=FEET, base="ground", springs=GROUND),
             Act("hit_air", 0.5, False, ga, base="air", springs=AIR, lock=FEET, ground=AIRW)]
 
@@ -468,14 +487,14 @@ def roars():
 # ================================================================ everything
 def clips(M):
     geo = M.to_geo_bones()
-    idle_f, hover_f = idle_body(4.0), hover_body(1.2)
+    idle_f, hover_f = idle_body(8.0), hover_body(1.2)
     # settled spring states of the two base loops, for each spring set (a clip starts from and returns to its base's)
-    bases = {id(sp): {"ground": MK.base_state(sp, idle_f, 4.0), "air": MK.base_state(sp, hover_f, 1.2)} for sp in (GROUND, AIR)}
+    bases = {id(sp): {"ground": MK.base_state(sp, idle_f, 8.0), "air": MK.base_state(sp, hover_f, 1.2)} for sp in (GROUND, AIR)}
     air_low = MK.lowest(geo, hover_f(0.0), FEET) - AIR_LIFT
     bake = lambda acts, sp, chained=False: MK.bake(acts, geo, sp, bases[id(sp)], chained=chained, air_low=air_low)
     out = []
-    out += bake([Act("idle", 4.0, True, idle_f, lock=FEET, base="ground")], GROUND)
-    out += bake([Act("walk", 1.4, True, walk_body(1.4), lock=FEET, base="ground")], GROUND)
+    out += bake([Act("idle", 8.0, True, idle_f, lock=FEET, base="ground")], GROUND)
+    out += bake([Act("walk", 1.1, True, walk_body(1.1), lock=FEET, base="ground")], GROUND)
     out += bake([Act("hover", 1.2, True, hover_f, lock=FEET, ground=AIRW, base="air")], AIR)
     out += bake([Act("fly", 2.4, True, fly_body(2.4), lock=FEET, ground=AIRW, base="air")], AIR)
     out += bake([takeoff()], AIR)

@@ -27,12 +27,16 @@ Base loops `idle`, `walk`, `hover`, `fly`; moves `takeoff`, `land`; `hit`, `hit_
 `phase_enter_storm(_air)`; pairs `breath`, `dive`, `crash`, `gust`, `gust_air`, `tail`, `bite`, `shake`, `roar`, `roar_air`. Every
 attack clip has its air version where she uses it in the air. Built with `motion_kit` (key tracks with eases, layers, spring chains
 for the neck, tail, wing hand, fingers and hanging legs), so overlap and follow-through come from the springs, not hand keys.
+Every beat lifts the body (0.75 blocks peak to peak in the hover). The walk is a long, rolling stride at 1.8 blocks/s. The idle
+(8 s) breathes through the chest and neck, scans slowly, resettles a wing and flicks the tail tip (C162). Reviewed in the real client
+from close three-quarter, side and below cameras: `docs/models/storm_wyrm/ANIMATION_REVIEW.md`.
 
 ## D93. Look
-Storm-slate scales in overlapping rows, a pale storm-grey belly, deep indigo membranes with jagged lightning veins, ivory horns
+Storm-slate scales in overlapping rows, countershaded to a pale storm-grey underside (what players see from below), slate-blue
+membranes, lighter underneath, with jagged lightning veins, ivory horns
 darkening to black tips (two great swept horns, a second pair, brow and nose horns), frills, spikes on the wing's leading edge, a
-forked lightning blade on the tail. **Glow means something:** eyes, the storm core (the grounded weak point) and the membrane veins
-(the wings are the second weak point). Nothing else glows. 16 texels per block, like vanilla mobs.
+forked lightning blade on the tail. **Glow means something:** eyes, the storm core (the grounded weak point), the membrane veins
+(the wings are the second weak point), and the storm-lit tips of her dorsal spines, which draw her outline at night (C160). 16 texels per block, like vanilla mobs.
 
 ## D94. Flight as moves, not a switch
 Before 0.7 a flyer switched between walking and flying in one tick. Now (when the file asks for it):

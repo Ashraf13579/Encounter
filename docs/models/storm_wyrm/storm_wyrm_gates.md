@@ -45,17 +45,17 @@ PASS  anim: tail windup->release   last windup pose = first release pose (max ga
 PASS  anim: idle loops cleanly     first = last key (max gap 0.00)
 PASS  anim: idle ground            lowest point stays between -0.0 and 0.0 units (allowed -1.5 to 2)
 PASS  anim: walk loops cleanly     first = last key (max gap 0.00)
-PASS  anim: walk ground            lowest point stays between -0.0 and 0.0 units (allowed -1.5 to 4)
+PASS  anim: walk ground            lowest point stays between -0.1 and -0.0 units (allowed -1.5 to 4)
 PASS  anim: hover loops cleanly    first = last key (max gap 0.00)
 PASS  anim: fly loops cleanly      first = last key (max gap 0.00)
 PASS  anim: death ground           lowest point stays between -0.0 and 0.0 units (allowed -6 to 60)
 WARN  anim: dive_release rotations a rotation of 264 degrees (likely a unit or sign slip)
-PASS  anim: walk right_leg/left_leg swing +-24 deg, phase correlation -1.00 (want >= 10, < -0.5)
-PASS  anim: walk ground speed      feet cover about 0.6 blocks/s at scale 1 (2 steps of 6.6 units per 1.40 s): match the boss's walking speed or the feet slide
+PASS  anim: walk right_leg/left_leg swing +-40 deg, phase correlation -1.00 (want >= 10, < -0.5)
+PASS  anim: walk ground speed      feet cover about 1.8 blocks/s at scale 1 (2 steps of 15.8 units per 1.10 s): match the boss's walking speed or the feet slide
 PASS  anim: hover                  present, loops
 PASS  anim: fly                    present, loops
 PASS  anim: hover right_wing/left_wing flap beat +-46 deg, together (mirrored correlation 1.00; want >= 20, > 0.8)
 PASS  anim: idle breathes          idle moves
 ```
 
-ALL GATES PASSED  (bones 47, cubes 512, texels_per_block 16.0, height_blocks 4.46, width_blocks 24.74, walk_blocks_per_s 0.59)
+ALL GATES PASSED  (bones 47, cubes 512, texels_per_block 16.0, height_blocks 4.46, width_blocks 24.74, walk_blocks_per_s 1.8)

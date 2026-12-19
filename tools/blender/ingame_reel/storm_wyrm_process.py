@@ -71,6 +71,8 @@ h = w * 9 / 16
 cx = min(max(cx, w / 2), 1280 - w / 2)
 cy = min(max(cy, h / 2 + 60), 720 - h / 2) if h + 60 <= 720 else 720 - h / 2
 CROP = tuple(int(round(v)) for v in (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2))
+if "--full" in sys.argv[5:]:   # the focus reel (C161): its cameras already frame her; keep the whole picture
+    CROP = (0, 0, 1280, 720)
 print("crop", CROP, "wyrm box", (x0, y0, x1, y1))
 
 
