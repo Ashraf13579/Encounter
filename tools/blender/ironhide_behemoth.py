@@ -27,7 +27,9 @@ import quadruped_template as T  # noqa: E402
 from hollow_king import blotch, grid  # noqa: E402  (shared painter noise)
 from quad_kit import V, addp, track, ss, wave, Foot  # noqa: E402
 
-META = {"body": "quadruped", "scale": 1.0, "id": "ironhide_behemoth", "glow_bones": ["head", "goad", "tower_top"]}
+DIMS = dict(T.DIMS, tail=(0, 46, 33), tail_step=9.0, tail_drop=1.5)   # the Behemoth's own: a longer tail in 6 segments
+
+META = {"body": "quadruped", "scale": 1.0, "id": "ironhide_behemoth", "glow_bones": ["head", "goad", "tower_top", "back"]}
 
 
 # ================================================================ painters (palette index 0..4 per texel)
@@ -149,14 +151,15 @@ def flame(w, h, face, rng):
 
 
 STYLES = {
-    "hide": K.Style(["#3e3530", "#62554a", "#86766a", "#a8968a", "#c8b6a6"], "dark", painter=hide),
-    "scute": K.Style(["#1f2224", "#363b3e", "#50585b", "#6f797b", "#95a0a0"], "dark", painter=scute),
-    "iron": K.Style(["#1c1a1c", "#3a3534", "#5d4a40", "#8c5f3e", "#c08048"], "metal", painter=iron),
+    "hide": K.Style(["#3a302a", "#625246", "#8a7868", "#b09c8a", "#d6c4b0"], "dark", painter=hide),
+    "scute": K.Style(["#1c1f21", "#363c3f", "#535c60", "#78848a", "#c08452"], "dark", painter=scute),   # top index: the rusted rim
+    "iron": K.Style(["#1e1a1a", "#3e3330", "#6a4a34", "#a8602a", "#e08a3c"], "metal", painter=iron),
     "stone": K.Style(["#38383b", "#545457", "#727276", "#909094", "#b2b2b4"], "dark", painter=stone),
     "wood": K.Style(["#24170c", "#432b16", "#644121", "#85592d", "#a3733c"], "dark", painter=wood),
-    "strap": K.Style(["#2a170b", "#4a2a14", "#6c401f", "#8e582c", "#b0743c"], "dark", painter=strap),
+    "strap": K.Style(["#3a1c0a", "#64320f", "#8e4c1c", "#b4682a", "#d88c44"], "dark", painter=strap),
     "chain": K.Style(["#141416", "#2a2a2e", "#46464b", "#6a6a70", "#9a9aa0"], "metal", painter=chainp),
-    "ivory": K.Style(["#5a5242", "#8c8166", "#b6aa8a", "#d6cdae", "#efe8d0"], "trim", painter=ivory),
+    "ivory": K.Style(["#857a64", "#aea284", "#d0c6a6", "#e8e0c6", "#faf5e6"], "trim", painter=ivory),
+    "hoof": K.Style(["#4e4334", "#766650", "#9c8a6c", "#bfae8e", "#dccfb2"], "trim", painter=ivory),
     "banner": K.Style(["#260908", "#4a110d", "#761b15", "#9c2c20", "#c04833"], "cloth", painter=cloth),
     "moss": K.Style(["#1b2410", "#2e3d18", "#435a22", "#5b762c", "#76913a"], "dark"),
     "mouth": K.Style(["#120806", "#2a0e0b", "#4a1712", "#6e2a20", "#8f4433"], "dark"),
@@ -249,7 +252,7 @@ def shingles(bone, sx, x, ys, zs, size, tilt, style="scute", seed=0, paint=None)
 # ================================================================ the model
 def build_model():
     M = K.Model(META["id"], STYLES, seed=31)
-    B = T.skeleton(M, T.DIMS, tail_segments=4, ears=True, back=True)
+    B = T.skeleton(M, DIMS, tail_segments=6, ears=True, back=True)
     body, chest, neck, head, jaw = B["body"], B["chest"], B["neck"], B["head"], B["jaw"]
 
     # ---- rump (body bone)
@@ -275,8 +278,8 @@ def build_model():
         body.box("hide", (sx * 14.5, 51, 15), (5, 5, 34), rotation=(0, 0, sx * 45), pivot=(sx * 14.5, 51, 15), tone=0.06)
         body.box("hide", (sx * 13.5, 28.5, 14), (5, 5, 30), rotation=(0, 0, sx * 45), pivot=(sx * 13.5, 28.5, 14), tone=-0.08)
         body.box("hide", (sx * 13, 40, 33), (5, 18, 5), rotation=(0, sx * 45, 0), pivot=(sx * 13, 40, 33), tone=-0.04)
-    body.box("hide", (0, 25.5, 16), (20, 3, 24), tone=-0.1)                                           # belly sag
-    body.box("hide", (0, 24, 16), (12, 2, 16), tone=-0.14)
+    body.box("hide", (0, 25.5, 16), (20, 3, 24), tone=0.12)                                           # belly sag
+    body.box("hide", (0, 24, 16), (12, 2, 16), tone=0.16)
 
     # ---- chest and shoulders (chest bone)
     chest.box("hide", (0, 40, -20), (36, 28, 28), paint={"side": [scars(7)]})
@@ -302,8 +305,8 @@ def build_model():
         chest.box("hide", (sx * 16, 54, -20), (5, 5, 26), rotation=(0, 0, sx * 45), pivot=(sx * 16, 54, -20), tone=0.06)
         chest.box("hide", (sx * 14.5, 28, -20), (5, 5, 24), rotation=(0, 0, sx * 45), pivot=(sx * 14.5, 28, -20), tone=-0.08)
         chest.box("hide", (sx * 14, 40, -33.5), (5, 20, 5), rotation=(0, sx * 45, 0), pivot=(sx * 14, 40, -33.5), tone=-0.04)
-    chest.box("hide", (0, 27, -30), (22, 6, 6), rotation=(45, 0, 0), pivot=(0, 27, -30), tone=-0.1)  # brisket
-    chest.box("hide", (0, 24.5, -20), (18, 2, 18), tone=-0.12)
+    chest.box("hide", (0, 27, -30), (22, 6, 6), rotation=(45, 0, 0), pivot=(0, 27, -30), tone=0.1)  # brisket
+    chest.box("hide", (0, 24.5, -20), (18, 2, 18), tone=0.14)
 
     # ---- neck, the goad
     neck.box("hide", (0, 41, -39), (24, 22, 12))
@@ -311,7 +314,7 @@ def build_model():
     for sx in (-1, 1):                                                                                # skin folds where neck meets shoulder
         neck.box("hide", (sx * 11.5, 34, -37), (3, 3, 9), rotation=(0, 0, sx * 30), pivot=(sx * 11.5, 34, -37), tone=-0.12)
         neck.box("hide", (sx * 12, 39, -38), (2, 2, 10), rotation=(0, 0, sx * 20), pivot=(sx * 12, 39, -38), tone=-0.1)
-    neck.box("hide", (0, 27, -42), (12, 3, 6), tone=-0.12)                                            # dewlap hang
+    neck.box("hide", (0, 27, -42), (12, 3, 6), tone=0.1)                                            # dewlap hang
     for k, z in enumerate((-36, -41)):
         neck.box("scute", (0, 52.5, z), (16, 3, 5), rotation=(-8, 0, 0), pivot=(0, 51, z), tone=0.1 * k)
         for sx in (-1, 1):
@@ -331,10 +334,10 @@ def build_model():
     head.box("hide", (0, 44.5, -52), (20, 4, 16), tone=0.05)                                         # cranium dome (0.6: heavier head)
     head.box("hide", (0, 47, -50), (14, 2, 10), tone=0.08)
     for sx in (-1, 1):
-        head.box("hide", (sx * 11, 30.5, -55), (4, 8, 13), tone=-0.06)                                 # jowls
-        head.box("hide", (sx * 7.5, 34, -66), (3, 10, 8), rotation=(0, sx * 12, 0), pivot=(sx * 7.5, 34, -62), tone=-0.03)   # muzzle cheeks
+        head.box("hide", (sx * 11, 30.5, -55), (4, 8, 13), tone=0.08)                                  # jowls
+        head.box("hide", (sx * 7.5, 34, -66), (3, 10, 8), rotation=(0, sx * 12, 0), pivot=(sx * 7.5, 34, -62), tone=0.12)   # muzzle cheeks
         head.box("hide", (sx * 10.5, 41, -46), (3, 6, 6), tone=-0.05)                                  # temple
-    head.box("hide", (0, 32, -66), (16, 12, 8), paint={"north": [nostrils]})
+    head.box("hide", (0, 32, -66), (16, 12, 8), paint={"north": [nostrils]}, tone=0.12)
     head.box("hide", (0, 30, -71), (12, 6, 2), paint={"north": [nostrils]})
     head.box("scute", (0, 46.5, -56), (24, 3, 14))                                                   # brow armour
     head.box("scute", (0, 42, -63.5), (18, 8, 3), paint={"north": [rivets(4, "scute", 4)]})          # the ramming plate
@@ -365,7 +368,7 @@ def build_model():
 
     # ---- legs: hide, scutes, the iron greaves (their own bones), toenails
     for end in ("front", "back"):
-        g = T.DIMS[end]
+        g = DIMS[end]
         for side, sx in (("right", -1), ("left", 1)):
             n = "%s_%s" % (end, side)
             x = sx * g["x"]
@@ -387,19 +390,23 @@ def build_model():
             plate.box("iron", (x, 16, kz - 9.5), (1, 1, 3))                                          # its spike
             for y in (9, 18):
                 plate.box("strap", (x, y, kz - 0.5), (12, 2, 10))
-            foot.box("hide", (x, 3, az - 1), (14, 6, 14))
+            foot.box("hoof", (x, 3, az - 1), (14, 6, 14))
             for dx in (-4, 0, 4):
                 foot.box("ivory", (x + dx, 1.5, az - 8.5), (3, 3, 1))
 
     # ---- tail and its club
-    tail_w = (12, 9, 7)
-    for k, n in enumerate(("tail", "tail_2", "tail_3")):
+    tail_w = (13, 11, 9, 8, 6)                                                                       # a long tapering tail, 6 segments (0.6 review)
+    step = DIMS["tail_step"]
+    for k, n in enumerate(("tail", "tail_2", "tail_3", "tail_4", "tail_5")):
         bn = B[n]
         px, py, pz = bn.pivot
-        bn.box("hide", (0, py, pz + 6), (tail_w[k], tail_w[k] - 1, 12))
-        bn.box("scute", (0, py + tail_w[k] / 2, pz + 6), (tail_w[k] - 4, 2, 10))
-        bn.box("scute", (0, py + tail_w[k] / 2 + 2, pz + 4), (2, 3, 3), rotation=(-30, 0, 0), pivot=(0, py + tail_w[k] / 2 + 1, pz + 4))
-    t4 = B["tail_4"]
+        w = tail_w[k]
+        bn.box("hide", (0, py, pz + step / 2), (w, w - 1, step + 1))
+        bn.box("scute", (0, py + (w - 1) / 2 + 0.5, pz + step / 2), (max(w - 4, 2), 2, step - 1), tone=0.05 * (k % 2))
+        if w >= 8:
+            bn.box("scute", (0, py + (w - 1) / 2 + 2.5, pz + 3), (2, 3, 3), rotation=(-30, 0, 0), pivot=(0, py + (w - 1) / 2 + 1.5, pz + 3))
+        bn.box("hide", (0, py - (w - 1) / 2 + 0.5, pz + step / 2), (w - 3, 1, step - 1), tone=0.12)      # paler underside
+    t4 = B["tail_6"]
     px, py, pz = t4.pivot
     t4.box("hide", (0, py, pz + 3), (6, 6, 6))
     t4.box("scute", (0, py, pz + 9), (11, 9, 8))                                                     # the club
@@ -420,6 +427,8 @@ def build_model():
             back.box("iron", (sx * 13, 56.5, z), (5, 1, 5), paint={"up": [rivets(2)]})
             back.box("iron", (sx * 13, 58.5, z), (1, 3, 3))
             back.box("iron", (sx * 13, 60.5, z), (1, 1, 3))
+            back.box("brand", (sx * 13, 57.5, z), (4, 1, 4))                                        # the anchor's ember-hot seat: hit here
+            back.box("brand", (sx * 13, 59, z), (2, 2, 2))
     back.box("strap", (0, 56.5, -5), (24, 1, 2))
     for sx in (-1, 1):                                                                                # the saddle blanket's ragged fringe
         for k in range(6):

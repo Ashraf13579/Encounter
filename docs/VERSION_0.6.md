@@ -51,7 +51,7 @@ and the beast runs in its later phases.
   - the gait phase from each thigh's first harmonic: lateral means fore follows hind by 0.12 to 0.38 of a cycle; trot means diagonals
     within 0.1.
 - **The Behemoth** (`tools/blender/ironhide_behemoth.py`, clips in `behemoth_clips.py`):
-  - **Size:** 37 bones, 297 cubes, 16 texels per block, 6.06 blocks tall to the banner, 2.98 wide, about 6.5 long with the tusks and
+  - **Size:** 39 bones, 372 cubes (297 at first; C110 and C113 added sculpt, ember anchors and a 6-segment tail), 16 texels per block, 6.06 blocks tall to the banner, 2.98 wide, about 6.5 long with the tusks and
     tail.
   - **Body:** layered armour (flank shingles, hump spikes, collar, scutes on every leg), iron greaves on the shins (`<leg>_plate`
     bones, the breakable parts), tusks built from aligned rods, a club tail, and the glowing goad in its neck.
@@ -99,13 +99,15 @@ Found while testing: `BossParts` subtracts the hit's amount before the multiplie
   shows each attack, a climb with the player's keys, real sword clicks tearing an anchor, both phase entries and the death.
   RESULT lines are in the log.
 - **Reviews:** `docs/models/ironhide_behemoth/ANIMATION_REVIEW.md`. Sounds: `docs/sounds/ironhide_behemoth_SOUNDS.md`.
-- **Results (run 4, 2026-12-19 03:30):** 14 of 14 RESULT lines pass.
+- **Results (run 6, 2026-12-19 03:48, after the coordinator's review):** 17 of 17 RESULT lines pass (run 4 had 14; the side
+  pass adds 3).
   - The 8 forced attacks play their windups.
   - Jump + use grabs `left_flank_high`, and forward hops reach `tower_top`.
   - Six real clicks tear `back_left_anchor`, taking armour from 12 to 9.
   - Rampage and unbound play their enter clips.
   - The body stays for the death clip.
-  - Video: `docs/models/ironhide_behemoth/ironhide_behemoth_fight.mp4` (55 s, captioned), with
+  - Video: `docs/models/ironhide_behemoth/ironhide_behemoth_fight.mp4` (67 s, captioned; a long lens, fov 30, so the beast fills
+    most of the frame; a pure side pass for charge, stomp and tail sweep; a night beat), with
     `..._fight_contact_sheet.jpg` and the `ingame_fight_*.jpg` stills.
 - **Lab lessons, kept in the code's comments:**
   - Vanilla feeds movement keys (jump, forward) only to the camera entity, so the climb runs on the player's own third-person

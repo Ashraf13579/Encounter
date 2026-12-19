@@ -82,6 +82,39 @@ from the recording.
   - the saddle blanket has a fringe.
   - Gates pass with 354 cubes. Upright, it is unchanged: 6.06 blocks tall, 2.98 wide.
 
+## Round 3 (coordinator review, 03:35): contrast, anticipation, tail
+The coordinator reviewed the preview and the side strips and asked for three things.
+1. **Value contrast.** The beast read as one dark brown-grey mass, which becomes a blob at 15 blocks and at night. Changes:
+   - bone and ivory lighter;
+   - new pale horn hooves;
+   - warmer leather straps and more orange rust on iron;
+   - the plates' lit top rim is now rust orange;
+   - lighter belly, brisket, dewlap, muzzle and jowls;
+   - each of the four anchors has an ember-hot seat (`brand` cubes, glowmask on `back`), so the weak points read as "hit here" by
+     day and by night.
+2. **Anticipation.** In the side strip the charge windup changed too little over 1.5 s. Changes:
+   - charge windup: the front feet dig in 4 units ahead, splay out 3.5 each side and tilt toes-down; the rump sinks (body pitch -16,
+     down 12); the head drops low with the tusks forward (neck 30, head 34); there is a two-rock pre-load (0.45 to 1.3 s); the tail
+     lifts to 42;
+   - charge release: the first frame is stretched forward (body forward 8, neck and head extended, jaw open).
+   - gore: the hips now twist away with the shoulders (body yaw 11, then -10 on the hook).
+   - tail sweep: it already coiled the rump away; the tail arc now runs through all six segments.
+3. **Tail.** It read as a short stick with a club. It now has 6 segments of 9 units (it was 4 of 11), tapers from 13 to 6, has a
+   paler underside and the club on `tail_6`. Each segment is a spring, so it lags in idle and walk and whips in the sweep.
+   - The template takes up to 6 tail segments; the rig contract gains optional `tail_5` and `tail_6`; floor clearance has a
+     6-segment group.
+
+Gates pass: 39 bones, 372 cubes; feet planted (walk slip 0.20, run 1.25 units/s). The side strip
+(`ironhide_behemoth_strips_side.jpg`) now shows the coil clearly.
+
+The fight video was re-shot:
+- with a long lens (fov 30), the beast fills most of the frame instead of a third;
+- a pure side pass shows the charge, stomp and tail sweep (the side is where the coil reads);
+- a night beat (`ingame_fight_night.jpg`) shows the brazier, the goad brand and the four ember anchors in the dark.
+
+The white sparks on the body are the grip glints (end-rod particles at every handhold, shared by all climbable bosses), not the
+anchors. They are left white on purpose: they say "grab here", and the ember seats say "hit here".
+
 ## Still open after round 2
 - hit stays small (see round 1).
 - The run is only seen pinned in the reel.

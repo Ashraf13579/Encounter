@@ -39,7 +39,7 @@ picks up a new install in about a second (C18).
 | `hollow_king.py` | The Hollow King (`encounter:hollow_king`, 0.5 flagship): model with its own painters (`Style(..., painter=f)`), solved key poses, cape spring, hollow variants, 41 clips. |
 | `quad_kit.py` | Quadruped motion (0.6, D81): two-bone leg IK with sole tilt about toe or heel, a gait generator (stance at ground speed, Hermite swing), spring chains (tail, jaw, ears, anything hanging), floor clearance, `Act`s baked into clips, `foot_slip`. |
 | `quadruped_template.py` | The quadruped rig (`skeleton`), a 36-cube blockout, `Params`, and clip builders (idle, walk lateral sequence, run trot, hit, death, rear, the charge pair). A new beast = a model + `Params`. |
-| `ironhide_behemoth.py`, `behemoth_clips.py` | The Ironhide Behemoth (`encounter:ironhide_behemoth`, 0.6 flagship): 37 bones, 354 cubes, a tower on its back with spring-driven tower, chains and banner, and 22 clips. |
+| `ironhide_behemoth.py`, `behemoth_clips.py` | The Ironhide Behemoth (`encounter:ironhide_behemoth`, 0.6 flagship): 39 bones, 372 cubes, a 6-segment tail, a tower on its back with spring-driven tower, chains and banner, and 22 clips. |
 | `blender_strip.py`, `strip_sheet.py` | Filmstrip renders and the labelled sheet (used by `--strips`). |
 | `seam.py` | `python seam.py OUT_DIR ID ABILITY`: which bones break a windup -> release seam. |
 | `sound_cues.py` | `python sound_cues.py OUT_DIR ID [bone...]`: per clip, the frame each foot lands and where a bone moves fastest (for the sounds list). |
@@ -78,7 +78,7 @@ point; give it glowing texels).
 
 **Quadruped (in use, 0.6).** `root` > `body` > `chest` > `neck` > `head`; `chest` > `front_right_leg` > `front_right_shin` >
 `front_right_foot` (and `front_left_`); `body` > `back_right_leg` > `back_right_shin` > `back_right_foot` (and `back_left_`);
-`body` > `tail`. Optional: `jaw`, `right_ear`/`left_ear` (head), `tail_2` to `tail_4`, `back` (on `body`: saddles, towers, climb
+`body` > `tail`. Optional: `jaw`, `right_ear`/`left_ear` (head), `tail_2` to `tail_6`, `back` (on `body`: saddles, towers, climb
 points), `core`. Extra clip: `run` (a trot; the boss JSON's `animations.run_speed` turns it on). Gates: four feet planted in idle,
 walk and run; walk is a lateral sequence, run a trot.
 

@@ -22,8 +22,8 @@ Format of an entry:
 - **Hollow King model (0.5, C70 to C74):** `encounter:hollow_king` shipped (26 bones, 158 cubes, 41 clips, all gates pass),
   judged in the real client over the knight id; the fight file does not use it yet.
 - **Ironhide Behemoth (0.6, C100 to C111, branch `v0.6-beast`):** `encounter:ironhide_behemoth` shipped (37 bones, 354 cubes,
-  22 clips, quadruped kit and template); fight file with 3 phases, 12 parts, 13 grips; run base loop (D80). Tests are 151 JUnit and
-  66 GameTests. In-game reel, review and fight video (lab `behemoth` 14/14, C112) in `docs/models/ironhide_behemoth/`.
+  22 clips, quadruped kit and template; 39 bones, 372 cubes after C113); fight file with 3 phases, 12 parts, 13 grips; run base loop (D80). Tests are 151 JUnit and
+  66 GameTests. In-game reel, review and fight video (lab `behemoth` 17/17, C113) in `docs/models/ironhide_behemoth/`.
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -907,6 +907,36 @@ Format of an entry:
 - **Video:** 55 s with a title card and a caption per beat (siege gore / stomp / tail sweep / charge, climb, anchor tear,
   rampage enter / charge / roar, unbound enter / shake / gore, death). Cut from the gdigrab recording, with times from the log.
 - **Known, kept:** the charge runs out of the static wide frame (the camera does not follow); the dash itself is real movement.
+
+### C113 (2026-12-19) Coordinator review: contrast, anticipation, a 6-segment tail, a closer fight video
+- **Files:**
+  - `tools/blender/ironhide_behemoth.py`: palette, hooves, belly and face tones, ember anchor seats, the tail;
+  - `tools/blender/behemoth_clips.py`: 6-segment tail poses, the sweep arc, the gore counter-twist;
+  - `tools/blender/quadruped_template.py`: up to 6 tail segments, the charge coil, rock, splay, stretch;
+  - `tools/blender/rig_contract.py` (optional `tail_5`, `tail_6`);
+  - `tools/blender/quad_kit.py` (6-segment clearance group);
+  - `DevBehemothLab.java`: fov 30 lens, a side pass, a night beat;
+  - the shipped model files;
+  - `docs/models/ironhide_behemoth/*`.
+- **Why:** the coordinator's review of the preview and side strips.
+  1. The beast was one dark mass and would be a blob at range and at night.
+  2. The charge windup barely changed over 1.5 s from the side.
+  3. The tail read as a short stick.
+  - Later notes from the coordinator: the camera was too far (the beast was about a third of the frame); it wanted a side pass for
+    charge, stomp and tail sweep, and asked what the white specks are (the grip glints, kept white; the anchors now glow ember).
+- **What:** details in `ANIMATION_REVIEW.md`, round 3.
+  - Model: 39 bones, 372 cubes; the tail has 6 segments of 9 units, tapers, and has the club on `tail_6`; ember `brand` seats on
+    the four anchors (glowmask on `back`).
+  - Charge: dig in and splay, rump sinks, head low, a two-rock pre-load, tail up, a stretched first release frame.
+- **Verified:**
+  - all gates pass; the template also passes with 4 segments;
+  - `cleanTest test runGameTestServer` green (151 JUnit, 66 GameTests);
+  - fight lab run 6: 17/17 RESULT lines pass (the side pass adds 3); lock taken at 03:47:53 and released at 03:49:44;
+  - new `ironhide_behemoth_fight.mp4` (67 s, captioned, a long lens, a side pass, a night beat);
+  - the reel was re-recorded with the new clips: lock held 03:50:28 to 03:56:24; loop measured 137.70 s against 137.69 s;
+    `ironhide_behemoth_clips_ingame.mp4` and the contact sheet replaced.
+- **Known:** the ember seats read as small warm points at the fight's distance by night, visible but not loud. A bigger seat or a
+  pulse would need either more cubes on the anchors or renderer work; left for review.
 
 ## Open work (keep this list current)
 

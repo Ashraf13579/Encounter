@@ -6,8 +6,8 @@ PASS  rig: parents                 as the contract says
 PASS  rig: unique bone names       ok
 PASS  rig: right is -x             right_* pivots at -x, left_* at +x
 PASS  rig: extra bones             12 model-specific bones (allowed): goad, front_right_plate, front_left_plate, back_right_plate, back_left_plate, tower, tower_top, banner, chain_right, chain_right_2, chain_left, chain_left_2
-PASS  count: bones                 37 (max 80)
-PASS  count: cubes                 354 (max 800)
+PASS  count: bones                 39 (max 80)
+PASS  count: cubes                 372 (max 800)
 PASS  texture: size matches geo    png 512x512, geo 512x512
 PASS  texture: size                512x512 (powers of two, max 1024)
 PASS  glowmask: size               512x512
@@ -17,11 +17,12 @@ PASS  texture: UVs inside          ok
 PASS  texture: no shared texels    ok
 PASS  texture: texel density       16.0 to 16.0 texels per block in game at scale 1 (want 8 to 32, even)
 PASS  texture: faces painted       ok
-PASS  glowmask: present            402 glowing texels
+PASS  glowmask: present            690 glowing texels
 PASS  glowmask: on the model       ok
 PASS  glowmask: head               44 glowing texels on bone head
 PASS  glowmask: goad               196 glowing texels on bone goad
 PASS  glowmask: tower_top          162 glowing texels on bone tower_top
+PASS  glowmask: back               288 glowing texels on bone back
 PASS  pose: feet on the ground     lowest point y=0.00 units (want 0)
 PASS  pose: height in game         6.06 blocks at scale 1 (want 2 to 8)
 PASS  geometry: no floating parts  every cube touches the body
@@ -32,8 +33,8 @@ PASS  anim: hit                    present, loop=false
 PASS  anim: death                  present, loop="hold_on_last_frame"
 PASS  anim: phase_enter            present, loop=false
 PASS  anim: windup/release pairs   pairs: charge, gore, roar, shake, stomp, tail_sweep
-PASS  anim: charge windup->release last windup pose = first release pose (max gap 0.3)
-PASS  anim: gore windup->release   last windup pose = first release pose (max gap 0.5)
+PASS  anim: charge windup->release last windup pose = first release pose (max gap 0.8)
+PASS  anim: gore windup->release   last windup pose = first release pose (max gap 0.7)
 PASS  anim: roar windup->release   last windup pose = first release pose (max gap 0.1)
 PASS  anim: shake windup->release  last windup pose = first release pose (max gap 0.3)
 PASS  anim: stomp windup->release  last windup pose = first release pose (max gap 0.4)
@@ -56,4 +57,4 @@ PASS  anim: run gait               trot: diagonal pairs 0.00 / 0.00 cycle apart 
 PASS  anim: idle breathes          idle moves
 ```
 
-ALL GATES PASSED  (bones 37, cubes 354, texels_per_block 16.0, height_blocks 6.06, width_blocks 2.98, walk_blocks_per_s 1.59, run_blocks_per_s 4.39)
+ALL GATES PASSED  (bones 39, cubes 372, texels_per_block 16.0, height_blocks 6.06, width_blocks 2.98, walk_blocks_per_s 1.59, run_blocks_per_s 4.39)

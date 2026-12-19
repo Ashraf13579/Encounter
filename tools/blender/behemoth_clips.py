@@ -43,8 +43,9 @@ def steps(rig, plan, base=None):
     return feet
 
 
-def tail(P, x=0.0, y=0.0, z=0.0, t2=(8, 0, 0), t3=(6, 0, 0), t4=(4, 0, 0)):
-    return {"tail": (P.tail_rest[0] + x, y, z), "tail_2": t2, "tail_3": t3, "tail_4": t4}
+def tail(P, x=0.0, y=0.0, z=0.0, t2=(8, 0, 0), t3=(6, 0, 0), t4=(4, 0, 0), t5=(3, 0, 0), t6=(2, 0, 0)):
+    """The Behemoth's 6-segment tail pose (the springs add the lag on top)."""
+    return {"tail": (P.tail_rest[0] + x, y, z), "tail_2": t2, "tail_3": t3, "tail_4": t4, "tail_5": t5, "tail_6": t6}
 
 
 # ================================================================ stomp: rear up, crash down
@@ -108,7 +109,8 @@ def tail_sweep_acts(rig, P, wind=WIND["tail_sweep"], rel=1.1):
 
     def wbody(t):
         return addp(wb(t), V(tail(P, x=24 * ss(0.2, 0.9, t), y=60 * ss(0.25, 0.95, t), t2=(12, 18 * ss(0.3, 1, t), 0),
-                                  t3=(10, 22 * ss(0.3, 1, t), 0), t4=(6, 20 * ss(0.3, 1, t), 0))))
+                                  t3=(10, 22 * ss(0.3, 1, t), 0), t4=(6, 20 * ss(0.3, 1, t), 0),
+                                  t5=(4, 18 * ss(0.35, 1, t), 0), t6=(2, 14 * ss(0.4, 1, t), 0))))
     wfeet = steps(rig, [("back_right", 0.3, 0.6, (-4, 2), 5, 0), ("back_left", 0.45, 0.75, (-4, -1), 5, 0)])
     swing = V({"body": (0, 24, -5, -3.5, -1.5, 0), "chest": (2, -18, 3), "neck": (2, -10, 0), "head": (2, -24, -6), "jaw": (12, 0, 0)})
     rb = track([(0, coil, "io"), (0.12, swing, "in"),
@@ -122,7 +124,9 @@ def tail_sweep_acts(rig, P, wind=WIND["tail_sweep"], rel=1.1):
                                   y=60 - 135 * whip + 75 * ss(0.2, 0.9, t),
                                   t2=(12 - 14 * whip + 2 * ss(0.2, 0.8, t), 18 - 50 * whip + 32 * ss(0.15, 0.85, t), 0),
                                   t3=(10 - 10 * whip, 22 - 50 * whip + 28 * ss(0.15, 0.9, t), 0),
-                                  t4=(6 - 6 * whip, 20 - 40 * whip + 20 * ss(0.2, 0.9, t), 0))))
+                                  t4=(6 - 6 * whip, 20 - 40 * whip + 20 * ss(0.2, 0.9, t), 0),
+                                  t5=(4 - 4 * whip, 18 - 38 * whip + 20 * ss(0.25, 0.95, t), 0),
+                                  t6=(2 - 2 * whip, 14 - 32 * whip + 18 * ss(0.3, 1.0, t), 0))))
     rfeet = steps(rig, [("back_right", 0.45, 0.75, (0, 0), 5, 0), ("back_left", 0.6, 0.9, (0, 0), 5, 0)],
                   base={"back_right": (-4, 2), "back_left": (-4, -1)})
     return [Q.Act("tail_sweep_windup", wind, False, wbody, wfeet), Q.Act("tail_sweep_release", rel, False, rbody, rfeet)]
@@ -199,14 +203,14 @@ def gore_acts(rig, P, wind=WIND["gore"], rel=1.0):
     """Windup: a small rise first, then the head pulls back and down to its right, the chest coils right and drops, the left front
     foot steps forward to drive. Release: a rising hook of the tusks across to the left and up (frame 2), the shoulders follow,
     the head carries past and shakes once, then settles."""
-    cock = V({"body": (1, 6, 0, 0, -2, 0), "chest": (7, 14, 4, 0, -2, 0), "neck": (10, 16, 0), "head": (20, 30, 14), "jaw": (12, 0, 0),
+    cock = V({"body": (1, 11, -3, 1, -2.5, 0), "chest": (8, 18, 5, 0, -2.5, 0), "neck": (10, 16, 0), "head": (20, 30, 14), "jaw": (12, 0, 0),
               "right_ear": (35, 0, -15), "left_ear": (35, 0, 15)})
     wb = track([(0, V({}), "io"), (0.15, V({"chest": (-2, -2, 0), "head": (-4, -4, 0)}), "out"), (wind, cock, "io")])
 
     def wbody(t):
         return addp(wb(t), V(tail(P, y=-14 * ss(0.1, wind, t))))
     wfeet = steps(rig, [("front_left", 0.15, 0.5, (0, -6), 4, 0)])
-    hook = V({"body": (-2, -7, 0, 0, 1, 0), "chest": (-5, -15, -4, 0, 1, 0), "neck": (-8, -18, 0), "head": (-28, -36, -20), "jaw": (18, 0, 0)})
+    hook = V({"body": (-2, -10, 2, -1, 1, 0), "chest": (-5, -15, -4, 0, 1, 0), "neck": (-8, -18, 0), "head": (-28, -36, -20), "jaw": (18, 0, 0)})
     rb = track([(0, cock, "io"), (0.12, hook, "snap"),
                 (0.4, V({"chest": (-1, -5, -1), "neck": (-2, -6, 0), "head": (-6, -10, -4), "jaw": (6, 0, 0)}), "out"),
                 (rel, V({}), "io")])

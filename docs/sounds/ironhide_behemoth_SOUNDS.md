@@ -4,7 +4,7 @@ No sounds are made yet; this is the list. Frames are at 20 fps from the start of
 frames were measured from the exported clips by `tools/blender/sound_cues.py`, not guessed:
 
 ```
-python tools/blender/sound_cues.py tools/blender/out/ironhide_behemoth ironhide_behemoth jaw tail_4 head
+python tools/blender/sound_cues.py tools/blender/out/ironhide_behemoth ironhide_behemoth jaw tail_6 head
 ```
 
 Event ids are proposals in the mod's namespace (`encounter:boss.ironhide_behemoth.*`). Wire them with GeckoLib sound keyframes or the
@@ -22,7 +22,7 @@ tower's timbers) for every landing below, with volume by clip: walk 0.7, run 1.0
 | idle | 48 | `boss.ironhide_behemoth.step` | the back left foot shuffles and lands | `entity.ravager.step` |
 | idle | loop, any | `boss.ironhide_behemoth.tower_creak` | timber and chain creak, random every 3 to 6 s | `block.chain.step` + `block.wood.step` |
 | walk (1.50 s) | 7, 15, 22, 30 | `boss.ironhide_behemoth.step` | front left, back right, front right, back left land (lateral sequence) | `entity.ravager.step` vol 0.7 |
-| walk | 11 | `boss.ironhide_behemoth.chain_swing` | hanging chains swing at the tail's fastest | `block.chain.hit` vol 0.3 |
+| walk | 12 | `boss.ironhide_behemoth.chain_swing` | hanging chains swing at the tail's fastest | `block.chain.hit` vol 0.3 |
 | run (0.74 s) | 7, 15 | `boss.ironhide_behemoth.step_heavy` | diagonal pairs land together (trot): front left + back right, then front right + back left | `entity.ravager.step` pitch 0.8 |
 | run | 4 | `boss.ironhide_behemoth.snort` | a breath at each head bob | `entity.ravager.ambient` pitch 0.7, vol 0.3 |
 
@@ -33,10 +33,10 @@ tower's timbers) for every landing below, with volume by clip: walk 0.7, run 1.0
 | hit (0.60 s) | 1 | `boss.ironhide_behemoth.hurt` | grunt plus armour clank (head and jaw snap at f1) | `entity.ravager.hurt` |
 | death (4.60 s) | 2 | `boss.ironhide_behemoth.death_bellow` | a long dying bellow | `entity.ravager.death` pitch 0.6 |
 | death | about 30 to 50 | `boss.ironhide_behemoth.knees_buckle` | front knees hit the ground, then the hind legs | `entity.ravager.step` x2 |
-| death | 89 | `boss.ironhide_behemoth.collapse` | the body and tower crash on their side (tail's last swing f89) | `entity.generic.explode` vol 0.5 + `block.stone.break` |
+| death | 89 | `boss.ironhide_behemoth.collapse` | the body and tower crash on their side (the tail's last swing ends at f91) | `entity.generic.explode` vol 0.5 + `block.stone.break` |
 | phase_enter_rampage (2.40 s) | 33 | `boss.ironhide_behemoth.roar` | the roar at the top of the rear (jaw opens fastest f33) | `entity.ravager.roar` pitch 0.5 |
 | phase_enter_rampage | 34 | `boss.ironhide_behemoth.land_heavy` | both front feet crash down | `entity.ravager.stunned` |
-| phase_enter_unbound (2.80 s) | 19 | `boss.ironhide_behemoth.buck_land` | the hind feet land after the buck (tail whips f24) | `entity.ravager.step` vol 1.3 |
+| phase_enter_unbound (2.80 s) | 19 | `boss.ironhide_behemoth.buck_land` | the hind feet land after the buck (tail whips f26) | `entity.ravager.step` vol 1.3 |
 | phase_enter_unbound | 20 to 30 | `boss.ironhide_behemoth.chains_strain` | chains snap taut, iron groans | `block.chain.break` |
 | phase_enter_unbound | 46 | `boss.ironhide_behemoth.roar` | the half-rear roar (jaw fastest f46) | `entity.ravager.roar` pitch 0.4 |
 | phase_enter_unbound | 47 | `boss.ironhide_behemoth.land_heavy` | front feet down | `entity.ravager.stunned` |
@@ -55,7 +55,7 @@ tower's timbers) for every landing below, with volume by clip: walk 0.7, run 1.0
 | stomp_release (1.30 s) | 3 | `boss.ironhide_behemoth.stomp_impact` | both front feet crash down (0.15 s; the aoe lands at 0): THE impact | `entity.generic.explode` pitch 0.6 + `entity.ravager.stunned` |
 | stomp_release | 9 | `boss.ironhide_behemoth.chain_swing` | the chains swing forward | `block.chain.hit` |
 | tail_sweep_windup (1.20 s, 24 t) | 12, 15 | `boss.ironhide_behemoth.step` | the hind feet step aside | `entity.ravager.step` |
-| tail_sweep_windup | 16 | `boss.ironhide_behemoth.tail_coil` | leather and iron creak as the tail coils | `entity.horse.armor` |
+| tail_sweep_windup | 17 | `boss.ironhide_behemoth.tail_coil` | leather and iron creak as the tail coils | `entity.horse.armor` |
 | tail_sweep_release (1.10 s) | 2 | `boss.ironhide_behemoth.tail_whip` | the club whips through (fastest f2) and slams (the shockwave) | `entity.player.attack.sweep` pitch 0.5 + `entity.generic.explode` vol 0.5 |
 | roar_windup (1.00 s, 20 t) | 4 to 20 | `boss.ironhide_behemoth.inhale` | a long draw of breath | `entity.ravager.ambient` reversed or `entity.horse.breathe` pitch 0.4 |
 | roar_release (1.70 s) | 1 | `boss.ironhide_behemoth.roar` | the roar (jaw fastest f1), with the slowness | `entity.ravager.roar` |
@@ -66,7 +66,7 @@ tower's timbers) for every landing below, with volume by clip: walk 0.7, run 1.0
 | shake_release | 25 to 29 | `boss.ironhide_behemoth.step` | it steps back in | `entity.ravager.step` |
 | gore_windup (0.70 s, 14 t) | 10 | `boss.ironhide_behemoth.step` | the left front foot plants for the drive | `entity.ravager.step` |
 | gore_release (1.00 s) | 1 | `boss.ironhide_behemoth.gore` | the tusk hook (fastest f1): a whoosh and grunt | `entity.ravager.attack` + `entity.player.attack.sweep` pitch 0.6 |
-| gore_release | 5, 16 | `boss.ironhide_behemoth.step` | the front foot plants into the hook, then steps back | `entity.ravager.step` |
+| gore_release | 4, 16 | `boss.ironhide_behemoth.step` | both front feet brace into the hook (f4), then one steps back | `entity.ravager.step` |
 
 ## Not tied to a clip
 

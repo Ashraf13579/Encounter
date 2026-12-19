@@ -55,7 +55,7 @@ def skeleton(M, D=DIMS, tail_segments=4, ears=True, back=False):
             B[n + "_shin"] = M.bone(n + "_shin", n + "_leg", (x, g["knee"][0], g["knee"][1]))
             B[n + "_foot"] = M.bone(n + "_foot", n + "_shin", (x, g["ankle"][0], g["ankle"][1]))
     tx, ty, tz = D["tail"]
-    names = ["tail", "tail_2", "tail_3", "tail_4"][:tail_segments]
+    names = ["tail", "tail_2", "tail_3", "tail_4", "tail_5", "tail_6"][:tail_segments]
     for k, n in enumerate(names):
         B[n] = M.bone(n, names[k - 1] if k else "body", (tx, ty - D["tail_drop"] * k, tz + D["tail_step"] * k))
     if back:
@@ -66,7 +66,8 @@ def skeleton(M, D=DIMS, tail_segments=4, ears=True, back=False):
 def chains(names, tail_segments=4, ears=True, extra=()):
     """Spring chains for the template's soft parts: the tail (lags and whips), the jaw (flaps on impacts), the ears (flick)."""
     tail = [Q.Seg(n, f, z, "xy", push=p, limit=50) for n, f, z, p in
-            (("tail", 1.4, 0.45, 0.012), ("tail_2", 1.7, 0.38, 0.015), ("tail_3", 2.1, 0.33, 0.018), ("tail_4", 2.4, 0.3, 0.02))[:tail_segments]]
+            (("tail", 1.4, 0.45, 0.012), ("tail_2", 1.7, 0.38, 0.015), ("tail_3", 2.1, 0.33, 0.018), ("tail_4", 2.4, 0.3, 0.02),
+             ("tail_5", 2.7, 0.28, 0.022), ("tail_6", 3.0, 0.26, 0.024))[:tail_segments]]
     out = [Q.Chain(tail), Q.Chain([Q.Seg("jaw", 3.2, 0.42, "x", push=0.004, limit=20)])]
     if ears:
         out += [Q.Chain([Q.Seg("right_ear", 3.0, 0.3, "xz", push=0.01, limit=35)]),
@@ -319,7 +320,7 @@ def charge_acts(rig, P, name="charge", wind=1.5, rel=1.4):
     """The charge (the quality bar's own example): the head drops, a front foot scrapes the ground twice, the front legs dig in,
     the hindquarters drop and the whole body coils and trembles; then it explodes forward: hind legs drive, the first leaping
     strides (a gallop in place: the dash itself moves the boss), a braced skid with the front feet planted ahead, and a settle."""
-    coil = V({"body": (-11, 0, 0, 0, -8, 3), "chest": (14, 0, 0, 0, -1.5, 0), "neck": (20, 0, 0), "head": (26, 0, 0), "jaw": (8, 0, 0),
+    coil = V({"body": (-16, 0, 0, 0, -12, 4), "chest": (10, 0, 0, 0, -2, 0), "neck": (30, 0, 0), "head": (34, 0, 0), "jaw": (8, 0, 0),
               "right_ear": (40, 0, -15), "left_ear": (40, 0, 15)})
     wb = track([(0, V({}), "io"),
                 (0.22, V({"chest": (6, 0, 0, 0, -1, 0), "neck": (10, 0, 0), "head": (14, 0, 0), "jaw": (4, 0, 0), "right_ear": (30, 0, -10), "left_ear": (30, 0, 10)}), "out"),
@@ -331,9 +332,11 @@ def charge_acts(rig, P, name="charge", wind=1.5, rel=1.4):
         p = wb(t)
         strain = ss(wind - 0.45, wind, t)
         e = t - wind                                                        # every tremble and lash is 0 at the last frame
+        rk = math.sin(2 * math.pi * (t - 0.45) / 0.42) * ss(0.45, 0.6, t) * (1 - ss(1.12, 1.29, t))   # the pre-load: two rocks back and forth
+        p = addp(p, V({"body": (2.5 * rk, 0, 0, 0, -1.2 * abs(rk), 3.0 * rk), "chest": (-1.5 * rk, 0, 0), "head": (2 * rk, 0, 0)}))
         p = addp(p, V({"chest": (0.8 * strain * math.sin(e * 47), 0, 0.6 * strain * math.sin(e * 39)),
                        "head": (0.6 * strain * math.sin(e * 53), 0.5 * strain * math.sin(e * 31), 0)}))
-        return addp(p, V(tail_hang(P, (30 * ss(0.5, 1.2, t) + 6 * math.sin(e * 9) * ss(0.6, 1.0, t), 12 * math.sin(e * 7), 0))))
+        return addp(p, V(tail_hang(P, (42 * ss(0.5, 1.2, t) + 6 * math.sin(e * 9) * ss(0.6, 1.0, t), 12 * math.sin(e * 7), 0))))
 
     def wfeet(t):
         f = Q.planted(rig)
@@ -347,16 +350,17 @@ def charge_acts(rig, P, name="charge", wind=1.5, rel=1.4):
                 else:
                     x = (s - 0.4) / 0.6
                     f["front_right"] = Foot(h.x, h.y, h.z - 9 + 10 * x * x * (3 - 2 * x), -4, True)
-        dig = ss(0.95, 1.35, t)                                             # the front feet dig in a little ahead, toes down
+        dig = ss(0.95, 1.35, t)                                             # the front feet dig in ahead and splay out, toes down
         for s in ("front_right", "front_left"):
             if dig > 0 and not (s == "front_right" and t < 1.04):
-                f[s] = f[s].moved(dz=-3 * dig, tilt=f[s].tilt + 8 * dig)
+                sx = -1.0 if s == "front_right" else 1.0
+                f[s] = f[s].moved(dx=sx * 3.5 * dig, dz=-4 * dig, tilt=f[s].tilt + 10 * dig)
         return f
 
     gp = 0.34                                                               # gallop stride period
     GALLOP = {"back_left": 0.0, "back_right": 0.1, "front_left": 0.45, "front_right": 0.56}
     rb = track([(0, coil, "io"),
-                (0.16, V({"body": (8, 0, 0, 0, 4, -4), "chest": (0, 0, 0, 0, 1.5, 0), "neck": (6, 0, 0), "head": (10, 0, 0), "jaw": (14, 0, 0),
+                (0.12, V({"body": (9, 0, 0, 0, 5, -8), "chest": (-3, 0, 0, 0, 1.5, -2), "neck": (-2, 0, 0), "head": (4, 0, 0), "jaw": (16, 0, 0),
                           "right_ear": (45, 0, -15), "left_ear": (45, 0, 15)}), "out"),
                 (0.7, V({"body": (-4, 0, 0, 0, 0, 0), "chest": (2, 0, 0), "neck": (8, 0, 0), "head": (12, 0, 0), "jaw": (10, 0, 0),
                          "right_ear": (45, 0, -15), "left_ear": (45, 0, 15)}), "lin"),
@@ -398,7 +402,7 @@ def make_rig(M, extra_chains=(), stand=-3.0):
     M.paint()
     geo = M.to_geo_bones()
     names = {b["name"] for b in geo}
-    tail_n = sum(1 for n in ("tail", "tail_2", "tail_3", "tail_4") if n in names)
+    tail_n = sum(1 for n in ("tail", "tail_2", "tail_3", "tail_4", "tail_5", "tail_6") if n in names)
     return Q.Rig(geo, chains(names, tail_n, "right_ear" in names, extra_chains), stand=stand)
 
 

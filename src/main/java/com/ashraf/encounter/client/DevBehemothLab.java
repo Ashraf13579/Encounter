@@ -44,6 +44,7 @@ final class DevBehemothLab {
     private static Marker camera;
     private static volatile int bossId = -1;
     private static volatile double ground;
+    private static int fovBefore = -1;
 
     static int run(Minecraft mc, int t) {
         int s = t;
@@ -84,9 +85,20 @@ final class DevBehemothLab {
             b.setYBodyRot(180f);
             b.setYHeadRot(180f);
         }));
+        // ---- a pure side pass for the moves whose coil reads best from the side ----
+        DevShots.at(a + 4, () -> side(mc));
+        a = attack(mc, a + 10, "charge", 0.5, 2.0, 70);
+        DevShots.at(a, () -> serverCheck(mc, (b, p) -> {
+            b.moveTo(0.5, ground, 12.5, 180f, 0);
+            b.setYBodyRot(180f);
+            b.setYHeadRot(180f);
+        }));
+        a = attack(mc, a + 6, "stomp", 0.5, 7.0, 54);
+        a = attack(mc, a, "tail_sweep", 0.5, 7.0, 54);
         // ---- climb: the player's own keys ----
         int c = a + 10;
         DevShots.at(c, () -> {   // the player's own camera: vanilla only feeds movement keys (jump, forward) to the camera entity
+            mc.options.fov().set(70);
             mc.setCameraEntity(mc.player);
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             mc.gameRenderer.setRenderHand(false);
@@ -152,6 +164,11 @@ final class DevBehemothLab {
         });
         int u2 = attack(mc, u + 64, "shake", 0.5, 7.0, 64);
         u2 = attack(mc, u2, "gore", 0.5, 7.0, 40);
+        // ---- night: the brazier, the brand and the anchors' ember glow (the weak points must still read in the dark) ----
+        DevShots.at(u2, () -> DevShots.server(mc, (level, p) -> level.setDayTime(18000)));
+        DevShots.at(u2 + 2, () -> wide(mc));
+        DevShots.at(u2 + 40, () -> DevShots.shot(mc, "beast_night"));
+        u2 += 60;
         // ---- death ----
         DevShots.at(u2 + 4, () -> serverCheck(mc, (b, p) -> b.hurt(p.serverLevel().damageSources().genericKill(), 100000)));
         DevShots.at(u2 + 50, () -> {
@@ -161,6 +178,7 @@ final class DevBehemothLab {
         });
         for (int k = u2 + 6; k < u2 + 150; k += 2) DevShots.at(k, () -> mc.getToasts().clear());   // the loot's advancement toasts would cover the death
         DevShots.at(u2 + 150, () -> {   // the whole death clip (4.6 s) and a beat after it, for the video
+            if (fovBefore > 0) mc.options.fov().set(fovBefore);
             DevShots.unlook(mc);
             mc.gameRenderer.setRenderHand(true);
         });
@@ -235,9 +253,22 @@ final class DevBehemothLab {
         });
     }
 
-    /** Wide three-quarter view of the beast (6 long, 6 tall) from its front left, the player out of frame to the right. */
+    /** Three-quarter view of the beast from its front left, the player out of frame to the right; a long lens (fov 30) so the
+     *  beast fills about two thirds of the frame without the camera crowding it. */
     private static void wide(Minecraft mc) {
-        view(mc, new Vec3(-9.5, ground + 4.0, 5.0), new Vec3(0.5, ground + 2.3, 11.5));
+        lens(mc);
+        view(mc, new Vec3(-16.0, ground + 5.4, 0.5), new Vec3(0.5, ground + 3.0, 11.0));
+    }
+
+    /** Pure side view of the beast's left side (it faces the player, north), wide enough to follow the charge's first strides. */
+    private static void side(Minecraft mc) {
+        lens(mc);
+        view(mc, new Vec3(-17.5, ground + 3.4, 9.5), new Vec3(0.5, ground + 3.1, 9.5));
+    }
+
+    private static void lens(Minecraft mc) {
+        if (fovBefore < 0) fovBefore = mc.options.fov().get();
+        mc.options.fov().set(30);
     }
 
     private static void view(Minecraft mc, Vec3 eye, Vec3 target) {

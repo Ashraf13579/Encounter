@@ -45,7 +45,7 @@ QUADRUPED = {
         "tail": "body",
     },
     "optional": {"jaw": "head", "right_ear": "head", "left_ear": "head",
-                 "tail_2": "tail", "tail_3": "tail_2", "tail_4": "tail_3",
+                 "tail_2": "tail", "tail_3": "tail_2", "tail_4": "tail_3", "tail_5": "tail_4", "tail_6": "tail_5",
                  "back": "body", "core": "body"},     # back: a saddle, howdah or tower base that rides the hips
     "sides": [("front_right_leg", "front_left_leg"), ("back_right_leg", "back_left_leg")],
     "walk_pairs": [("front_right_leg", "front_left_leg"), ("back_right_leg", "back_left_leg")],

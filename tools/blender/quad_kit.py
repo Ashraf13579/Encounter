@@ -448,7 +448,8 @@ def bake(rig, acts, chained=False, base=None, settle=0.4):
 
 
 # groups that may be lifted off the floor: (bones that turn, share of the lift each, sign of a lift in file x, the bones they carry)
-CLEAR = [(("neck", "head"), (0.35, 0.65), -1.0), (("tail_2", "tail_3", "tail_4"), (0.4, 0.35, 0.25), 1.0)]
+CLEAR = [(("neck", "head"), (0.35, 0.65), -1.0), (("tail_2", "tail_3", "tail_4", "tail_5", "tail_6"), (0.3, 0.25, 0.2, 0.15, 0.1), 1.0),
+         (("tail_2", "tail_3", "tail_4"), (0.4, 0.35, 0.25), 1.0)]
 
 
 def _below(rig, p, bones, margin):
