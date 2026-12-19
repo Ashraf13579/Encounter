@@ -45,3 +45,14 @@
 - Glowing parts: a model with a `_glowmask` texture glows in the dark (eyes, weak points).
 - Bosses can set their own collision size (`body`), and can fly (`movement`), landing in chosen phases or for chosen abilities.
 - A new sample boss, the **Test Knight-King** (`/encounter spawn encounter:test_knight`), shows all of it. Format guide: `docs/BOSS_JSON.md`.
+
+## 0.5.0
+- **The Hollow King**, the first flagship boss: Aldric, a king whose soul lives on in his armour. Three phases: the Duel (a wide sword cleave, a lunge, a leaping slam, a guard), the Court (he calls wither skeletons, fires a ghost-fire beam, shakes off climbers) and the Hollow (faster, teleports behind you and chains into Kingsfall, a great slam you must jump). Weak points: his crown (2.5x, climb his back to reach it), his pauldrons (break them from his side or back, or while a partner keeps his attention, to slow him) and, once his armour cracks in the last phase, his heart (3x). Every attack warns first; flame on the ground shows where it lands.
+- **The throne hall:** a ruined hall with a raised throne, broken pillars (hide behind them from the beam), banners, a fallen roof and soul-fire braziers that light when the fight starts and go out if you lose. `/encounter arena encounter:throne_hall` places it with the King on his throne; he comes back an hour after he dies.
+- **Crown Shard:** a trophy every player who fought him gets, plus gold and gear. Killing him gives +150 Light and Shadow.
+- New for boss makers: `cleave` (an arc in front of the boss), combos (`then`: abilities that follow one another), `on_reset` (commands that undo `on_enter` after a lost fight), `at_target` for beams (tall bosses can now hit you), and boss markers in your own structures (a DATA structure block with `encounter:boss <boss id>`; `/encounter arena` turns it into a placed boss).
+- Phases can play their own idle, walk and hit animations (`animations` in a phase), and a broken part can hide a piece of the model (`hide_bone`): the King's pauldrons fall off when you break them.
+- Bosses can now have more than 1024 health (vanilla's limit), and big bosses grow for parties as they should.
+- `"movement": {"wander": false}` keeps a placed boss where you put it until a fight starts (the King waits on his throne).
+- The shockwave's warning ring is now flame, easier to see at night.
+- The King plays placeholder music for now.

@@ -21,8 +21,8 @@ A_LOG = os.path.join(ROOT, "runs", "client", "logs", "latest.log")
 B_LOG = os.path.join(B_DIR, "logs", "latest.log")
 MAX_SECONDS = 900
 # RESULT lines a full run writes: 14 by the host (Dev), 4 by the guest (Dev2), who checks its own party screen data (0.3) and,
-# in 0.4, its own grip bar while it climbs the boss Dev fights.
-EXPECTED = 18
+# in 0.4, its own grip bar while it climbs the boss Dev fights. 0.5 adds 6 host lines: the Hollow King, Dev2 on his crown (DevMpKing).
+EXPECTED = 24
 
 
 def say(msg):

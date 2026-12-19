@@ -3,6 +3,7 @@
 //   ./gradlew runClient -I tools/shots.init.gradle --console=plain                          (all scenes)
 //   ./gradlew runClient -I tools/shots.init.gradle -DencounterScenes=abilities --console=plain   (the ability lab only: forces all 13 abilities and checks each)
 //   ./gradlew runClient -I tools/shots.init.gradle -DencounterScenes=bosses --console=plain      (sample bosses and phases only)
+//   ./gradlew runClient -I tools/shots.init.gradle -DencounterScenes=king --console=plain        (0.5: the Hollow King lab, throne hall, three phases)
 allprojects {
     afterEvaluate {
         runs.client {

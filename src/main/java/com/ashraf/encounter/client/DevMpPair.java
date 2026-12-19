@@ -45,7 +45,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
  * chat commands and (0.3) the party screen: Dev opens the screen with {@code /party}, types Dev2 and clicks Invite; Dev2's screen
  * shows the invite and Dev2 clicks Accept; both screens' data is checked against the server; friendly fire off then on; a hostile
  * mob killed with Dev2 near gives party XP; the boss scales for 2 players, a kill by one shares loot, faction points and party XP;
- * leader handover. Results: {@code [MP] RESULT} lines in both logs (the guest checks its own screen data).
+ * leader handover; (0.5) the Hollow King in his throne hall, Dev2 on his crown while Dev fights below ({@link DevMpKing}). Results: {@code [MP] RESULT} lines in both logs (the guest checks its own screen data).
  */
 final class DevMpPair {
     private DevMpPair() {}
@@ -57,9 +57,10 @@ final class DevMpPair {
     private record Step(int tick, Runnable action) {}
 
     private static final List<Step> STEPS = new ArrayList<>();
-    private static int clock, next, joinedAt = -1;
+    static int clock;
+    private static int next, joinedAt = -1;
     private static boolean creating, opened, planned, wasInGame;
-    private static volatile int groundY;
+    static volatile int groundY;
     private static final AtomicInteger ATTEMPTS = new AtomicInteger();
     /** Party XP events seen by the host's server (reason and amount). */
     private static final List<com.ashraf.encounter.core.events.PartyXpEvent> XP = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -73,6 +74,7 @@ final class DevMpPair {
             XP.add(e);
             Encounter.LOG.info("[MP] party XP +{} ({}), now {}", e.getAmount(), e.getReason(), e.getNewXp());
         });
+        if (ROLE.equals("host")) DevMpKing.register();
         if (ROLE.equals("host")) NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, LivingIncomingDamageEvent.class, e -> {
             if (e.getEntity() instanceof ServerPlayer v && e.getSource().getEntity() instanceof ServerPlayer a && v != a) {
                 ATTEMPTS.incrementAndGet();
@@ -101,6 +103,10 @@ final class DevMpPair {
                         "passenger " + on + ", bar state " + ClientBossTech.hudState() + ", stamina " + String.format("%.2f", ClientBossTech.stamina()));
                 shot(mc, "guest_climbing");
             });
+        } else if (text.equals("[rig] up")) {
+            mc.execute(() -> DevMpKing.guestHop(mc));   // 0.5: the King's climb, one forward hop per message
+        } else if (text.equals("[rig] hit crown")) {
+            mc.execute(() -> DevMpKing.guestHitCrown(mc));
         } else if (text.equals("[rig] let go")) {
             mc.execute(() -> {
                 at(clock + 1, () -> mc.options.keyShift.setDown(true));
@@ -333,7 +339,8 @@ final class DevMpPair {
             result("the leader leaves and the other player leads", book.partyOf(a.getUUID()) == null && p != null && p.leader().equals(b.getUUID()), "");
         }));
         climbWhileTheOtherFights(mc, server, t + 290);
-        at(t + 380, () -> {
+        int end = DevMpKing.fight(mc, server, t + 385);   // 0.5: the Hollow King, one on his crown, one on the ground
+        at(end, () -> {
             Encounter.LOG.info("[MP] done, quitting");
             mc.stop();
         });
@@ -420,13 +427,13 @@ final class DevMpPair {
         return null;
     }
 
-    private static void result(String what, boolean pass, String detail) {
+    static void result(String what, boolean pass, String detail) {
         Encounter.LOG.info("[MP] RESULT {} {}{}", what, pass ? "PASS" : "FAIL", detail.isEmpty() ? "" : " (" + detail + ")");
     }
 
-    private interface Pair { void run(ServerPlayer host, ServerPlayer guest); }
+    interface Pair { void run(ServerPlayer host, ServerPlayer guest); }
 
-    private static void both(MinecraftServer server, Pair action) {
+    static void both(MinecraftServer server, Pair action) {
         server.execute(() -> {
             ServerPlayer a = server.getPlayerList().getPlayerByName("Dev");
             ServerPlayer b = server.getPlayerList().getPlayerByName("Dev2");
@@ -466,7 +473,7 @@ final class DevMpPair {
         }
     }
 
-    private static void look(Minecraft mc, Vec3 target) {
+    static void look(Minecraft mc, Vec3 target) {
         Vec3 d = target.subtract(mc.player.getEyePosition());
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
@@ -476,7 +483,7 @@ final class DevMpPair {
         mc.player.xRotO = pitch;
     }
 
-    private static void attackCrosshair(Minecraft mc) {
+    static void attackCrosshair(Minecraft mc) {
         Entity picked = mc.crosshairPickEntity;
         Encounter.LOG.info("[MP] host crosshair on {}", picked == null ? "nothing" : picked.getName().getString());
         if (picked != null) {
@@ -485,12 +492,12 @@ final class DevMpPair {
         }
     }
 
-    private static void shot(Minecraft mc, String name) {
+    static void shot(Minecraft mc, String name) {
         String file = "encounter_mp_" + name + ".png";
         Screenshot.grab(mc.gameDirectory, file, mc.getMainRenderTarget(), msg -> Encounter.LOG.info("[MP] shot {}", file));
     }
 
-    private static void at(int tick, Runnable action) {
+    static void at(int tick, Runnable action) {
         int i = next;
         while (i < STEPS.size() && STEPS.get(i).tick <= tick) i++;
         STEPS.add(i, new Step(tick, action));

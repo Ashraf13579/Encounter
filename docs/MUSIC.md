@@ -51,6 +51,9 @@ File: `data/<namespace>/encounter/boss_music/<boss path>.json`, the **same id as
   boss or phase ids do not exist. `/encounter music list` lists the loaded files. A sound id missing from every resource pack shows as a warning in the
   client log (`Boss music: sound '...' is in no resource pack`), and that track is silence.
 - **Players** can turn it off in `config/encounter-client.toml`: `music.bossMusic = false`.
+- **The Hollow King (0.5)** has `boss_music/hollow_king.json` with ids `music.hollow_king.{duel,court,hollow,intro,sting,victory}`; for now
+  those ids play the test warden's placeholder files (D65: real tracks wait for Ashraf's approval of the cost). Real tracks replace only the
+  `name` entries in `sounds.json`, nothing else.
 
 ## 2. Music Triggers events
 

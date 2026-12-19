@@ -114,6 +114,9 @@ class HollowKingDataTest {
                 assertTrue(a.damage() <= 14, p.id() + " " + a.type() + " damage " + a.damage() + " (7 hearts at most before armour)");
             }
         }
+        // the plain swing has no warning, so it is the weakest hit (12 landed six times in eight seconds in the real client, C84)
+        assertTrue(d.attackDamage() <= 8, "melee " + d.attackDamage());
+        assertFalse(d.movement().wander(), "he waits on his throne until someone walks in");
     }
 
     @Test void braziersLightOnEnterAndGoOutOnResetInsideTheFillLimit() throws IOException {
