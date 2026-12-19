@@ -330,6 +330,30 @@ public final class KingGameTests {
         h.succeed();
     }
 
+    /** The slam's release clip hits the ground at 0.97 s (C77): the leap's landing, where the damage is, must come then (19 or 20 ticks). */
+    @GameTest(template = ARENA, timeoutTicks = 80)
+    public static void theKingsSlamLandsOnTheClipsImpactFrame(GameTestHelper h) {
+        BossDefinition d = BossRegistry.get(KING).orElseThrow();
+        AbilityDef leap = d.phases().get(0).abilities().stream().filter(a -> a.type().equals("leap")).findFirst().orElseThrow();
+        BossEntity b = spawn(h, KING, d);
+        Pig target = pig(h, 4.5, 8.0);
+        int[] up = {-1}, down = {-1};
+        h.runAfterDelay(3, () -> b.fight().force(leap, target, h.getLevel()));
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            if (up[0] < 0 && b.fight().leaping()) up[0] = t;
+            if (up[0] >= 0 && down[0] < 0 && !b.fight().leaping()) down[0] = t;
+        });
+        h.runAfterDelay(70, () -> {
+            int air = down[0] - up[0];
+            Encounter.LOG.info("[KingTest] leap: released at {}, landed at {}, {} ticks in the air", up[0], down[0], air);
+            h.assertTrue(up[0] >= 0 && down[0] > up[0], "the leap never landed: up " + up[0] + ", down " + down[0]);
+            h.assertTrue(Math.abs(air - 19.4) <= 2, "the slam lands " + air + " ticks after its release starts; the clip's impact is at 19.4");
+            b.discard();
+            h.succeed();
+        });
+    }
+
     private static int campfires(GameTestHelper h, Arenas.Placed placed, boolean lit) {
         int n = 0;
         for (BlockPos p : BlockPos.betweenClosed(placed.box().minX(), placed.box().minY(), placed.box().minZ(), placed.box().maxX(), placed.box().maxY(), placed.box().maxZ())) {

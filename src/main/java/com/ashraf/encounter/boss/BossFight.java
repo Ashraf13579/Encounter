@@ -60,6 +60,8 @@ public final class BossFight {
     public boolean engaged() { return engaged; }
     /** True while a dash holds the boss's speed (an ability that roots the boss must not cancel it). */
     public boolean dashing() { return dashTicks > 0; }
+    /** In the air after a leap; its slam lands (and hurts) on the tick this turns false. */
+    public boolean leaping() { return slamPending; }
     public int shieldTicks() { return shieldTicks; }
     public double shieldReduction() { return shieldReduction; }
     public int invulnerableTicks() { return invulnerableTicks; }

@@ -13,7 +13,7 @@ Format of an entry:
 - **Version:** 0.5.0 (the Hollow King, C70 to C88; mod_version 0.5.0). Before: 0.3.0 COMPLETE (C27 to C29): party screen (key O, `/party`), party XP and levels 1 to 10, data-driven perks (`data/encounter/encounter/party/progression.json`). 0.2 complete (C26), 0.1 complete (C1 to C21). 0.4 in progress (`docs/VERSION_0.4.md`, decisions from D30): boss music (C60 to C64) and boss tech (C43 to C55) built; mod_version 0.4.0.
 - **GitHub:** https://github.com/Ashraf13579/Encounter (branch `main`, first push `af280b4`, C16).
 - **Project path:** `C:\Users\Ashraf\Desktop\Encounter` (moved from `C:\Users\Ashraf\Encounter` on 2026-12-18).
-- **Tests (now, C88):** 147 JUnit, 65 GameTests, all passing; real-client `all` 79/79, two-player rig 24/24. **At 0.3 (C29):** 87 JUnit tests, 36 GameTests, all passing. Two-player rig: 13/13 PASS (C29). Real-client labs (`-DencounterScenes=all`, C29): abilities 13/13, aim 3/3, models 1/1, alignment 2/2, party 15/15 PASS (34 RESULT lines), bosses shots taken, 0 errors in the log. Client harness runs completed without crashes (C11, C13).
+- **Tests (now, C89):** 147 JUnit, 66 GameTests, all passing; real-client `all` 79/79, two-player rig 24/24. **At 0.3 (C29):** 87 JUnit tests, 36 GameTests, all passing. Two-player rig: 13/13 PASS (C29). Real-client labs (`-DencounterScenes=all`, C29): abilities 13/13, aim 3/3, models 1/1, alignment 2/2, party 15/15 PASS (34 RESULT lines), bosses shots taken, 0 errors in the log. Client harness runs completed without crashes (C11, C13).
 - **Boss music (0.4, C60 to C64, `docs/MUSIC.md`):** built-in tracks per boss and phase plus the Music Triggers bridge; +21 JUnit, +5 GameTests (108 / 41 with them, C61); seen in the real client with and without Music Triggers (C62, C64).
 - **Seen working in the real client (C13, C15):** boss bar colours per phase, hitbox parts, phase messages, vanilla scaled model, GeckoLib model, and all 13 abilities (warning, effect, aftermath; contact sheet `docs/ability_lab_contact_sheet.png`). Aiming with a real crosshair and a real attack (C17) and model hot reload (C18) also confirmed. **Seen since (C42):** a Blender-made GeckoLib boss (the biped template) walking, and all its other clips through the showcase loop (idle only as its start). **Not yet seen:** a real in-game editor (not built).
 - **Boss tech (0.4, C43 to C55, D40 to D49):** clips driven by the fight, hitbox parts and grips on animated bones (server rig copy),
@@ -23,8 +23,8 @@ Format of an entry:
   the fight uses it since C87.
 - **The Hollow King fight (0.5, C80 to C88, D75 to D79):** mod_version 0.5.0. Three phases on his own model, throne hall and
   `/encounter arena`, Crown Shard, per-player loot, +150 Light and Shadow; boss-maker features cleave, combos (`then`), `on_reset`,
-  beam `at_target`, phase base clips, `hide_bone`, `movement.wander`, health past 1024. Tests 147 JUnit, 65 GameTests; King lab
-  28/28, all scenes 79/79, two-player rig 24/24 (C88).
+  beam `at_target`, phase base clips, `hide_bone`, `movement.wander`, health past 1024. Tests 147 JUnit, 66 GameTests; King lab
+  28/28, all scenes 79/79, two-player rig 24/24 (C89, on the 260-cube model).
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -949,6 +949,16 @@ Format of an entry:
 - **Not done:** a GameTest for `wander` (the 2-block-wide King finds no stroll target in the small `test_arena`, so the test passed
   with the fix removed and was dropped); covered by the data tests and the real-client throne check instead. One client run crashed
   at start in NeoForge's early window (`FileSystemNotFoundException`), before the mod loaded; not reproduced.
+
+### C89 (2026-12-19) The rebuilt King model (82aeec1) in the fight, and the slam's timing
+- **Files:** `boss/BossFight.java` (`leaping()`), `gametest/KingGameTests.java` (+1 test).
+- **What:** the model session's rebuilt King (260 cubes, same bones and clip names) needed no change in `hollow_king.json`. Its slam
+  release is 1.7 s with the impact at 0.97 s; the slam's damage comes when the leap lands, so the new GameTest
+  `theKingsSlamLandsOnTheClipsImpactFrame` measures the time from the release starting to the landing: 19 ticks (0.95 s), within one
+  tick of the clip's impact. No timing change needed.
+- **Verified:** 147 JUnit, 66 GameTests pass; on the rebuilt model the King scene 28/28, `-DencounterScenes=all` 79/79 and
+  `tools/mp_pair.py` 24/24, each under the client lock. Shots: more detail in the armour and crown, the open chest and heart read at
+  night, the broken pauldron is gone on screen.
 
 ## Open work (keep this list current)
 
