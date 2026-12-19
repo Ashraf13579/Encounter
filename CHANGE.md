@@ -1682,6 +1682,21 @@ Format of an entry:
 - **Verified:** in the showcase take 3 (`docs/showcase/night_*.jpg`) both seams read as lit lines on the Warg's flanks at
   night, and the shaft bands and hem show where the dark wood and cloth used to vanish.
 
+### C139 (2026-12-19) The Warg and the Gravewarden read at night at default brightness (branch `v0.6-night`)
+- **Files:** `tools/blender/ash_warg.py`, `tools/blender/gravewarden.py`, their shipped geo, rig, texture and glowmask files
+  (`make_boss.py --ship`, all gates pass: Warg 97 cubes, Gravewarden 72; the animations are unchanged); `DevShowcase.nightCheck`
+  and a `nightcheck` scene in `DevShots` (dev only); `docs/showcase/night_default_{side_6,side_12,front_12}.jpg`.
+- **What:**
+  - Warg: the flank seams are 2 tall, with a seam down each haunch and a crack down each shoulder; the eyes are 2 x 2.
+  - Gravewarden: the cloak hem is 2 tall, with faint glowing edges down both sides of the cloak; there is a faint soul rim
+    round the skull under the helm; the shaft bands are 2 deep. The rim and edges use a new `soulrim` style, a glow
+    palette about a third as bright as `soul`, so they outline him without competing with the weak point.
+- **Why:** C138's boost read only at "Bright"; most players play at default (gamma 0.5).
+- **Verified:** `-DencounterScenes=nightcheck` under the lock (06:18 to 06:18:48, then 06:19 to 06:19:36 after moving the
+  Gravewarden off the Warg's line). At midnight and default brightness, both read from 6 and 12 blocks, side and front: the
+  Warg's seams trace its flank and its eyes show from the front; the Gravewarden's outline (cloak edges, rim, shaft bands,
+  hem) is clear. Not seen: in the rain, in a forest, or in the Nether.
+
 ### C95 (2026-12-19) Coordinator: 0.7 lands on main with the Warg and the templates guide
 - main fast-forwarded to `v0.7-dragon` (386522a, which already held main b709138), then `v0.6-warg` (4d6bff6) merged in. The only
   conflict was CHANGE.md's state block; both lines are kept.
@@ -1723,8 +1738,8 @@ Format of an entry:
    small flinch; the ember anchor seats are quiet at night at fight distance (a bigger seat or a pulse; coordinator: fine for now);
    a following camera for the charge in the lab.
 12. Ash Warg (C116, C131): sounds listed only. Night checked (C136); ember seams and brighter eyes added (C138). Gravewarden
-   (C132): sounds listed only. Night checked (C136); a soul-lit hem and shaft bands added (C138). Both night-boost changes
-   were seen at "Bright" in the showcase only, not at default brightness.
+   (C132): sounds listed only. Night checked (C136); a soul-lit hem and shaft bands added (C138). Readable at default brightness
+   since C139 (checked at midnight on open ground, not in rain or forest).
 8. Boss music (C60 to C64, `docs/MUSIC.md`): `/encounter errors` lists music problems since C97. Open: a dedicated server and two real
    players; the flagship's own tracks (0.5).
 10. Hollow King (C80 to C94): (a) `on_death` (C91), (b) the teleport's landing mark (C92), (c) warnings on top of rubble (C93) and

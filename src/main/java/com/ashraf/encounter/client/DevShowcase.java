@@ -116,6 +116,54 @@ final class DevShowcase {
         return Math.max(v0 + 4, end);
     }
 
+    /** {@code -DencounterScenes=nightcheck} (C139): the Ash Warg and the Gravewarden side by side at midnight, default brightness
+     *  (gamma 0.5, what most players use), screenshots at 6 and 12 blocks, from the side and in three-quarter. */
+    static int nightCheck(Minecraft mc, int t) {
+        DevShots.at(t, () -> {
+            fovBefore = mc.options.fov().get();
+            mc.options.gamma().set(0.5);
+            mc.getEntityRenderDispatcher().setRenderHitBoxes(false);
+            mc.gameRenderer.setRenderHand(false);
+            mc.options.hideGui = true;
+            DevShots.server(mc, (level, p) -> {
+                site(level, p, 60, WARG, 12.5, -6.0, 18000);
+                p.teleportTo(level, 63.0, g, -6.0, 0f, 5f);
+                BossEntity w = EncounterEntities.BOSS.get().create(level);
+                w.moveTo(64.5, g, 20.5, 180f, 0);   // behind the Warg and to its side: neither hides the other
+                w.setDefinition(WARDEN, DevBossTechLab.calm(BossRegistry.get(WARDEN).orElseThrow()));
+                w.setYBodyRot(180f);
+                w.setYHeadRot(180f);
+                level.addFreshEntity(w);
+                w.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+            });
+        });
+        int k = t + 40;
+        String[] names = {"night_side_6", "night_side_12", "night_front_12"};
+        Vec3[][] views = {{new Vec3(52.5, 0, 12.5), new Vec3(60, 2, 12.5)}, {new Vec3(46.5, 0, 12.5), new Vec3(60, 2, 12.5)},
+                {new Vec3(66.5, 0, 2.0), new Vec3(58.5, 2, 12.5)}};
+        for (int i = 0; i < names.length; i++) {
+            int n = i;
+            DevShots.at(k + 30 * n, () -> {
+                lens(mc, 70);
+                Vec3 e = views[n][0].add(0, g + 1.6, 0), at = views[n][1].add(0, g, 0);
+                set(k + 30 * n, 30, (u, b) -> new Vec3[] {e, at});
+            });
+            DevShots.at(k + 30 * n + 20, () -> DevShots.shot(mc, names[n]));
+        }
+        for (int i = t + 1; i < k + 100; i++) {
+            int tick = i;
+            DevShots.at(i, () -> frame(mc, tick));
+        }
+        DevShots.at(k + 100, () -> {
+            shot = null;
+            if (fovBefore > 0) mc.options.fov().set(fovBefore);
+            DevShots.unlook(mc);
+            mc.gameRenderer.setRenderHand(true);
+            mc.options.hideGui = false;
+        });
+        return k + 104;
+    }
+
     // ================================================================ the Hollow King, in his throne hall
     private static int king(Minecraft mc, int k) {
         DevShots.at(k, () -> DevShots.server(mc, (level, p) -> {
