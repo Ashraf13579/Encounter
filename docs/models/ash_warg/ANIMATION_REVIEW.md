@@ -37,9 +37,15 @@ The Ash Warg was judged against `docs/ANIMATION_QUALITY.md` in three ways:
     and the feet step back in.
 - **death:** the template's. The front knees fold, then the hind legs; it rolls onto its side, and the cinders keep glowing.
 
-## Still weak (not fixed in the time box)
+## Round 3 (after the Gravewarden, C131: the two weak points below were fixed and re-recorded in game)
 
-- The howl's neck goes nearly straight up and reads a little stiff. A curve, with the neck less steep and the head more
-  thrown back, would read better.
-- The ruff's side slabs (the 2-wide fur flaps on the neck) look boxy from the front three-quarter view.
+| clip / part | finding | fix |
+|---|---|---|
+| howl_release | The head was locked still for 1.4 s while the howl held: stiff | The neck leads the throw-back and the head follows it, overshoots to the sky and settles (overlap). Through the howl the neck keeps rising (the howl swells) and sways slowly side to side, the head countering. See `ash_warg_howl_ingame.jpg` (the slow pass, every 0.55 s). |
+| ruff | The 17x17 ruff slab and its 2-wide side flaps read as a box from the front | The core shrank to 15x15; three fur tufts a side hang from it and flare out and down at 12 to 30 degrees, plus a tuft each side on top. The outline breaks up (89 cubes, was 83). |
+
+The reel was re-recorded (lock held 05:27:06 to 05:30:11; the loop measured 66.75 s against 66.75 s).
+
+## Still weak
+
 - No night check of the cinders in game. The glowmask is on 240 texels, but nobody has looked at it at night.
