@@ -26,9 +26,38 @@ def P(d):
     return {b: tuple((list(v) + [0.0] * 9)[:9]) for b, v in d.items()}
 
 
+# Pseudo-bones (names starting with "~") carry the parameters of a whole pose that is rebuilt after interpolation (the winged
+# template's wing: tracks blend its parameters, not its Euler angles, so a fold never swings the wing through the body). They may be
+# blended (mixp, track) only with poses that have them too, never added to each other; RESOLVERS turn them into real bones.
+RESOLVERS = []
+FILLERS = []
+FLOORS = []      # f(geo, pose) -> pose: run on frames that stand on the ground (after the foot lock), e.g. lift a wing out of it     # f(pose) -> the pose with its pseudo-bones at their neutral value (a pose without wings = open wings, angle 0)
+
+
+def resolve(p):
+    for r in RESOLVERS:
+        p = r(p)
+    return {b: v for b, v in p.items() if not b.startswith("~")}
+
+
+def _pseudo_fill(poses):
+    """Poses about to be blended: if some carry pseudo-bones and some do not, the others get the neutral ones."""
+    keys = [frozenset(b for b in p if b.startswith("~")) for p in poses]
+    if all(k == keys[0] for k in keys):
+        return list(poses)
+    out = []
+    for p in poses:
+        for f in FILLERS:
+            p = f(p)
+        out.append(p)
+    return out
+
+
 def addp(a, b, s=1.0):
     out = dict(a)
     for bone, v in b.items():
+        if bone.startswith("~") and bone in out:
+            raise ValueError("two whole wing poses added (%s): use S()/ON() to replace one with the other" % bone)
         va = out.get(bone, Z9)
         v = tuple((list(v) + [0.0] * 9)[:9])
         out[bone] = tuple(va[k] + s * v[k] for k in range(9))
@@ -36,6 +65,7 @@ def addp(a, b, s=1.0):
 
 
 def mixp(a, b, x):
+    a, b = _pseudo_fill((a, b))
     out = {}
     for bone in set(a) | set(b):
         va, vb = a.get(bone, Z9), b.get(bone, Z9)
@@ -58,6 +88,7 @@ def track(keys):
     keys = [(t, P(p), e) for t, p, e in keys]
     ts = [k[0] for k in keys]
     ps = [k[1] for k in keys]
+    ps = _pseudo_fill(ps)
     bones = sorted({b for p in ps for b in p})
 
     def f(t):
@@ -194,13 +225,14 @@ class Act:
     touch y = 0 (planted feet; the hips move up or down). end: "base" blends the springs back to the base loop's start state over
     the last 0.3 s (one-shots that return to idle), "keep" leaves them (windups, held clips)."""
 
-    def __init__(self, name, length, loop, body, lock=None, end="base", base=None, ground=None, springs=None):
+    def __init__(self, name, length, loop, body, lock=None, end="base", base=None, ground=None, springs=None, start=None):
         self.name, self.length, self.loop, self.body = name, float(length), loop, body
         self.lock, self.end, self.base = lock, end, base
         # ground(t) in 0..1: how much the `lock` bones are held on the ground (1) versus the body floating at bake's air
         # height (0). None: always on the ground when lock is set. Flyers blend it in take-off and landing.
         self.ground = ground
         self.springs = springs              # a Springs set for this act (else bake's)
+        self.start = start                  # the base whose settled spring state it starts from, if not `base` (take-off: ground)
 
 
 def lowest(geo, pose, bones):
@@ -221,7 +253,7 @@ def foot_lock(geo, pose, bones, root="body", low=None):
 
 def to_kit(p):
     out = {}
-    for b, v in p.items():
+    for b, v in resolve(p).items():
         e = {"rot": tuple(v[:3]), "pos": tuple(v[3:6])}
         if any(abs(x) > 1e-6 for x in v[6:9]):
             e["scl"] = tuple(1.0 + x for x in v[6:9])
@@ -235,9 +267,11 @@ def bake(acts, geo, springs, bases, chained=False, lock_root="body", air_low=0.0
     -> its rise), so the spring state carries over."""
     clips, carry = [], None
     for a in acts:
+        a = resolved(a)
         sp = a.springs or springs
         b0 = bases.get(a.base) if a.base else None
-        start = carry if (chained and carry is not None) else (b0[1] if b0 else None)
+        bs = bases.get(a.start) if a.start else b0
+        start = carry if (chained and carry is not None) else (bs[1] if bs else None)
         samples, end = sp.simulate(a.body, a.length, start, a.loop)
         carry = end
         n = len(samples) - 1
@@ -258,13 +292,23 @@ def bake(acts, geo, springs, bases, chained=False, lock_root="body", air_low=0.0
                 if w > 0:
                     low = w * lowest(geo, p, None if a.lock == "all" else a.lock) + (1 - w) * air_low
                 p = foot_lock(geo, p, None, lock_root, low)
+                if w >= 0.5:
+                    for fl in FLOORS:
+                        p = fl(geo, p)
             return to_kit(p)
         clips.append(K.Clip(a.name, a.length, a.loop, pose))
     return clips
 
 
+def resolved(a):
+    """The act with its pseudo-bones resolved before springs and foot lock see the pose."""
+    body = a.body
+    return Act(a.name, a.length, a.loop, lambda t: resolve(body(t)), a.lock, a.end, a.base, a.ground, a.springs, a.start)
+
+
 def base_state(springs, body, length):
     """The settled spring state at the start of a base loop and its local rotations there: one-shots start from it and end in it."""
+    body = (lambda f: lambda t: resolve(f(t)))(body)
     samples, _ = springs.simulate(body, length, None, True)
     pre, st = springs.simulate(body, length * 3, None, False)   # settled state after three cycles ~ the loop's start
     return samples[0], st

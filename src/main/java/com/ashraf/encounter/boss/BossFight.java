@@ -31,6 +31,8 @@ public final class BossFight {
     /** Follow-ups still to come in the current combo (D76): the {@code then} list of the ability that started it, and the next index. */
     private List<AbilityDef> chain = List.of();
     private int chainNext;
+    /** An ability with {@code land} chosen in the air waits here while the flyer lands, then starts on the ground (C158). */
+    private AbilityDef afterLanding;
 
     private double dashDamage, dashSpeed;
     private Vec3 dashDir = Vec3.ZERO;
@@ -170,6 +172,8 @@ public final class BossFight {
             if (!active.windupClip().isEmpty()) boss.animator().stop();
             boss.flight().abilityDone(0);
         }
+        if (afterLanding != null) boss.flight().abilityDone(0);
+        afterLanding = null;
         clearAbility();
         chain = List.of();   // a cut ability ends its combo too
         chainNext = 0;
@@ -203,6 +207,15 @@ public final class BossFight {
             return;
         }
         if (boss.flight().busy()) return;   // D96: nothing starts while a flyer takes off, lands or dives
+        if (afterLanding != null) {
+            LivingEntity t = boss.getTarget();
+            if (boss.flight().flying()) return;   // the landing has not begun yet (the flight starts it on its next tick)
+            AbilityDef a = afterLanding;
+            afterLanding = null;
+            if (t != null && t.isAlive()) begin(a, t, level);
+            else boss.flight().abilityDone(0);
+            return;
+        }
         if (chainNext < chain.size()) {
             AbilityDef nextUp = chain.get(chainNext++);
             LivingEntity t = boss.getTarget();
@@ -231,13 +244,21 @@ public final class BossFight {
     }
 
     private void begin(AbilityDef chosen, LivingEntity target, ServerLevel level) {
+        boolean dive = AbilityType.byName(chosen.type()) == AbilityType.DIVE;
+        if (chosen.land() && !dive && boss.flight().flying()) {
+            // land first, then warn and strike on the ground: before, the warning ran during the landing, its windup clip replaced the
+            // land clip, the hover hold fought the descent, and the ability went off before (or as) it touched down (C158)
+            boss.flight().landForAbility();
+            afterLanding = chosen;
+            if (!engaged) engage();
+            return;
+        }
         Vec3 anchor = chosen.atTarget() ? target.position() : boss.position();
         Vec3 dir = target.position().subtract(boss.position()).multiply(1, 0, 1).normalize();
         active = chosen;
         context = new AbilityContext(boss, level, chosen, anchor, dir);
         telegraphLeft = chosen.telegraph();
         boss.animator().windup(chosen);   // D40: the windup lasts the telegraph
-        boolean dive = AbilityType.byName(chosen.type()) == AbilityType.DIVE;
         if (chosen.land() && !dive) boss.flight().landForAbility();   // a crashing dive comes down by itself (D97)
         if (boss.flight().flying()) boss.flight().hold(chosen.telegraph());   // hover in place while it warns
         if (!engaged) engage();

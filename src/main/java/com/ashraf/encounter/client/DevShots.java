@@ -137,6 +137,7 @@ final class DevShots {
         if (SCENES.equals("all") || SCENES.equals("alignment")) t = alignmentLab(mc, t);
         if (SCENES.equals("all") || SCENES.equals("party")) t = DevPartyLab.run(mc, t);   // 0.3: the party screen (DevPartyLab)
         if (SCENES.equals("all") || SCENES.equals("bosstech")) t = DevBossTechLab.run(mc, t);   // 0.4: clips, bone hitboxes, glow, climbing
+        if (SCENES.equals("wyrm")) t = DevWyrmLab.run(mc, t);   // 0.7: Vaelith's fight run, filmed for the fight video (not in all)
         at(t + 10, () -> {
             Encounter.LOG.info("[Shots] done, quitting");
             mc.stop();

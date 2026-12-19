@@ -31,10 +31,11 @@ A phase can set `bar_color` to change colour when it starts.
 - `enter_animation` (0.4) plays when the phase starts (default: the boss's `phase_enter` clip; not for the first phase) and `enter_invulnerable` (ticks, 0 to 600) blocks damage meanwhile (not `/kill`); abilities wait until it ends.
 - `ability_delay` is the pause between abilities. An ability's own `cooldown` also applies; the longer one wins. The same ability type never runs twice in a row when there is another choice. `weight` = pick chance.
 
-## Abilities (14)
+## Abilities (18)
 Every ability has `type`, `telegraph` (warning ticks), `cooldown`, `weight`, and optionally `max_uses` (above 0: at most that many times per fight; 1 = once; a lost fight resets the count).
 Damage reaches **players only** unless `"targets": "all"`, and never the boss, its parts or anything it summoned.
-Animation (0.4, GeckoLib bosses): `"animation": "slam"` plays the clip `slam_windup` for the telegraph ticks, then `slam_release`; or name them yourself with `windup` and `release`. A missing clip is skipped. `"land": true` makes a flying boss land for the ability.
+Animation (0.4, GeckoLib bosses): `"animation": "slam"` plays the clip `slam_windup` for the telegraph ticks, then `slam_release`; or name them yourself with `windup` and `release`. A missing clip is skipped. `"land": true` makes a flying boss land for the ability: chosen in the air, it lands first and then warns and strikes on the ground (0.7).
+`"when"` (0.7): `any` (default), `air` (only picked while a flyer flies) or `ground` (only while it stands). A flyer starts nothing while it takes off, lands or dives.
 
 | type | fields used | what it does |
 |---|---|---|
@@ -51,6 +52,10 @@ Animation (0.4, GeckoLib bosses): `"animation": "slam"` plays the clip `slam_win
 | `heal` | amount | heals that fraction of max health (0.25 = 25 %) |
 | `shield` | duration, amount | for duration ticks the boss takes only (1 - amount) of damage |
 | `shake_off` | damage, speed, amount | the boss shakes during the telegraph (climbers' stamina drains faster); then climbers holding jump pay `amount` of their stamina bar and hold on, the others take damage and are thrown `speed` away |
+| `dive` (0.7) | damage, duration, radius, speed, at_target, land | hovers while a line is drawn to the locked spot, then flies it in `duration` ticks (default 8), hurting what it passes. With `land` it crashes there (`damage` in `radius`, knockback `speed`) and stays down `land_ticks` |
+| `gust` (0.7) | radius, speed, damage | one great wingbeat: everyone in `radius` is thrown away at `speed` |
+| `tail_strike` (0.7) | radius, angle, damage, speed | turns its back and sweeps the tail across an arc behind it, on the target's side |
+| `lightning` (0.7) | radius, count, damage | a bolt marked under every player in `radius` (and `count - 1` more around them); each strikes within 2.5 blocks |
 | `command` | command | runs a command as the boss (permission 2): the hook for WMD, Fantasia and vanilla effects |
 
 `projectile` object: `kind` (`custom` or `fireball`), `particle` (trail), `lifetime` (ticks), `gravity` (0 to 1), `homing` (0 to 1), `explode_radius`.
@@ -114,6 +119,11 @@ player's feet hang. `safe_fall` true = no fall damage after letting go or being 
 `"movement": {"mode": "fly", "fly_height": 5, "fly_speed": 0.5, "fly_distance": 5, "land_in": ["ground_phase"], "land_ticks": 40}`: the boss flies `fly_height`
 above and `fly_distance` back from its target (above home without one). It lands in the phases of `land_in`, for abilities with `"land": true` (and `land_ticks`
 after), and to die. Default `mode` is `walk`.
+0.7 (D94 to D98): `"takeoff_ticks": 40, "landing_ticks": 32, "takeoff_blast": 7, "perch": true`: take-off and landing are moves of their
+own that play the `takeoff` / `land` clips (the launch a third of the way in, the touch at the land clip's impact); `takeoff_blast` throws
+back everything that close at the launch (no damage); `perch` keeps it on the ground until a fight starts. Animations gain `hover`, `fly`,
+`takeoff`, `land`; an air clip is looked up as `<clip>_air` first (`bite` → `bite_air`). Parts: `exposed_in` may list `@grounded` or
+`@airborne` (open while it stands / flies). Example: `data/encounter/encounter/boss/storm_wyrm.json` (Vaelith, the Storm Wyrm).
 
 ## Commands (operators)
 `/encounter list`, `errors` (boss files that failed to load and why), `spawn <boss>` (one-off), `place <boss>` (comes back by its respawn rules), `spawners`, `respawn <spawner>`, `unplace <spawner>`, `reset`, `kill` (removes bosses, no loot).

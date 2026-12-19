@@ -89,6 +89,30 @@ public final class SkyGameTests {
         });
     }
 
+    /** C158: an ability with land chosen in the air waits for the landing, then warns and strikes on the ground. */
+    @GameTest(template = ARENA, timeoutTicks = 160)
+    public static void aLandAbilityLandsFirstThenWarnsOnTheGround(GameTestHelper h) {
+        BossEntity b = spawn(h, flyer("\"landing_ticks\":30", "[{\"id\":\"a\"}]"));
+        double ground = b.getY();
+        AbilityDef gust = ability("{\"type\":\"gust\",\"land\":true,\"telegraph\":10,\"radius\":4,\"speed\":1.2,\"damage\":1}");
+        Pig pig = pig(h, 4, 6);
+        h.runAfterDelay(60, () -> {
+            h.assertTrue(b.flight().flying(), "flying first");
+            b.fight().force(gust, pig, h.getLevel());
+            h.assertTrue(b.fight().activeAbility() == null, "no warning yet: it lands first");
+        });
+        h.runAfterDelay(75, () -> h.assertTrue(b.flight().busy() && b.fight().activeAbility() == null, "landing, the gust not started"));
+        h.runAfterDelay(95, () -> {
+            h.assertTrue(!b.flight().flying() && b.getY() < ground + 0.8, "on the ground: dy " + (b.getY() - ground));
+            h.assertTrue(b.fight().activeAbility() == gust, "the gust warns on the ground after the landing");
+        });
+        h.runAfterDelay(130, () -> {
+            h.assertTrue(b.fight().activeAbility() == null, "the gust went off");
+            h.assertTrue(!b.flight().flying(), "and it stays down (land)");
+            h.succeed();
+        });
+    }
+
     @GameTest(template = ARENA, timeoutTicks = 160)
     public static void landingTouchesDownAtTheImpactFrame(GameTestHelper h) {
         BossEntity b = spawn(h, flyer("\"landing_ticks\":30,\"land_in\":[\"down\"]", "[{\"id\":\"up\"},{\"id\":\"down\",\"hp_below\":50}]"));

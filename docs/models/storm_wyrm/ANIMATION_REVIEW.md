@@ -1,0 +1,87 @@
+# Vaelith: animation review in the real client (0.7, C157)
+
+**How it was judged:** every clip played by GeckoLib in the real client (NeoForge 1.21.1). The model was built with `idle` and `walk`
+replaced by one 216 s "reel" loop (`tools/blender/ingame_reel/storm_wyrm_reel.py`). Each clip plays twice; the air clips are raised 3
+blocks, and take-off, landing, dive, crash and the air death move that height the way the entity does. A slow-motion pass of the attacks
+at 0.25x follows. The camera is a fixed three-quarter front-right side view, 21 blocks out. The recording was cut with
+`storm_wyrm_process.py`: title cards, captions, and a contact sheet with start, key pose and end per clip. Seven frames per clip were
+then judged frame by frame.
+
+Files:
+- `storm_wyrm_clips_ingame.mp4`: take 2, 4.4 min.
+- `storm_wyrm_clips_contact_sheet.jpg`
+- `review_before_after.jpg`: take 1 against take 2 for the clips that changed.
+
+## Take 1: what was wrong (honest list)
+1. **Wings swung down through the body and the ground whenever they opened or folded.** This is the worst problem, and it shows in
+   phase_enter, gust, shake, takeoff, crash and land. The fold was a straight blend of Euler angles from the open wing to the folded one,
+   and the key tracks blended Euler angles too. Halfway through, the forearm hung straight down: the wing dropped 87 units (5.4 blocks)
+   below the shoulder. In game the membrane flashed under the body like a dropped sheet.
+2. **Ground downbeats went into the ground.** The gust's downbeat sent the tips 6 blocks deep, the crash slam 7, and the landing brake
+   2. With a 24.7-block span and the shoulder only about 3 blocks up, a wing standing on the ground can't beat much below -15 degrees.
+   On top of that, the springs on the wing hand overshot every fast stroke by another 1 to 4 blocks.
+3. **Both deaths lay on the side with mirrored wings.** One wing stood 11 blocks up like a pole. The other went 7 blocks into the
+   ground, which propped the whole body up off it.
+4. **Head and tail went into the ground**:
+   - the head in phase_enter's crouch, the bite and the crash slam (up to 3 blocks deep);
+   - the tail tip after the landing touch (4.5 blocks);
+   - in takeoff's first frame the tail started from the hover's spring state, so it was bent down into the ground.
+5. **The crash's feet-on-ground blend started too early**, while she was still nose-down in the dive. The foot lock planted her feet,
+   so her head and wings went under.
+6. **The hover downstroke hung the wings almost straight down** (-50 degrees, with the body pitched up 22). From the side it read as
+   limp, not as a power stroke.
+7. The camera cut off the raised wing tips in the air clips.
+8. Gates passed throughout. Their ground check only covers the feet, so none of 1 to 5 showed up in the gates.
+
+## The fixes
+- **The fold path** (`winged_template.wing`):
+  - The humerus turns from open to folded along the shortest rotation (a quaternion slerp, stepped so the Euler branch stays continuous).
+  - It rises 30 degrees halfway, so folding lifts the wing over the back.
+  - The forearm and hand fold about their single hinge.
+  - The worst dip is now 20 units below the shoulder, against 13 for the folded wing at rest (it was 87).
+- **Tracks blend wing parameters, not angles**:
+  - `wings()` carries its parameters and pure angles as pseudo-bones (`~wing_right`, `~wing_left`, `~<bone>`).
+  - `motion_kit` blends them in tracks and mixes, then rebuilds the wing with any small deltas kept.
+  - So every key-to-key transition follows the fold path. A pose with no wings counts as open wings, which matches what all-zero
+    angles meant before.
+  - Wings can now differ per side: `wings(right=..., left=...)`.
+- **Floors on standing frames** (`motion_kit.FLOORS`, `winged_template.wing_floor` / `body_floor`). On any frame that stands on the
+  ground, a wing, the head or the tail that would go below the ground is lifted at its root until it clears. This catches spring
+  overshoot that no key shows.
+- **Clips**:
+  - The ground gust beat cups the air with the leading edge down (lift -10, pitch 22), not swinging the tips through the ground.
+  - The crash slams the wings flat with the tips just touching (-13).
+  - The landing brake, touch, squash and absorb keep the wings off the ground and lift the tail before the touch.
+  - phase_enter's crouch and the crash slam lower the neck less.
+  - The deaths lie on the left side: the lower wing nearly flat on the ground, the upper one draped over the body.
+  - The crash's ground blend now runs from 0.3 to 0.4 s (impact).
+  - The take-off's first beats are shallow (-16) and deepen to the hover's as she climbs.
+  - The hover's downstroke ends at -34 (was -50); the fly beat ends at -40.
+- **Acts can start from a different spring state** (`Act.start`): takeoff starts from the ground state, land from the air state.
+- **Camera**: 21 blocks out and aimed 1 block higher.
+- **New check** (worth making a gate later): the lowest cube of every bone, on every frame that stands on the ground, in all 19
+  ground clips. It now stays within 1 unit of the ground everywhere; before, it was up to 117 units below.
+
+## Take 2: verdict
+- **Good**:
+  - The folds read: wings rise and tuck instead of dropping. Before and after is in `review_before_after.jpg`.
+  - Take-off reads as crouch, spring, first beats, climb.
+  - Landing reads as flare, brake, touch, absorb, fold.
+  - The dive reads as rear, tuck, line, flare, climb.
+  - The crash reads as tuck, slam, compress, rise, roar.
+  - In the tail strike, the tail tip clearly arrives last.
+  - The hover beats with weight (fast open downstroke, folded upstroke).
+  - The breath windup has the neck drawn back and the chest swelling, and the release drives the head forward.
+- **Acceptable but not great**:
+  - Both deaths now lie believably. The draped upper wing still rises about 4 blocks over the body, as a real wing over a 3-block body
+    would.
+  - In land, the wing passes upright for a few frames as it folds. That is the new path (over the back), seen edge-on.
+- **Still weak (not fixed in 0.7)**:
+  - **walk**: 0.59 blocks per second and a short stride. From 20 blocks away the legs barely read. The fight file matches this speed,
+    so the feet don't slide, but she looks slow on the ground. Next: a longer stride with more body roll and a walk_speed near 1.5.
+  - **idle**: correct but quiet from fight distance. The breathing and the neck sway are small at 4.5 blocks tall.
+  - **hit**: a head toss only, which is fine on the ground. hit_air throws the wings into a downbeat that is a little too big for a flinch.
+  - The air clips start from the hover's top-of-stroke pose, so in the reel every air clip begins with the same frame. In the fight the
+    animator blends from wherever the hover is, so this only shows in the reel.
+- **Not judged here**: sounds (there are none yet, see `docs/sounds/storm_wyrm_SOUNDS.md`), the clips under the fight's own control
+  (those are in `storm_wyrm_fight.mp4`, C158), night.

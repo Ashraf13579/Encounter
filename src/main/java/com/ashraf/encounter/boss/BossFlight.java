@@ -35,6 +35,7 @@ public final class BossFlight {
     private final BossEntity boss;
     private int landTicks;
     private boolean abilityLanding;
+    private double launchY;
     private boolean flying;
     private Move move = Move.NONE;
     private int moveTick, moveLength;
@@ -165,6 +166,7 @@ public final class BossFlight {
         if (moveTick < launch) {
             stand();
         } else if (moveTick == launch) {
+            launchY = boss.getY();
             setFlying(true);
             boss.setDeltaMovement(boss.getDeltaMovement().multiply(0.2, 0, 0.2).add(0, 0.85, 0));
             boss.hurtMarked = true;
@@ -174,7 +176,10 @@ public final class BossFlight {
             }
         } else if (flying) {
             boss.getNavigation().stop();
-            boss.getMoveControl().setWantedPosition(boss.getX(), boss.getY() + 3, boss.getZ(), 0.6);   // straight up out of the launch
+            // straight up out of the launch, to its flying height (chasing a point 3 above itself climbed 18 blocks; C158)
+            boss.getMoveControl().setWantedPosition(boss.getX(), Math.min(boss.getY() + 3, launchY + m.flyHeight()), boss.getZ(), 0.6);
+            Vec3 v = boss.getDeltaMovement();
+            if (v.y > 0 && boss.getY() > launchY + m.flyHeight() - 1) boss.setDeltaMovement(v.x, v.y * 0.5, v.z);   // brake: no coasting past it
         }
         if (moveTick >= moveLength) move = Move.NONE;
     }

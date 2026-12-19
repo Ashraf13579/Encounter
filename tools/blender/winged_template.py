@@ -296,17 +296,90 @@ def mirror_pose(p):
     return out
 
 
+# The fold path: the humerus turns from its open rotation to FOLD along the shortest rotation (quaternion slerp) and rises FOLD_LIFT degrees halfway, so folding lifts the wing over the back instead of swinging it down through the flank
+# and the ground (a straight Euler blend dropped the wing 5 blocks below the shoulder halfway; C157).
+FOLD_LIFT = 30.0
+WING_PARAMS = ("spread", "lift", "sweep", "pitch", "elbow", "wrist", "fan", "twist")
+
+
+def _e2m(e):
+    return np.asarray(K._rot(e))[:3, :3]
+
+
+def _m2e(m, near):
+    """File Euler angles of a rotation matrix (GeckoLib's Z*Y*X with x, y negated), the solution nearest `near`."""
+    b = math.asin(max(-1.0, min(1.0, -m[2, 0])))
+    a = math.atan2(m[2, 1], m[2, 2])
+    g = math.atan2(m[1, 0], m[0, 0])
+    best = None
+    for sol in ((-a, -b, g), (-(a + math.pi), -(math.pi - b), g + math.pi)):
+        d = [math.degrees(v) for v in sol]
+        d = [v + 360.0 * round((n - v) / 360.0) for v, n in zip(d, near)]
+        c = sum((v - n) ** 2 for v, n in zip(d, near))
+        if best is None or c < best[0]:
+            best = (c, d)
+    return tuple(best[1])
+
+
+def _m2q(m):
+    t = np.trace(m)
+    if t > 0:
+        r = math.sqrt(t + 1) * 2
+        return np.array([0.25 * r, (m[2, 1] - m[1, 2]) / r, (m[0, 2] - m[2, 0]) / r, (m[1, 0] - m[0, 1]) / r])
+    i = int(np.argmax([m[0, 0], m[1, 1], m[2, 2]]))
+    j, k = (i + 1) % 3, (i + 2) % 3
+    r = math.sqrt(1 + m[i, i] - m[j, j] - m[k, k]) * 2
+    q = np.zeros(4)
+    q[0] = (m[k, j] - m[j, k]) / r
+    q[1 + i] = 0.25 * r
+    q[1 + j] = (m[j, i] + m[i, j]) / r
+    q[1 + k] = (m[k, i] + m[i, k]) / r
+    return q
+
+
+def _q2m(q):
+    w, x, y, z = q / np.linalg.norm(q)
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def slerp_euler(a, b, t):
+    """File Euler angles a -> b along the shortest rotation, t in 0..1 (continuous with the straight blend's branch)."""
+    if t <= 1e-9:
+        return tuple(a)
+    q0, q1 = _m2q(_e2m(a)), _m2q(_e2m(b))
+    d = float(np.dot(q0, q1))
+    if d < 0:
+        q1, d = -q1, -d
+    th = math.acos(min(d, 1.0))
+    e = tuple(a)
+    n = max(1, int(math.ceil(abs(t) * 32)))
+    for k in range(1, n + 1):         # step along the arc so the Euler branch stays continuous (GeckoLib blends Euler keys)
+        u = t * k / n
+        q = q0 + (q1 - q0) * u if d > 0.9995 else (math.sin((1 - u) * th) * q0 + math.sin(u * th) * q1) / math.sin(th)
+        e = _m2e(_q2m(q), e)
+    return e
+
+
 def wing(spread=1.0, lift=0.0, sweep=0.0, pitch=0.0, elbow=0.0, wrist=0.0, fan=1.0, twist=0.0, side="right"):
     """One wing pose. spread 1 = open (rest), 0 = folded at the side. lift: degrees up (+) or down at the shoulder. sweep: degrees
     back at the shoulder. pitch: leading edge down (+). elbow / wrist: extra bend (forward +) at the elbow and wrist. fan: finger
     spread 1 = open, 0 = closed together (their membranes fold by scale). twist: forearm roll."""
+    spread = min(max(spread, 0.0), 1.0)
+    fan = min(max(fan, 0.0), 1.0)
     f = 1.0 - spread
     p = {
         "right_wing": (pitch, sweep, lift),
         "right_wing_fore": (twist, -elbow, 0),
         "right_wing_tip": (0, wrist, 0),
     }
-    p = {k: tuple(v[i] * spread + FOLD[k][i] * f for i in range(3)) for k, v in p.items()}
+    # the humerus's fold turns about all three axes: slerp; the forearm and the hand fold about one hinge each, where the straight
+    # blend already is the shortest turn (and the hand's 169-degree hinge crosses the Euler gimbal, which a slerp would spin through)
+    p = {k: (slerp_euler(v, FOLD[k], f) if k == "right_wing" else tuple(v[i] + (FOLD[k][i] - v[i]) * f for i in range(3)))
+         for k, v in p.items()}
+    h = p["right_wing"]
+    p["right_wing"] = (h[0], h[1], h[2] + FOLD_LIFT * math.sin(math.pi * f))
     p["right_membrane_arm"] = (0, 0, 0, 0, 0, 0, 0, 0, -0.7 * f)
     p["right_membrane_fore"] = (0, 0, 0, 0, 0, 0, 0, 0, -0.8 * f)
     closed = max(1.0 - fan, f)
@@ -318,9 +391,98 @@ def wing(spread=1.0, lift=0.0, sweep=0.0, pitch=0.0, elbow=0.0, wrist=0.0, fan=1
     return p if side == "right" else {("left_" + b[6:]): (v[0], -v[1], -v[2], -v[3], v[4], v[5], v[6], v[7], v[8]) for b, v in p.items()}
 
 
-def wings(**kw):
-    """Both wings, mirrored."""
-    return mirror_pose(wing(**kw))
+def _params(kw):
+    return tuple(float(kw.get(n, d)) for n, d in zip(WING_PARAMS, (1.0, 0, 0, 0, 0, 0, 1.0, 0))) + (0.0,)
+
+
+def wings(right=None, left=None, **kw):
+    """Both wings as a whole wing pose: mirrored from kw, or each side its own (right=dict(...), left=dict(...); a missing side
+    takes kw). Besides the bones it carries each side's parameters ("~wing_right", "~wing_left") and its pure bone values
+    ("~<bone>"), so tracks and blends move the parameters (the wing folds along wing()'s path) and keep any deltas added on top
+    (motion_kit.resolve -> _resolve_wings)."""
+    r, l = (right if right is not None else kw), (left if left is not None else kw)
+    p = dict(wing(side="right", **r))
+    p.update(wing(side="left", **l))
+    out = dict(p)
+    out["~wing_right"], out["~wing_left"] = _params(r), _params(l)
+    for b, v in p.items():
+        out["~" + b] = v
+    return out
+
+
+def _resolve_wings(p):
+    if "~wing_right" not in p:
+        return p
+    new = {}
+    for side in SIDES:
+        new.update(wing(side=side, **dict(zip(WING_PARAMS, p["~wing_" + side][:8]))))
+    out = dict(p)
+    z9 = (0.0,) * 9
+    for b, nv in new.items():
+        cur, pure = p.get(b, z9), p.get("~" + b, z9)
+        out[b] = tuple(nv[k] + cur[k] - pure[k] for k in range(9))
+    return out
+
+
+_OPEN = None
+
+
+def _fill_wings(p):
+    """A pose without a whole wing pose means open wings (wing() at spread 1 is all zero), its wing values deltas on them."""
+    global _OPEN
+    if "~wing_right" in p:
+        return p
+    if _OPEN is None:
+        _OPEN = {b: v for b, v in wings().items() if b.startswith("~")}
+    out = dict(p)
+    out.update(_OPEN)
+    return out
+
+
+def wing_floor(geo, p, floor=-1.0):
+    """A wing on a standing flyer never goes through the ground: if a side's lowest wing cube is below `floor` (model units, the
+    feet at 0), its humerus is lifted until it clears (springs overshooting a fast downbeat or unfold drove the tips 2 to 4 blocks
+    into the ground; C157)."""
+    for side, sgn in (("right", 1.0), ("left", -1.0)):
+        bones = {b for b in p if b.startswith(side + "_") and ("wing" in b or "finger" in b or "membrane" in b)}
+        for _ in range(5):
+            low = min(c[:, 1].min() for b, _k, c in K.posed_cubes(geo, MK.to_kit(p)) if b in bones)
+            if low >= floor:
+                break
+            v = list(p[side + "_wing"])
+            v[2] += sgn * (math.degrees(math.asin(min(1.0, (floor - low) / 160.0))) + 0.5)
+            p = dict(p)
+            p[side + "_wing"] = tuple(v)
+    return p
+
+
+def _chain_floor(geo, p, test, base, sgn, reach, floor):
+    """Turns `base` (its x: pitch) by sgn degrees until no cube of the bones in `test` is below `floor`."""
+    for _ in range(5):
+        low = min((c[:, 1].min() for b, _k, c in K.posed_cubes(geo, MK.to_kit(p)) if b in test), default=floor)
+        if low >= floor:
+            break
+        v = list(p.get(base, (0.0,) * 9))
+        v[0] += sgn * (math.degrees(math.asin(min(1.0, (floor - low) / reach))) + 0.5)
+        p = dict(p)
+        p[base] = tuple(v)
+    return p
+
+
+def body_floor(geo, p, floor=-1.0):
+    """The head and the tail of a standing flyer stay above the ground: a bite, a roar's dip or a landing's tail swing that would
+    go into it is lifted at the neck's or the tail's root (the first in-game reel showed the head 3 blocks deep in the crash and
+    the tail tip 4 blocks deep on landing; C157)."""
+    neck = {b for b in p if b.startswith("neck") or b in ("head", "jaw")}
+    tail = {b for b in p if b.startswith("tail")}
+    p = _chain_floor(geo, p, neck, "neck", -1.0, 70.0, floor)
+    return _chain_floor(geo, p, tail, "tail", 1.0, 110.0, floor)
+
+
+MK.RESOLVERS.append(_resolve_wings)
+MK.FLOORS.append(wing_floor)
+MK.FLOORS.append(body_floor)
+MK.FILLERS.append(_fill_wings)
 
 
 # ================================================================ quick build for the template (rest pose + a fold test)

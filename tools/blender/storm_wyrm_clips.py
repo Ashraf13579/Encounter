@@ -97,7 +97,7 @@ HOVER_BODY = S(body(-22, chest=-6), neck_s(-30, -8, 16, 36), tail_curve(lift=-20
 FLY_BODY = S(body(-6, chest=-2), neck_s(-12, -4, 6, 14), tail_curve(lift=-4, curl=3), legs(58, 34, 46))
 
 
-def flap(u, amp=1.0, top=55.0, bottom=-50.0, sweep=0.0, down_frac=0.42, fold=1.0, spread=1.0):
+def flap(u, amp=1.0, top=58.0, bottom=-34.0, sweep=0.0, down_frac=0.42, fold=1.0, spread=1.0):
     """One wingbeat at phase u (0 = wings at the top, about to drive down). The downstroke is fast and open (power); the upstroke
     is slower, with the elbow and wrist flexed and the fingers half closed, so the wing slips up through the air."""
     u = u % 1.0
@@ -187,7 +187,7 @@ def fly_body(L=2.4):
     """One deep flap, a glide on raised wings, then the wings rise again for the next beat (the loop closes at the top)."""
     def wingf(t):
         if t <= 1.0:
-            return flap(t / 1.0, top=55, bottom=-50, down_frac=0.42)
+            return flap(t / 1.0, top=58, bottom=-40, down_frac=0.42)
         if t <= 1.9:
             x = ss(1.0, 1.3, t)
             g = wings(spread=1.0, lift=8 + 2 * math.sin(t * 9), sweep=6)
@@ -231,16 +231,19 @@ def takeoff():
                wings(spread=1.0, lift=60, sweep=25, fan=0.6))
     spring_ = S(body(-28, chest=-6), neck_s(-35, -10, 15, 30), tail_curve(lift=-28, curl=14), legs(-8, 22, 24),
                 wings(spread=1.0, lift=66, sweep=14))
-    bottom = S(body(-24, chest=-6), neck_s(-30, -6, 16, 34), tail_curve(lift=-24, curl=12), legs(-10, 40, 30), flap(0.42))
+    bottom = S(body(-24, chest=-6), neck_s(-30, -6, 16, 34), tail_curve(lift=-24, curl=12), legs(-10, 40, 30), flap(0.42, bottom=-16))
     keyed = T((0, STAND, "io"), (0.15, rise, "io"), (0.55, crouch, "out"), (launch, spring_, "in"), (0.95, bottom, "in"))
-    after = layered(lambda t: S(HOVER_BODY, flap(0.42 + (t - 0.95) / 0.665)), lambda t: bob(0.42 + (t - 0.95) / 0.665))
+    # near the ground the first beats are shallow (a full downstroke would strike it), deepening to the hover's as it climbs
+    after = layered(lambda t: S(HOVER_BODY, flap(0.42 + (t - 0.95) / 0.665, bottom=-16 - 18 * ss(1.0, 1.9, t))),
+                    lambda t: bob(0.42 + (t - 0.95) / 0.665))
 
     def f(t):
         if t <= 0.95:
             return keyed(t)
         x = ss(0.95, 1.35, t)
         return mixp(addp(bottom, P({})), after(t), x) if x < 1 else after(t)
-    return Act("takeoff", L, False, f, lock=FEET, ground=lambda t: 1 - ss(launch, launch + 0.5, t), base="air", springs=AIR, end="base")
+    return Act("takeoff", L, False, f, lock=FEET, ground=lambda t: 1 - ss(launch, launch + 0.5, t), base="air", springs=AIR, end="base",
+               start="ground")
 
 
 def land():
@@ -248,16 +251,17 @@ def land():
     flare = S(body(-30, chest=-6), neck_s(-14, -16, 10, 40), legs(-35, 20, -25), tail_curve(lift=-30, curl=15),
               wings(spread=1.0, lift=40, sweep=-22, pitch=-25))
     brake = S(body(-34, chest=-8), neck_s(-14, -14, 12, 40), legs(-34, 26, -24), tail_curve(lift=-30, curl=15),
-              wings(spread=1.0, lift=-8, sweep=-10, pitch=-10))
-    touch = S(body(-26, chest=-6), neck_s(-20, -8, 14, 36), legs(-30, 45, -30), tail_curve(lift=-24, curl=12),
-              wings(spread=1.0, lift=-12, sweep=4, pitch=0))
+              wings(spread=1.0, lift=2, sweep=-10, pitch=-10))
+    touch = S(body(-26, chest=-6), neck_s(-20, -8, 14, 36), legs(-30, 45, -30), tail_curve(lift=6, curl=10),
+              wings(spread=1.0, lift=-4, sweep=4, pitch=0))
     squash = S(body(-10, chest=6, up=-1.5), neck_s(-18, 10, 26, 30), legs(-58, 116, -50), tail_curve(lift=8, curl=4),
-               wings(spread=1.0, lift=-22, sweep=14))
+               wings(spread=1.0, lift=-10, sweep=14))
     absorb = S(body(-12, chest=0), neck_s(-26, -2, 22, 34), legs(-48, 96, -42), tail_curve(lift=8, curl=8),
-               wings(spread=0.7, lift=-24, sweep=24))
+               wings(spread=0.6, lift=-8, sweep=24))
     f = T((0, S(HOVER_BODY, flap(0.0)), "io"), (0.3, flare, "out"), (0.48, brake, "in"), (impact, touch, "in"),
           (0.68, squash, "snap"), (0.88, absorb, "out"), (1.6, STAND, "io"))
-    return Act("land", L, False, f, lock=FEET, ground=lambda t: ss(0.1, impact, t), base="ground", springs=GROUND)
+    return Act("land", L, False, f, lock=FEET, ground=lambda t: ss(0.1, impact, t), base="ground", springs=GROUND,
+               start="air")
 
 
 # ================================================================ hit and death
@@ -271,6 +275,11 @@ def hits():
             Act("hit_air", 0.5, False, ga, base="air", springs=AIR, lock=FEET, ground=AIRW)]
 
 
+# On its side (roll ~70, left side down): the lower wing lies nearly flat on the ground, the upper one drapes over the body. A
+# mirrored pose stood one wing 11 blocks up and drove the other 7 blocks into the ground (seen in the first in-game reel, C157).
+LYING_WINGS = WingPose(W.wings(left=dict(spread=0.85, lift=84, sweep=30), right=dict(spread=0.8, lift=-95, sweep=30)))
+
+
 def death():
     recoil = ON(STAND, body(-16, chest=-8), neck_s(-30, -18, -10, -20, jaw=30), wings(spread=0.35, lift=10), tail_curve(lift=8))
     stagger = S(body(2, turn=8, roll=6, chest=4), neck_s(-10, 10, 20, 30, jaw=10, turn=-15), legs(-40, 90, -40, rt=(-20, 60, -30)),
@@ -278,7 +287,7 @@ def death():
     buckle = S(body(8, turn=10, roll=14, up=-6, chest=8), neck_s(10, 20, 20, 30, jaw=8, turn=-20), legs(-70, 135, -60),
                wings(spread=0.45, lift=-25), tail_curve(lift=-12, swing=14))
     side = S(body(6, turn=12, roll=72, up=-10, chest=6), neck_s(30, 15, 10, 25, jaw=20, turn=-30), legs(-50, 110, -40, rt=(-80, 130, -50)),
-             wings(spread=0.85, lift=-60, sweep=30), tail_curve(lift=-6, swing=20, whip=10))
+             LYING_WINGS, tail_curve(lift=-6, swing=20, whip=10))
     still = S(side, neck_s(4, 2, 0, 4, jaw=-12), core(-0.6))
     f = T((0, STAND, "io"), (0.2, recoil, "snap"), (0.8, stagger, "io"), (1.3, buckle, "in"), (1.85, side, "in"),
           (2.3, S(side, neck_s(-6, 0, 0, -8, jaw=6)), "io"), (3.0, still, "io"))
@@ -289,9 +298,9 @@ def death_air():
     struck = ON(HOVER_BODY, body(-30, chest=-8), neck_s(-40, -20, -12, -24, jaw=34), wings(spread=1.0, lift=60, sweep=-10), tail_curve(lift=12))
     fall = S(body(30, turn=10, roll=40, chest=4), neck_s(-30, -20, -10, -10, jaw=20, turn=-20), legs(-10, 30, 40),
              wings(spread=0.55, lift=70, sweep=40, fan=0.5), tail_curve(lift=30, curl=10, swing=12))
-    fall2 = S(fall, body(10, roll=20), wings(spread=-0.05, lift=-20, sweep=-10))
+    fall2 = S(fall, body(10, roll=20), wings(spread=0.0, lift=10, sweep=-10))
     crash = S(body(10, turn=12, roll=70, up=-10, chest=8), neck_s(40, 20, 20, 30, jaw=10, turn=-30), legs(-60, 120, -45),
-              wings(spread=0.9, lift=-65, sweep=28), tail_curve(lift=-12, swing=24, whip=12))
+              LYING_WINGS, tail_curve(lift=-12, swing=24, whip=12))
     lie = S(crash, neck_s(-10, -6, -4, -6, jaw=-6), core(-0.6), body(0, up=1.5))
     f = T((0, HOVER_BODY, "io"), (0.15, struck, "snap"), (0.75, fall, "in"), (1.25, fall2, "io"), (1.4, crash, "in"),
           (1.62, S(crash, body(-4, up=2)), "out"), (1.9, crash, "io"), (3.2, lie, "io"))
@@ -301,7 +310,7 @@ def death_air():
 
 # ================================================================ phase entries
 def phase_entries():
-    crouch = ON(STAND, body(2, chest=6), neck_s(-4, 18, 30, 20), legs(-46, 92, -40), wings(spread=0.2, lift=-6))
+    crouch = ON(STAND, body(2, chest=6), neck_s(-12, 12, 22, 16), legs(-46, 92, -40), wings(spread=0.2, lift=-6))
     rear = S(body(-34, chest=-12), neck_s(-62, -24, -8, -18, jaw=44), legs(-16, 40, -18), wings(spread=0.9, lift=45, sweep=5),
              tail_curve(lift=16, curl=10))
     shake = MK.tremble(1.8, ("head", "neck_3", "chest"), 29, env(0.9, 1.1, 1.8, 2.0))
@@ -375,8 +384,8 @@ def crash():
              wings(spread=0.32, lift=14, sweep=56, fan=0.25))
     reach = S(body(-6, chest=2), neck_s(-14, 0, 10, 20), legs(-30, 45, -30), tail_curve(lift=-6),
               wings(spread=1.0, lift=26, sweep=-12, pitch=-10))
-    slam = S(body(12, chest=10, up=-2), neck_s(14, 18, 22, 16, jaw=12), legs(-62, 120, -54), tail_curve(lift=-16, curl=-4),
-             wings(spread=1.0, lift=-56, sweep=6))
+    slam = S(body(12, chest=10, up=-2), neck_s(4, 10, 14, 10, jaw=12), legs(-62, 120, -54), tail_curve(lift=-16, curl=-4),
+             wings(spread=1.0, lift=-13, sweep=6, pitch=8))
     roar = S(body(-22, chest=-10), neck_s(-58, -22, -6, -16, jaw=40), legs(-36, 70, -32), tail_curve(lift=12, curl=10),
              wings(spread=0.6, lift=30, sweep=12))
     r = layered(T((0, acts[0].body(1.5), "io"), (0.3, tuck, "in"), (0.38, reach, "in"), (0.48, slam, "snap"),
@@ -384,7 +393,7 @@ def crash():
                   (2.2, STAND, "io")),
                 MK.tremble(1.6, ("head", "jaw", "neck_3"), 31, env(1.25, 1.35, 1.6, 1.75)))
     acts[0].springs = GROUND           # one spring set for the pair (the state carries from windup to release); no leg chains:
-    return [acts[0], Act("crash_release", 2.2, False, r, lock=FEET, ground=lambda t: ss(0.1, 0.42, t), base="ground", springs=GROUND)]
+    return [acts[0], Act("crash_release", 2.2, False, r, lock=FEET, ground=lambda t: ss(0.3, 0.4, t), base="ground", springs=GROUND)]
 
 
 def gusts():
@@ -393,9 +402,9 @@ def gusts():
     raise_ = ON(STAND, body(-30, chest=-8), neck_s(-40, -10, 20, 24), legs(-40, 80, -36), tail_curve(lift=14, curl=8),
                wings(spread=1.0, lift=72, sweep=-4))
     beat = ON(STAND, body(-14, chest=4, up=1), neck_s(-20, 6, 24, 28), legs(-26, 50, -20), tail_curve(lift=8, curl=4),
-             wings(spread=1.0, lift=-42, sweep=6, pitch=10))
+             wings(spread=1.0, lift=-10, sweep=-6, pitch=22, fan=0.85))
     gw = T((0, STAND, "io"), (0.75, raise_, "out"), (1.0, S(raise_, wings(spread=1.0, lift=78, sweep=-8)), "io"))
-    gr = T((0, S(raise_, wings(spread=1.0, lift=78, sweep=-8)), "io"), (0.15, beat, "in"), (0.45, S(beat, wings(spread=0.9, lift=-30, sweep=14)), "out"),
+    gr = T((0, S(raise_, wings(spread=1.0, lift=78, sweep=-8)), "io"), (0.15, beat, "in"), (0.45, S(beat, wings(spread=0.9, lift=-6, sweep=14)), "out"),
            (1.2, STAND, "io"))
     high = ON(HOVER_BODY, body(-24, chest=-6), neck_s(-36, -12, 14, 30), tail_curve(lift=-28, curl=16), wings(spread=1.0, lift=78, sweep=-10))
     low = ON(HOVER_BODY, body(-16, chest=2, up=4), neck_s(-20, 4, 20, 34), tail_curve(lift=-10, curl=6), wings(spread=1.0, lift=-55, sweep=8, pitch=12))

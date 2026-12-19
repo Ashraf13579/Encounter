@@ -21,6 +21,10 @@ Format of an entry:
   lab `bosstech` 17/17; two-player rig 18/18 (C55).
 - **Hollow King model (0.5, C70 to C74):** `encounter:hollow_king` shipped (26 bones, 158 cubes, 41 clips, all gates pass),
   judged in the real client over the knight id; the fight file does not use it yet.
+- **Vaelith, the Storm Wyrm (0.7, C150 to C159, branch `v0.7-dragon`):** the winged template and the first flyer flagship
+  (`encounter:storm_wyrm`, 34 clips, all gates pass), flight as moves (take-off, landing, dive, crash, perch), sky abilities (dive,
+  gust, tail_strike, lightning), `when` air/ground. Seen in the real client: every clip (reel, C157) and the fight (lab `wyrm` 19/19,
+  `docs/models/storm_wyrm/storm_wyrm_fight.mp4`, C158).
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -664,6 +668,47 @@ Format of an entry:
   the impact frame, perch until engaged, crash dive flies the line and opens the core (0.2x in the air, 3x on the ground), `when`
   filtering, Vaelith's air clips on the server, gust and tail strike, lightning).
 
+### C157 (2026-12-19) In-game clip review of Vaelith, the fixes, take 2 (`docs/models/storm_wyrm/ANIMATION_REVIEW.md`)
+- **What:** every clip played twice in the real client (title cards, three-quarter side view, attacks again at 0.25x):
+  `docs/models/storm_wyrm/storm_wyrm_clips_ingame.mp4` and `storm_wyrm_clips_contact_sheet.jpg`. Take 1 showed wings swinging
+  through the body and the ground as they folded, ground downbeats into the ground, a mirrored death wing 7 blocks into the ground,
+  the head and tail in the ground, an early crash ground blend, a limp hover downstroke. All fixed, re-recorded (take 2), and compared
+  in `review_before_after.jpg`. Still weak and written down: the walk (short stride), a quiet idle, hit_air's flinch.
+- **Pipeline (`motion_kit.py`, `winged_template.py`):** pseudo-bones (names starting `~`) carry wing parameters through blending and
+  are resolved after it (`RESOLVERS`, `FILLERS` for poses without them, dropped by `to_kit`); `FLOORS` run on every standing frame
+  (ground weight 0.5 or more): `wing_floor` lifts a humerus that would go below the ground, `body_floor` lifts the neck and tail
+  chains; `Act(start=...)` starts an act from another spring state (take-off from the ground, landing from the air). The wing fold
+  slerps the humerus (quaternion, plus a 30-degree lift over the back) and blends the forearm and hand linearly, keeping the Euler
+  branch continuous.
+- **Clips (`storm_wyrm_clips.py`):** shallower take-off beats, the hover downstroke ends at -34, lying wings for both deaths, the
+  crash ground blend later, land and gust retuned. All gates pass; one warning left (a 264-degree rotation in dive_release).
+- **Reel tools:** `tools/blender/ingame_reel/storm_wyrm_reel.py` (builds the reel model, datapack and camera),
+  `storm_wyrm_process.py` (marker detection with a loop wrap, per-frame crop, title cards, mp4 and contact sheet),
+  `reel_wyrm.init.gradle`.
+
+### C158 (2026-12-19) The fight in the real client: lab `wyrm`, two fight fixes, the fight video
+- **Lab:** `client/DevWyrmLab.java`, `./gradlew runClient -I tools/shots.init.gradle -DencounterScenes=wyrm` (not part of `all`).
+  The shipped boss with her own ability choice off and every move forced on cue, filmed by a tracking camera: perched, the fight
+  starts and she takes off, a dive, a landing then the ground gust, grounded, takes off by herself, the crash dive, the player climbs
+  her back with the real keys (jump, use, forward), lets go and strikes the open core 3x (3.75 each) and the chest (1.15), she takes
+  off, killed in the air, the air death. Take 3: 19/19 RESULT PASS.
+- **Fix: an ability with `land` chosen in the air** used to start its warning while landing: its windup clip replaced the land clip,
+  the hover hold fought the descent, and it went off before she touched down. Now `BossFight` keeps it (`afterLanding`), lands first,
+  then warns and strikes on the ground (+1 GameTest `aLandAbilityLandsFirstThenWarnsOnTheGround`).
+- **Fix: the take-off overshot** to 18 to 21 blocks up (fly height 7): it chased a point 3 blocks above itself every tick and the
+  0.85 launch kick coasted. `BossFlight` now caps the climb at launch height + `fly_height` and brakes upward speed past it (6.9).
+- **The fight video:** `docs/models/storm_wyrm/storm_wyrm_fight.mp4` (49 s with the title card, captions, the grounded wait at 3x;
+  ffmpeg filter in `tools/blender/ingame_reel/storm_wyrm_fight.filter`). In the real client: take-off, dive, landing, crash, climb,
+  weak point, air death.
+- **Tests:** `./gradlew cleanTest test runGameTestServer`: 155 JUnit, 70 GameTests, all pass.
+- **Seen in the run, not fixed:** the grab works only near the top of a standing jump (the back grip is 2.45 above the ground, reach
+  2.5); switching to third person while standing under her puts the camera inside her body for a frame (vanilla, Open work 9).
+
+### C159 (2026-12-19) 0.7 docs
+- `docs/VERSION_0.7.md` (D90 to D99), `docs/sounds/storm_wyrm_SOUNDS.md` (27 sound events with stand-ins, as a list only: no sound
+  files in 0.7), `docs/models/storm_wyrm/` (gates, silhouette, preview, reel, contact sheet, before and after, review, fight video); `docs/BOSS_JSON.md`
+  gains the four sky abilities, `when`, the `land` order, take-off/landing/perch, the air clips and `@grounded`/`@airborne`.
+
 ## 2026-12-19 (0.5, the Hollow King: the fight session, C80 to C89; decisions D75 to D79 in `docs/VERSION_0.5.md`)
 
 ### C80 (2026-12-19) Ability library for the King: `cleave`, combos (`then`), `on_reset`, beam `at_target`, shockwave timing ring
@@ -854,3 +899,7 @@ Format of an entry:
    Vanilla's third-person camera can still enter a huge boss when the player stands against it (vanilla ignores entities).
 8. Boss music (C60 to C64, `docs/MUSIC.md`): merge `/encounter music errors` into `/encounter errors` (one line in `EncounterCommands`);
    dedicated server and two real players; the flagship's own tracks (0.5).
+10. Vaelith (0.7, C150 to C159): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); a longer walk stride and a
+    walk_speed near 1.5; a livelier idle; a smaller hit_air flinch; the 264-degree dive_release rotation warning; a gate for the
+    ground-penetration check of C157 (now a scratch script); a perch arena (a high perch she lands on, not flat ground); two real
+    players on her; the grab works only near the top of a standing jump (reach 2.5 vs back grip 2.45 up): consider a low tail or leg grip.
