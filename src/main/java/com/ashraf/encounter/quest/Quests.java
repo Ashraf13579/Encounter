@@ -123,7 +123,48 @@ public final class Quests {
             int level = ProgressionRegistry.current().levelFor(party.xp());
             if (level < r.partyLevel()) return "needs a party of level " + r.partyLevel() + " (yours is " + level + ")";
         }
-        for (String f : r.flags()) if (!data(p).flags().contains(f)) return "not yet";
+        for (String f : r.flags()) if (!data(p).hasFlag(f)) return "not yet";
+        return null;
+    }
+
+    // ---- for dialogue (D134, D135) ----
+
+    /** The dialogue quest states (D134) that hold for {@code p} and quest {@code id} now; a quest that is not loaded is only not_done. */
+    public static java.util.Set<String> states(ServerPlayer p, ResourceLocation id) {
+        QuestDef def = id == null ? null : QuestRegistry.get(id).orElse(null);
+        if (def == null) return java.util.Set.of("not_done");
+        java.util.Set<String> out = new java.util.HashSet<>();
+        String key = id.toString();
+        PartyBook.Party party = party(p);
+        QuestBook own = data(p).book(), partyBook = party == null ? QuestBook.EMPTY : PartyQuestData.get(p.getServer()).book(party.id);
+        out.add(own.everDone(key) || partyBook.everDone(key) ? "done" : "not_done");
+        QuestBook book = bookFor(p, def);
+        QuestProgress prog = book == null ? null : book.active().get(key);
+        if (prog != null) {
+            out.add("active");
+            if (prog.valid(def)) {
+                List<QuestDef.Objective> obj = def.stages().get(prog.stage()).objectives();
+                for (int k = 0; k < obj.size(); k++) {
+                    QuestDef.Objective o = obj.get(k);
+                    if (!o.type().equals("deliver") || prog.count(k) >= o.target()) continue;
+                    ResourceLocation item = ResourceLocation.tryParse(o.item());
+                    var it = item == null ? null : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(item).orElse(null);
+                    if (it != null && p.getInventory().countItem(it) > 0) out.add("turn_in");
+                }
+            }
+        }
+        if (cannotAccept(p, id, def) == null) out.add("available");
+        return out;
+    }
+
+    /** Sets or clears a flag for {@code p} (a dialogue action, D135). Null when it worked, else why not. */
+    public static String setFlag(ServerPlayer p, String raw, boolean on) {
+        String f = PlayerQuests.cleanFlag(raw);
+        if (f == null) return "the flag " + raw + " is not a valid name";
+        PlayerQuests d = data(p), now = on ? d.withFlag(f) : d.withoutFlag(f);
+        if (on && now == d && !d.flags().contains(f)) return "too many flags";
+        setData(p, now);
+        if (on) QuestTriggers.recheck(p);
         return null;
     }
 

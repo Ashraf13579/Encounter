@@ -1,12 +1,12 @@
 {
   "title": "The Shattered Crown",
-  "description": "The King's crown broke when he fell. Bring a shard of it to a quest board, so the realm knows he is gone.",
+  "description": "The King's crown broke when he fell. Bring a shard of it to the Hollow Herald at the hall door, or to a quest board, so the realm knows he is gone.",
   "icon": "encounter:crown_shard",
   "party": true,
   "requires": { "quests": [ "encounter:hollow_king/audience" ] },
   "stages": [
     {
-      "text": "Bring a Crown Shard to a quest board.",
+      "text": "Bring a Crown Shard to the Hollow Herald or a quest board.",
       "objectives": [
         { "type": "deliver", "item": "encounter:crown_shard", "count": 1, "text": "Bring a Crown Shard" }
       ]

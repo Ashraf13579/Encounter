@@ -49,14 +49,16 @@ public final class EncounterCommands {
                     var perrs = com.ashraf.encounter.party.ProgressionRegistry.errors();
                     var merrs = com.ashraf.encounter.music.BossMusicRegistry.errors();   // C97: music too (was only /encounter music errors, D57)
                     var qerrs = com.ashraf.encounter.quest.QuestRegistry.errors();   // 0.8 (D110)
-                    if (errs.isEmpty() && ferrs.isEmpty() && perrs.isEmpty() && merrs.isEmpty() && qerrs.isEmpty())
-                        c.getSource().sendSuccess(() -> Component.literal("No boss, boss music, faction, party progression or quest file has a problem."), false);
+                    var nerrs = com.ashraf.encounter.npc.Npcs.problems();   // 0.8: dialogue and NPC files (D133)
+                    if (errs.isEmpty() && ferrs.isEmpty() && perrs.isEmpty() && merrs.isEmpty() && qerrs.isEmpty() && nerrs.isEmpty())
+                        c.getSource().sendSuccess(() -> Component.literal("No boss, boss music, faction, party progression, quest, dialogue or NPC file has a problem."), false);
                     errs.forEach((id, why) -> c.getSource().sendFailure(Component.literal("boss " + id + ": " + why)));
                     merrs.forEach((id, why) -> c.getSource().sendFailure(Component.literal("boss music " + id + ": " + why)));
                     ferrs.forEach((id, why) -> c.getSource().sendFailure(Component.literal("faction " + id + ": " + why)));
                     perrs.forEach((id, why) -> c.getSource().sendFailure(Component.literal("party progression " + id + ": " + why)));
                     qerrs.forEach((id, why) -> c.getSource().sendFailure(Component.literal("quest " + id + ": " + why)));
-                    return errs.size() + merrs.size() + ferrs.size() + perrs.size() + qerrs.size();
+                    nerrs.forEach((id, why) -> c.getSource().sendFailure(Component.literal(id + ": " + why)));
+                    return errs.size() + merrs.size() + ferrs.size() + perrs.size() + qerrs.size() + nerrs.size();
                 }))
                 .then(op("spawn").then(Commands.argument("boss", StringArgumentType.string()).suggests(BOSS_IDS).executes(c -> {
                     ResourceLocation id = bossId(c);

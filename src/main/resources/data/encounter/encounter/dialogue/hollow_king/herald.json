@@ -1,0 +1,111 @@
+{
+  "start": "start",
+  "nodes": {
+    "start": {
+      "redirect": [
+        { "if": { "quests": [ { "id": "encounter:hollow_king/shard", "state": "done" } ] }, "goto": "farewell" },
+        { "if": { "quests": [ { "id": "encounter:hollow_king/shard", "state": "turn_in" } ] }, "goto": "shard_turn_in" },
+        { "if": { "quests": [ { "id": "encounter:hollow_king/shard", "state": "active" } ] }, "goto": "shard_wait" },
+        { "if": { "quests": [ { "id": "encounter:hollow_king/shard", "state": "available" } ] }, "goto": "shard_offer" },
+        { "if": { "quests": [ { "id": "encounter:hollow_king/audience", "state": "active" } ] }, "goto": "audience_wait" },
+        { "if": { "quests": [ { "id": "encounter:hollow_king/audience", "state": "available" } ] }, "goto": "audience_offer" },
+        { "if": { "quests": [ { "id": "encounter:hollow_king/court", "state": "active" } ] }, "goto": "court_wait" },
+        { "if": { "party": false }, "goto": "no_party" }
+      ],
+      "pages": [
+        "Halt, living ones. I am the Herald of the Hollow Court, and I keep this door as I kept it when the court still breathed.",
+        "My king, Aldric, will not rest. He sits his throne and calls the dead to kneel. Someone must end it. Will it be you, {player}?"
+      ],
+      "choices": [
+        { "text": "Who was King Aldric?", "goto": "lore" },
+        { "text": "What must be done?", "goto": "court_offer" },
+        { "text": "Farewell.", "goto": "end" }
+      ]
+    },
+    "lore": {
+      "pages": [
+        "He was a just king, once. When the plague came he would not leave his people, and he would not let them leave him.",
+        "So he made a crown of their last breaths, and wore it, and none of them left. Not even after they died.",
+        "Break the crown and they go free. Me with them, I hope."
+      ],
+      "choices": [
+        { "text": "What must be done?", "goto": "court_offer" },
+        { "text": "Farewell.", "goto": "end" }
+      ]
+    },
+    "no_party": {
+      "pages": [
+        "Alone? The court would bury you. Come back with companions at your side: a party of your own (press O), and then we will talk."
+      ]
+    },
+    "court_offer": {
+      "pages": [
+        "First his court. Find the hall where he sits, and cut down four of the knights he raises. Then he will know you are coming."
+      ],
+      "choices": [
+        { "text": "We will do it.", "actions": [ { "type": "accept", "quest": "encounter:hollow_king/court" } ], "goto": "court_accepted" },
+        { "text": "Not yet.", "goto": "end" }
+      ]
+    },
+    "court_accepted": {
+      "pages": [ "Go, then. And do not let them crown you." ]
+    },
+    "court_wait": {
+      "pages": [ "His knights still stand. Find his hall and thin their ranks; I will know when it is done." ],
+      "choices": [
+        { "text": "Tell me of the King again.", "goto": "lore" },
+        { "text": "Farewell.", "goto": "end" }
+      ]
+    },
+    "audience_offer": {
+      "pages": [
+        "The court is broken. I heard it in the stones.",
+        "Now he will grant you an audience. Do not kneel. Fight him on his throne, and fight together."
+      ],
+      "choices": [
+        { "text": "We are ready.", "actions": [ { "type": "accept", "quest": "encounter:hollow_king/audience" } ], "goto": "audience_accepted" },
+        { "text": "Not yet.", "goto": "end" }
+      ]
+    },
+    "audience_accepted": {
+      "pages": [ "Then the court will have its last audience. Go." ]
+    },
+    "audience_wait": {
+      "pages": [ "He still sits his throne. I can hear the crown humming from here." ]
+    },
+    "shard_offer": {
+      "pages": [
+        "He has fallen. The crown broke when he did; I felt it.",
+        "Bring me a shard of it, so I know it is truly over, and so his people can go."
+      ],
+      "choices": [
+        { "text": "We will bring it.", "actions": [ { "type": "accept", "quest": "encounter:hollow_king/shard" } ], "goto": "shard_accepted" },
+        { "text": "Not yet.", "goto": "end" }
+      ]
+    },
+    "shard_accepted": {
+      "pages": [ "His shards lie where he fell. Each of you who fought him will find one." ]
+    },
+    "shard_wait": {
+      "pages": [ "A shard of the crown. That is all I ask. You will find one where he fell." ]
+    },
+    "shard_turn_in": {
+      "pages": [ "You carry it. I can feel the cold of it from here." ],
+      "choices": [
+        { "text": "Hand over the Crown Shard.", "actions": [
+            { "type": "turn_in", "quest": "encounter:hollow_king/shard" },
+            { "type": "set_flag", "flag": "encounter:hollow_herald_freed" } ], "goto": "freed" },
+        { "text": "Not yet.", "goto": "end" }
+      ]
+    },
+    "freed": {
+      "pages": [
+        "...There. Do you hear it? Nothing. For the first time in a hundred years, nothing.",
+        "Thank you, {player}. Tell them the Hollow Court is empty now. Tell them we went home."
+      ]
+    },
+    "farewell": {
+      "pages": [ "The hall is quiet. I stay only to see you off, {player}. Go well." ]
+    }
+  }
+}

@@ -20,7 +20,7 @@ public record QuestDef(String title, String description, String icon, List<Stage
     /** {@code cooldown} when the quest is not repeatable. */
     public static final int NOT_REPEATABLE = -1;
     public static final String DEFAULT_BOARD = "encounter:default";
-    public static final List<String> TYPES = List.of("kill", "boss", "collect", "deliver", "reach", "flag");
+    public static final List<String> TYPES = List.of("kill", "boss", "collect", "deliver", "reach", "flag", "talk");
 
     public boolean repeatable() { return cooldown >= 0; }
 
@@ -30,11 +30,12 @@ public record QuestDef(String title, String description, String icon, List<Stage
     /**
      * One thing to do (D112). {@code type} is one of {@link #TYPES}; the fields it uses:
      * kill: {@code entity} or {@code tag}; boss: {@code boss}; collect / deliver: {@code item}; reach: {@code pos} + {@code dimension}
-     * or {@code near_boss}, and {@code radius}; flag: {@code flag}. {@code count} (default 1) for kill, boss, collect and deliver.
+     * or {@code near_boss}, and {@code radius}; flag: {@code flag}; talk: {@code npc} (an NPC preset) and optionally {@code node} (a
+     * dialogue node the talk must reach, D137). {@code count} (default 1) for kill, boss, collect and deliver.
      * {@code text} is what the log shows (a default is made from the type when empty).
      */
     public record Objective(String type, String entity, String tag, String boss, String item, int count, List<Integer> pos,
-                            String dimension, String nearBoss, double radius, String flag, String text) {
+                            String dimension, String nearBoss, double radius, String flag, String text, String npc, String node) {
         public static final Codec<Objective> CODEC = RecordCodecBuilder.<Objective>create(i -> i.group(
                 Codec.STRING.fieldOf("type").forGetter(Objective::type),
                 Codec.STRING.optionalFieldOf("entity", "").forGetter(Objective::entity),
@@ -47,7 +48,9 @@ public record QuestDef(String title, String description, String icon, List<Stage
                 Codec.STRING.optionalFieldOf("near_boss", "").forGetter(Objective::nearBoss),
                 Codec.DOUBLE.optionalFieldOf("radius", 8.0).forGetter(Objective::radius),
                 Codec.STRING.optionalFieldOf("flag", "").forGetter(Objective::flag),
-                Codec.STRING.optionalFieldOf("text", "").forGetter(Objective::text)
+                Codec.STRING.optionalFieldOf("text", "").forGetter(Objective::text),
+                Codec.STRING.optionalFieldOf("npc", "").forGetter(Objective::npc),
+                Codec.STRING.optionalFieldOf("node", "").forGetter(Objective::node)
         ).apply(i, Objective::new)).validate(Objective::check);
 
         /** The number to reach: {@code count} for counted types, 1 for reach and flag. */
@@ -64,6 +67,7 @@ public record QuestDef(String title, String description, String icon, List<Stage
                 case "collect" -> "Carry " + name(item);
                 case "deliver" -> "Bring " + name(item) + " to a quest board";
                 case "reach" -> nearBoss.isEmpty() ? "Go to " + pos : "Find " + name(nearBoss);
+                case "talk" -> "Talk to " + name(npc);
                 default -> "Do: " + flag;
             };
         }
@@ -86,6 +90,7 @@ public record QuestDef(String title, String description, String icon, List<Stage
                 case "reach" -> (o.pos.isEmpty() == o.nearBoss.isEmpty()) ? "a reach objective needs exactly one of pos or near_boss"
                         : !o.pos.isEmpty() && o.pos.size() != 3 ? "pos must be [x, y, z]"
                         : o.radius <= 0 || o.radius > 512 ? "radius must be above 0 and at most 512" : null;
+                case "talk" -> o.npc.isEmpty() ? "a talk objective needs npc" : null;
                 default -> o.flag.isEmpty() ? "a flag objective needs flag" : null;
             };
             return err == null ? DataResult.success(o) : DataResult.error(() -> err);

@@ -41,7 +41,7 @@ Format of an entry:
   Tests 164 JUnit, 89 GameTests after the merge of main 0.7 (C133).
 - **Quests (0.8, C200 on, D110 to D129, branch `v0.8-quests`):** quest files (`docs/QUEST_JSON.md`), personal and party quests, six objective
   types, quest board block, quest log (key J), the Hollow King chain, optional `party_range`. Tests 180 JUnit, 97 GameTests;
-  real-client lab `quests` 22/22, two-player rig 29/29 (C201 to C205); HUD tracker (C205).
+  real-client lab `quests` 22/22, two-player rig 29/29 (C201 to C205); HUD tracker (C205); quest givers and dialogue, the Hollow Herald (C206, C207; herald lab 21/21).
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -732,6 +732,75 @@ Format of an entry:
     - kills by both players complete it;
     - both get +30 Light and Shadow.
 - **Open:** see Open work 13.
+
+### C206 (2026-12-19) Quest givers and dialogue (D132 to D137, D139)
+- **Files:**
+  - new `npc/`: `Npcs` (the `encounter:quest_giver` entity, the dialogue and NPC data folders, `problems()`), `QuestGiverEntity`,
+    `NpcDef`, `JsonRegistry`, `NpcCommands`;
+  - new `dialogue/`: `DialogueDef` (codecs, limits), `DialogueLogic` (conditions, redirects, visible choices; no Minecraft classes),
+    `DialogueServer` (open talks, actions, the talk objective, walking away), `DialoguePayloads`;
+  - new `client/`: `DialogueScreen`, `ClientDialogue`, `QuestGiverRenderer`, `DevHeraldLab`; `client/EncounterClient` and
+    `client/DevShots` (one line each);
+  - `quest/QuestDef` (`talk` objective: `npc`, `node`), `quest/Quests` (`states`, `setFlag`), `quest/QuestTriggers`
+    (`handIn`), `quest/PlayerQuests` (`hasFlag`);
+  - `Encounter.java` (one line), `command/EncounterCommands` (`/encounter errors` lists dialogue and NPC problems);
+  - `docs/DIALOGUE_JSON.md`, `docs/dialogue.schema.json`, `docs/quest.schema.json` (`talk`), `docs/QUEST_JSON.md`, lang;
+  - tests: `src/test/.../dialogue/DialogueTest`, `QuestDefTest` (+1), new `gametest/DialogueGameTests`.
+- **What:**
+  - A quest giver stands where it is placed and looks at players. It cannot be hurt or pushed (only creative players and `/kill`
+    remove it) and never despawns.
+  - It looks like a player (wide or slim arms, any skin), a villager, or a ghost (see-through and lit by itself).
+  - It is placed from a preset with `/encounter npc spawn`, and changed with `/encounter npc set` and `/encounter npc refresh`.
+  - Dialogue trees are written in JSON: pages, choices, redirects, and conditions (flags, quest states, faction, party level, party).
+    Actions are accept, turn_in, set_flag, clear_flag and command. A failed action keeps the player on the node with the reason.
+  - The server runs the talk, and the client only answers "choice N". The server checks reach, that the choice is shown, the node
+    and the NPC. Walking away ends the talk.
+  - New `talk` objective.
+- **Fixed on the way:** a `flag` objective or `requires.flags` written without a namespace never matched. Flags are stored
+  cleaned (`minecraft:` added); now both are compared cleaned.
+- **Found on the way:**
+  - A command's `{player}` name does not find fake players, because they are not in the player list. The GameTest uses `@s`, and
+    the docs give both.
+  - The first ghost look (plain translucent, dark skin) barely showed through. Ghosts now use the translucent emissive render
+    type, 55 % alpha with a pale tint, and the herald's robe is lighter.
+- **Verified:**
+  - JUnit: 193, all pass. New tests: the shipped herald and preset load, the herald follows the chain, conditions, hidden choices
+    keep their indexes, redirect loops stop, every author mistake is refused with a reason, the schema matches the code, and a
+    talk objective needs an npc.
+  - GameTests 102/102. New:
+    - `theHeraldGivesTheHollowKingChainToAParty`;
+    - `choicesAreCheckedOnTheServer`: a hidden choice, a failed turn-in, a flag, a node's speaker, the talk objective, a stale
+      node, the wrong NPC, a command, goto end, invulnerability, saving, payload limits, walking away.
+
+### C207 (2026-12-19) The Hollow Herald gives the Hollow King chain (D138), checked in the real client
+- **Files:** `data/encounter/encounter/npc/hollow_herald.json`, `dialogue/hollow_king/herald.json`, `quest/hollow_king/shard.json`
+  (text: the herald or a board), `assets/encounter/textures/entity/npc/hollow_herald.png` (our own skin, made with PIL),
+  `docs/quests/herald_npc.png`, `docs/quests/herald_dialogue.png`, `CHANGELOG.md`.
+- **What:** a ghostly herald for the hall door. His start node redirects by the party's quest states:
+  - no party: sent away;
+  - nothing begun: a greeting, lore, and the court offer;
+  - court active: waiting;
+  - audience available: the offer;
+  - shard: the offer, waiting, or the hand-over (`turn_in` and the `encounter:hollow_herald_freed` flag);
+  - after the chain: a farewell.
+  The quest boards still list the chain too.
+- **Verified:**
+  - Real client, scene `herald` (new): 21/21, run twice. A real player in a party uses the herald through the client's own
+    entity-use path, then:
+    - reads page 1 and presses Next to page 2 (with the player's name);
+    - sees three choices; the layout passes at 427x240 and at GUI scale 2 (640x360);
+    - clicks "What must be done?", then "We will do it", and the party has the court; it shows on the tracker;
+    - clicks Leave, which closes the talk on the server too;
+    - with the court and audience finished by the lab, takes the shard quest, then hands the shard over in dialogue: chain
+      done, flag set, golden apple paid;
+    - presses Esc, which closes the talk on the server too;
+    - talks again and gets the farewell;
+    - walks 14 blocks away, which closes the screen and the talk.
+  - Real client, `quests`: 22/22 again, after these changes.
+  - Shots: `docs/quests/herald_npc.png`, `docs/quests/herald_dialogue.png`.
+- **Open:**
+  - The arena structure does not place the herald yet (`/encounter npc spawn encounter:hollow_herald` at the door; D139).
+  - Not run in the two-player rig: a second member talking to the herald while the first does.
 
 ### C205 (2026-12-19) 0.8 part 2 design (D130 to D139) and the HUD quest tracker
 - **Files:**

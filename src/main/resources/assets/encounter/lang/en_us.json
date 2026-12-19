@@ -16,5 +16,8 @@
   "screen.encounter.quest.rewards": "Rewards",
   "screen.encounter.quest.party": "Party quest",
   "screen.encounter.quest.track": "Track",
-  "screen.encounter.quest.untrack": "Untrack"
+  "screen.encounter.quest.untrack": "Untrack",
+  "screen.encounter.dialogue.next": "Next ▸",
+  "screen.encounter.dialogue.leave": "Leave",
+  "entity.encounter.quest_giver": "Quest Giver"
 }

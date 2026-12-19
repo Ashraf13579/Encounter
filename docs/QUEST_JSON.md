@@ -47,9 +47,10 @@ Every objective has `type` and may have `text` (the log line; a plain default is
 | `kill` | `entity` (an entity id) or `tag` (an entity type tag, like `minecraft:raiders`), `count` | the player (a member, for a party quest) has killed that many |
 | `boss` | `boss` (a boss id), `count` | that boss was defeated that often with the player taking part (a party gets one per defeat) |
 | `collect` | `item`, `count` | the player carries that many (a party: its online members together). Nothing is taken. |
-| `deliver` | `item`, `count` | that many were handed over with **Turn in** at a quest board (or `/encounter quest deliver`). Partial turn-ins add up. |
+| `deliver` | `item`, `count` | that many were handed over with **Turn in** at a quest board, by a dialogue's `turn_in` action (see [DIALOGUE_JSON.md](DIALOGUE_JSON.md)), or with `/encounter quest deliver`. Partial turn-ins add up. |
 | `reach` | `pos` [x, y, z] and `dimension` (default overworld), or `near_boss` (a boss id); `radius` (default 8, up to 512) | the player was within `radius` of the place, or of that boss alive |
-| `flag` | `flag` | the player has that flag (`/encounter flag set <player> <flag>`), for talks, doors, map scripts |
+| `flag` | `flag` | the player has that flag (`/encounter flag set <player> <flag>`, or a dialogue's `set_flag`), for doors and map scripts. A flag without a namespace gets `minecraft:` |
+| `talk` | `npc` (an NPC preset id), optionally `node` | the player opened that NPC's dialogue (without `node`), or reached that dialogue node. See [DIALOGUE_JSON.md](DIALOGUE_JSON.md) |
 
 `count` is 1 to 10000 (default 1). Collect, reach and flag are checked once a second and right after accepting.
 
@@ -63,6 +64,16 @@ Every objective has `type` and may have `text` (the log line; a plain default is
 Each member gets `items`, `xp` (experience points), `faction` points, a roll of `loot_table` and the `commands` (run as the server at
 the player, so `@s` is the player, with permission level 2). `party_xp` goes to the party once. Members offline when their party
 finishes are paid at their next login.
+
+## The tracker
+A newly accepted quest shows at the top right of the screen with its current objectives (up to three quests; the oldest drops off).
+**Track** / **Untrack** in the quest log choose which. Players can move it, resize it or turn it off in
+`config/encounter-quests-client.toml` (`tracker.position`: `top_right`, `top_left`, `right`, `left`; `tracker.scale` 0.5 to 1.5;
+`tracker.enabled`).
+
+## Quest givers
+Besides quest boards, an NPC can give quests through dialogue: `accept`, `turn_in` and quest-state conditions. The Hollow Herald
+(`/encounter npc spawn encounter:hollow_herald`) gives the Hollow King chain this way. See [DIALOGUE_JSON.md](DIALOGUE_JSON.md).
 
 ## Commands
 - Everyone: `/encounter quest list`, `/encounter quest log` (the log screen; key **J**), `/encounter quest abandon <quest>`.

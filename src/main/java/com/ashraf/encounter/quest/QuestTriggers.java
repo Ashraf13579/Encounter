@@ -144,7 +144,7 @@ public final class QuestTriggers {
             }
             case "flag" -> {
                 if (count >= 1) return count;
-                for (ServerPlayer p : group) if (Quests.data(p).flags().contains(o.flag())) return 1;
+                for (ServerPlayer p : group) if (Quests.data(p).hasFlag(o.flag())) return 1;
                 return count;
             }
             default -> { return count; }
@@ -168,11 +168,19 @@ public final class QuestTriggers {
      * Returns a line for the player: what was handed over, or why nothing was.
      */
     public static String deliver(ServerPlayer p, ResourceLocation id) {
+        return handIn(p, id).line();
+    }
+
+    /** What a turn-in did: how many items were handed over (0: nothing, see {@code line}) and the line for the player. */
+    public record Delivery(int items, String line) {}
+
+    /** {@link #deliver}, also saying how many items went (a dialogue's turn_in stops its choice on 0, D135). */
+    public static Delivery handIn(ServerPlayer p, ResourceLocation id) {
         QuestDef def = QuestRegistry.get(id).orElse(null);
-        if (def == null) return "No such quest.";
+        if (def == null) return new Delivery(0, "No such quest.");
         QuestBook book = Quests.bookFor(p, def);
         QuestProgress prog = book == null ? null : book.active().get(id.toString());
-        if (prog == null || !prog.valid(def)) return "You do not have that quest.";
+        if (prog == null || !prog.valid(def)) return new Delivery(0, "You do not have that quest.");
         List<QuestDef.Objective> obj = def.stages().get(prog.stage()).objectives();
         int[] give = new int[obj.size()];
         int total = 0;
@@ -186,10 +194,10 @@ public final class QuestTriggers {
             give[k] = take(p, item, need);
             total += give[k];
         }
-        if (total == 0) return obj.stream().anyMatch(o -> o.type().equals("deliver")) ? "You have nothing this quest asks for." : "This stage asks for nothing to be brought.";
+        if (total == 0) return new Delivery(0, obj.stream().anyMatch(o -> o.type().equals("deliver")) ? "You have nothing this quest asks for." : "This stage asks for nothing to be brought.");
         int[] k = {0};   // update() visits the stage's objectives in order, so a counter finds each one's share
         Quests.progressBook(p, def.party(), (o, c) -> c + give[k[0]++], id.toString());
-        return "Handed over " + total + " item" + (total == 1 ? "" : "s") + " for " + def.title() + ".";
+        return new Delivery(total, "Handed over " + total + " item" + (total == 1 ? "" : "s") + " for " + def.title() + ".");
     }
 
     private static int take(ServerPlayer p, Item item, int max) {

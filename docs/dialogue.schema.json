@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://encounter.mod/dialogue.schema.json",
+  "title": "Encounter dialogue (data/<ns>/encounter/dialogue/<path>.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["start", "nodes"],
+  "properties": {
+    "start": { "type": "string", "description": "The node the dialogue opens at (its redirects are followed)." },
+    "nodes": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 64,
+      "propertyNames": { "not": { "const": "end" } },
+      "additionalProperties": { "$ref": "#/$defs/node" }
+    }
+  },
+  "$defs": {
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "speaker": { "type": "string", "description": "Who talks; default the NPC's name." },
+        "pages": { "type": "array", "maxItems": 8, "items": { "type": "string", "maxLength": 512 },
+                   "description": "Shown one after another with Next. {player} is the player's name." },
+        "choices": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/choice" },
+                     "description": "Shown on the last page. A node without choices has a Leave button." },
+        "redirect": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/redirect" },
+                      "description": "Checked on entering: the first whose if holds jumps to its goto." }
+      }
+    },
+    "choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "if": { "$ref": "#/$defs/condition", "description": "Hidden when this does not hold." },
+        "actions": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/action" },
+                     "description": "Run in order; the first that fails stops the choice (the goto is not followed)." },
+        "goto": { "type": "string", "default": "end", "description": "A node, or end to close." }
+      }
+    },
+    "redirect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["goto"],
+      "properties": {
+        "if": { "$ref": "#/$defs/condition" },
+        "goto": { "type": "string" }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Every field that is set must hold.",
+      "properties": {
+        "flags": { "type": "array", "items": { "type": "string" }, "description": "Has all of these flags." },
+        "not_flags": { "type": "array", "items": { "type": "string" }, "description": "Has none of these flags." },
+        "quests": { "type": "array", "items": { "$ref": "#/$defs/quest_state" } },
+        "faction": { "type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["id"],
+          "properties": { "id": { "type": "string" }, "min": { "type": "integer" }, "max": { "type": "integer" } } } },
+        "party_level": { "type": "integer", "minimum": 0, "description": "The party is at least this level." },
+        "party": { "type": "boolean", "description": "true: in a party; false: not in one." }
+      }
+    },
+    "quest_state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "state"],
+      "properties": {
+        "id": { "type": "string" },
+        "state": { "enum": ["active", "done", "not_done", "available", "turn_in"] }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["accept", "turn_in", "set_flag", "clear_flag", "command"] },
+        "quest": { "type": "string", "description": "accept, turn_in" },
+        "flag": { "type": "string", "description": "set_flag, clear_flag" },
+        "command": { "type": "string", "description": "command: run as the server at the player (permission 2); {player} is the player's name." }
+      }
+    }
+  }
+}

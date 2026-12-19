@@ -77,3 +77,10 @@
   in. Map makers can give boards their own lists (`/encounter quest board <pos> <id>`).
 - The quest log on **J** (or `/encounter quest log`): your quests and your party's, with each objective ticked off as you go.
 - A first chain for the Hollow King: The Hollow Court, An Audience with the King, The Shattered Crown.
+- A quest tracker at the top right of the screen: the quests you track and what is left to do. New quests are tracked at once;
+  Track / Untrack in the log. Position, size and on/off in `config/encounter-quests-client.toml`.
+- Quest givers: NPCs that stand still, look at you, cannot be hurt, and talk (`docs/DIALOGUE_JSON.md`). Look like a player (any
+  skin, wide or slim arms) or a villager, or a see-through ghost. Place one with `/encounter npc spawn <preset>`.
+- Dialogue in datapack files: pages, choices, conditions (flags, quest progress, alignment, party level) and actions (accept a
+  quest, hand items in, set a flag, run a command). A new objective, "talk to", for quests.
+- The Hollow Herald, a ghost at the King's hall door, gives the Hollow King chain and takes the Crown Shard.

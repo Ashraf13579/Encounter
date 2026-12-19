@@ -106,6 +106,15 @@ class QuestDefTest {
         assertEquals(QuestDef.MAX_OBJECTIVES, stages.getAsJsonObject("items").getAsJsonObject("properties").getAsJsonObject("objectives").get("maxItems").getAsInt());
     }
 
+    @Test void aTalkObjectiveNeedsAnNpc() {
+        assertTrue(error("""
+                { "title": "T", "stages": [ { "objectives": [ { "type": "talk" } ] } ] }""").contains("needs npc"));
+        QuestDef q = ok("""
+                { "title": "T", "stages": [ { "objectives": [ { "type": "talk", "npc": "encounter:hollow_herald", "node": "lore" } ] } ] }""");
+        assertEquals("Talk to hollow herald", q.stages().get(0).objectives().get(0).label());
+        assertEquals(1, q.stages().get(0).objectives().get(0).target());
+    }
+
     @Test void checksNameWhatIsMissing() throws Exception {
         assertEquals("requires quest encounter:hollow_king/court, which is not loaded",
                 QuestChecks.warning(chain("audience"), Set.of(), s -> true));

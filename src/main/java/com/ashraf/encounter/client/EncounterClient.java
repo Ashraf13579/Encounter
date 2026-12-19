@@ -18,6 +18,7 @@ public final class EncounterClient {
     public static void setup(FMLClientSetupEvent event) {
         ClientParty.setup();   // party screen: key, snapshots from the server (0.3, D13)
         ClientQuests.setup();   // quest board and quest log: key J, views from the server (0.8, D120, D121)
+        ClientDialogue.setup();   // NPC dialogue screen (0.8, D133)
         ClientBossTech.setup();   // boss clips, poses, climbing input and stamina bar (0.4)
         if (DevShots.ENABLED) DevShots.register();   // dev only: -Dencounter.shots=true
         if (DevMpPair.ENABLED) DevMpPair.register();   // dev only: -Dencounter.mp=host|guest (tools/mp_pair.py)
@@ -43,6 +44,7 @@ public final class EncounterClient {
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(EncounterEntities.BOSS.get(), BossRenderer::new);
+        event.registerEntityRenderer(com.ashraf.encounter.npc.Npcs.QUEST_GIVER.get(), QuestGiverRenderer::new);   // 0.8 (D132)
         event.registerEntityRenderer(EncounterEntities.PROJECTILE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
     }
 }

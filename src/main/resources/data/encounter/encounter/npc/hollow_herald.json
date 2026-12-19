@@ -1,0 +1,7 @@
+{
+  "name": "The Hollow Herald",
+  "model": "player",
+  "skin": "encounter:textures/entity/npc/hollow_herald.png",
+  "ghost": true,
+  "dialogue": "encounter:hollow_king/herald"
+}

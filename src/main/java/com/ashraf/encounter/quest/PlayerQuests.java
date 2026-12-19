@@ -45,6 +45,12 @@ public record PlayerQuests(QuestBook book, Set<String> flags, List<String> track
         return f.contains(":") ? f : "minecraft:" + f;
     }
 
+    /** True when the player has {@code raw} (cleaned the same way as when it was set, so "foo" finds "minecraft:foo"). */
+    public boolean hasFlag(String raw) {
+        String f = cleanFlag(raw);
+        return f != null && flags.contains(f);
+    }
+
     /** Adds a flag; unchanged if it is there or the player has {@link #MAX_FLAGS}. */
     public PlayerQuests withFlag(String flag) {
         if (flags.contains(flag) || flags.size() >= MAX_FLAGS) return this;
