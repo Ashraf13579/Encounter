@@ -1562,8 +1562,6 @@ Format of an entry:
 10. Hollow King (C80 to C94): (a) `on_death` (C91), (b) the teleport's landing mark (C92), (c) warnings on top of rubble (C93) and
     (e) instant engagement (C94) are done. Open: (d) his real music (D65; the coordinator wires it). (f) Not tested: a dedicated
     server, 3+ players, the hall rotated by `/encounter arena`.
-12. Vaelith (0.7, C150 to C166): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); paste `docs/TEMPLATES_WINGED.md` into TEMPLATES.md; the flaky
-    `theTeleportLandsOnItsMark` (C161: 0.28 blocks off once in four runs; the boss likely moves after landing, so check the mark at
-    the landing tick, fixed in C96); the 264-degree dive_release rotation warning; a gate for the
+12. Vaelith (0.7, C150 to C166): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); the 264-degree dive_release rotation warning; a gate for the
     ground-penetration check of C157 (now a scratch script); a perch arena (a high perch she lands on, not flat ground); two real
     players on her; her body at night is dark between its lights (by design; judge it).
