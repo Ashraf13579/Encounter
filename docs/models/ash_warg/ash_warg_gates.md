@@ -6,10 +6,10 @@ PASS  rig: parents                 as the contract says
 PASS  rig: unique bone names       ok
 PASS  rig: right is -x             right_* pivots at -x, left_* at +x
 PASS  count: bones                 24 (max 80)
-PASS  count: cubes                 83 (max 800)
-PASS  texture: size matches geo    png 256x128, geo 256x128
-PASS  texture: size                256x128 (powers of two, max 1024)
-PASS  glowmask: size               256x128
+PASS  count: cubes                 89 (max 800)
+PASS  texture: size matches geo    png 128x256, geo 128x256
+PASS  texture: size                128x256 (powers of two, max 1024)
+PASS  glowmask: size               128x256
 PASS  geometry: no zero-size cubes ok
 PASS  geometry: whole-unit sizes   ok
 PASS  texture: UVs inside          ok
@@ -53,4 +53,4 @@ PASS  anim: run gait               trot: diagonal pairs 0.01 / 0.01 cycle apart 
 PASS  anim: idle breathes          idle moves
 ```
 
-ALL GATES PASSED  (bones 24, cubes 83, texels_per_block 16.0, height_blocks 2.94, width_blocks 1.19, walk_blocks_per_s 2.05, run_blocks_per_s 8.36)
+ALL GATES PASSED  (bones 24, cubes 89, texels_per_block 16.0, height_blocks 2.94, width_blocks 1.44, walk_blocks_per_s 2.05, run_blocks_per_s 8.36)

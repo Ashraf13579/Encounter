@@ -27,6 +27,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import encounter_kit as K  # noqa: E402
 from encounter_kit import eo, lerp, ss, wave  # noqa: E402
+from biped_kit import (V, mixp, addp, EASE, track, counter_rotation, foot_flat, _world, HEAD_LAG, HEAD_GAIN,  # noqa: E402,F401
+                       head_overlap, LOCK_BONES, foot_lock, to_kit, lift, twitch, hitch, tremble, layered, env)
 
 META = {"body": "biped", "scale": 1.5, "id": "hollow_king",
         "glow_bones": ["head", "core", "right_chest_plate", "left_chest_plate"]}
@@ -581,91 +583,6 @@ BODY = ("hips", "torso", "head", "right_arm", "right_forearm", "right_hand", "ri
         "left_hand", "right_leg", "right_shin", "left_leg", "left_shin")
 
 
-def V(d):
-    return {b: tuple(list(v) + [0, 0, 0])[:6] if len(v) < 6 else tuple(v) for b, v in d.items()}
-
-
-def mixp(a, b, x):
-    out = {}
-    for bone in set(a) | set(b):
-        va, vb = a.get(bone, (0,) * 6), b.get(bone, (0,) * 6)
-        out[bone] = tuple(va[k] + (vb[k] - va[k]) * x for k in range(6))
-    return out
-
-
-def addp(a, b, s=1.0):
-    out = dict(a)
-    for bone, v in b.items():
-        va = out.get(bone, (0,) * 6)
-        v = tuple(list(v) + [0] * 6)[:6]
-        out[bone] = tuple(va[k] + s * v[k] for k in range(6))
-    return out
-
-
-EASE = {"io": lambda u: u * u * (3 - 2 * u), "in": lambda u: u ** 2.2, "out": lambda u: 1 - (1 - u) ** 2.4,
-        "lin": lambda u: u, "snap": lambda u: 1 - (1 - u) ** 4}
-
-
-def track(keys):
-    """keys: [(time, pose, ease of the segment that ends here)]. Catmull-Rom through the key poses on the eased segment time: a
-    pass-through key keeps its speed (the swing flows), "io" keys stop (holds), "in" accelerates into a strike, "out" brakes."""
-    ts = [k[0] for k in keys]
-    ps = [k[1] for k in keys]
-    bones = sorted({b for p in ps for b in p})
-
-    def f(t):
-        if t <= ts[0]:
-            return dict(ps[0])
-        if t >= ts[-1]:
-            return dict(ps[-1])
-        n = max(i for i in range(len(ts) - 1) if ts[i] <= t)
-        u = EASE[keys[n + 1][2]]((t - ts[n]) / (ts[n + 1] - ts[n]))
-        p0, p1, p2, p3 = ps[max(n - 1, 0)], ps[n], ps[n + 1], ps[min(n + 2, len(ps) - 1)]
-        # a stopping key ("io" into it, or the next segment starting from rest) gets zero tangent: no overshoot at holds
-        stop1 = keys[n][2] == "io" or n == 0
-        stop2 = keys[n + 1][2] in ("io", "out", "snap") or n + 2 >= len(ps)
-        out = {}
-        for b in bones:
-            a0, a1, a2, a3 = (p.get(b, (0,) * 6) for p in (p0, p1, p2, p3))
-            v = []
-            for k in range(6):
-                m1 = 0.0 if stop1 else 0.5 * (a2[k] - a0[k])
-                m2 = 0.0 if stop2 else 0.5 * (a3[k] - a1[k])
-                h00, h10, h01, h11 = 2 * u ** 3 - 3 * u ** 2 + 1, u ** 3 - 2 * u ** 2 + u, -2 * u ** 3 + 3 * u ** 2, u ** 3 - u ** 2
-                v.append(h00 * a1[k] + h10 * m1 + h01 * a2[k] + h11 * m2)
-            out[b] = tuple(v)
-        return out
-    return f
-
-
-def counter_rotation(deg, f):
-    """File-convention Euler angles of the rotation that undoes the fraction f of the rotation deg (GeckoLib's Z * Y * X order with
-    x and y negated, encounter_kit._rot)."""
-    R = K._rot(deg)[:3, :3].T
-    ang = math.acos(max(-1.0, min(1.0, (np.trace(R) - 1) / 2)))
-    if ang < 1e-6:
-        return (0.0, 0.0, 0.0)
-    axis = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]]) / (2 * math.sin(ang))
-    a = ang * f
-    x, y, z = axis
-    c, s_, t = math.cos(a), math.sin(a), 1 - math.cos(a)
-    Q = np.array([[t * x * x + c, t * x * y - s_ * z, t * x * z + s_ * y],
-                  [t * x * y + s_ * z, t * y * y + c, t * y * z - s_ * x],
-                  [t * x * z - s_ * y, t * y * z + s_ * x, t * z * z + c]])
-    b_ = -math.asin(max(-1.0, min(1.0, Q[2, 0])))
-    a_ = math.atan2(Q[1, 0], Q[0, 0])
-    c_ = math.atan2(Q[2, 1], Q[2, 2])
-    return (-math.degrees(c_), -math.degrees(b_), math.degrees(a_))
-
-
-def foot_flat(world):
-    """The foot's local x that keeps the sole flat on the ground for a shin at `world` degrees (file convention, + = shin back).
-    A kneeling shin (lying back on the ground) keeps its toes tucked under (local 0)."""
-    flat = -max(-45.0, min(45.0, world))
-    k = ss(45.0, 75.0, abs(world))
-    return flat * (1 - k)
-
-
 def extras(p):
     """Bones that follow others: the tassets ride the thighs, the pauldrons stay on the shoulders when the arm lifts, the feet keep
     their soles flat (plus whatever the clip adds on top: toe-off, heel strike)."""
@@ -750,11 +667,6 @@ def cape_sim(body, length, wind, state=None, loop=False):
 
 
 # ================================================================ secondary motion: pendulums (tabard, belt chain, crown pendants)
-def _world(p, *bones):
-    """Summed x and z rotation of a chain of bones (a planar approximation of the bone's world tilt, good for hanging parts)."""
-    x = sum(p.get(b, (0,) * 6)[0] for b in bones)
-    z = sum(p.get(b, (0,) * 6)[2] for b in bones)
-    return np.array([x, z], float)
 
 
 def _tabard_lim(p):
@@ -809,44 +721,7 @@ def pendulum_sim(body, length, state=None, loop=False):
     return out, (W.copy(), Wv.copy())
 
 
-HEAD_LAG, HEAD_GAIN = 0.09, 0.5        # the head lags the body's turns and dips by about 2 frames, then catches up
-
-
-def head_overlap(raw, length, loop, prev=None):
-    """The head's overlap: it trails the body's rotation (hips + torso) by HEAD_LAG seconds, half as much. prev = (body, length)
-    of the clip played just before (a release's windup), so the lag carries across the seam."""
-    def f(t, p):
-        tb = t - HEAD_LAG
-        if loop:
-            q = raw(tb % length)
-        elif tb < 0 and prev is not None:
-            q = prev[0](max(0.0, prev[1] + tb))
-        else:
-            q = raw(max(0.0, tb))
-        d = _world(q, "hips", "torso") - _world(p, "hips", "torso")
-        dy = sum(q.get(b, (0,) * 6)[1] - p.get(b, (0,) * 6)[1] for b in ("hips", "torso"))
-        return {"head": (HEAD_GAIN * d[0], HEAD_GAIN * dy, HEAD_GAIN * d[1], 0, 0, 0)}
-    return f
-
-
 # ================================================================ clips from tracks, layers, cape, pendulums and foot lock
-LOCK_BONES = ("right_shin", "left_shin", "right_foot", "left_foot")
-
-
-def foot_lock(geo, p, all_cubes=False):
-    """Moves the hips up or down so the lowest point of the legs (or of everything) touches y = 0: planted feet."""
-    kp = to_kit(p)
-    pc = K.posed_cubes(geo, kp)
-    low = min(c[:, 1].min() for b, _k, c in pc if all_cubes or b in LOCK_BONES)
-    h = list(p.get("hips", (0,) * 6))
-    h[4] -= low
-    p = dict(p)
-    p["hips"] = tuple(h)
-    return p
-
-
-def to_kit(p):
-    return {b: {"rot": tuple(v[:3]), "pos": tuple(v[3:6])} for b, v in p.items()}
 
 
 class Act:
@@ -934,70 +809,12 @@ def K2(name, *adds, **over):
     return p
 
 
-def lift(side, t0, t1, h):
-    """A step: the foot leaves the ground and comes down again between t0 and t1 (instead of sliding to its new place)."""
-    def f(t):
-        if t <= t0 or t >= t1:
-            return {}
-        e = math.sin(math.pi * (t - t0) / (t1 - t0)) ** 2
-        return V({side + "_leg": (-h * e, 0, 0), side + "_shin": (1.8 * h * e, 0, 0), side + "_foot": (-0.4 * h * e, 0, 0)})
-    return f
-
-
-def twitch(t0, amps, dur=0.28):
-    """A hollow twitch: a snap in about 2 frames, then a fast decay (zero before t0, zero again by t0 + 1.6 dur + 0.1)."""
-    def f(t):
-        if t <= t0:
-            return {}
-        x = t - t0
-        e = (1 - math.exp(-x / 0.025)) * math.exp(-3.2 * x / dur)
-        if x > dur * 1.6:
-            e *= max(0.0, 1 - (x - dur * 1.6) / 0.1)
-        return {b: tuple(e * a for a in (list(v) + [0] * 6)[:6]) for b, v in amps.items()}
-    return f
-
-
-def hitch(c, w, a):
-    """A time warp with a stall: around c (fraction of the clip) the motion catches and slips back by a, then goes on. 0 and 1
-    stay fixed, so the seams do not move."""
-    def g(u):
-        if abs(u - c) >= w:
-            return u
-        return u - a * math.sin(math.pi * (u - c + w) / (2 * w)) ** 2
-    return g
-
-
 OPEN = 75.0                   # the chest doors' open angle (degrees about their hinges)
 
 
 def chest_open(x, flutter=0.0):
     a = OPEN * x + flutter
     return V({"right_chest_plate": (0, a, 0), "left_chest_plate": (0, -a, 0)})
-
-
-def tremble(t, amp, freq=31.0, bones=("torso", "right_arm", "left_arm", "head"), loop=None):
-    """A shaking strain layer (charging, holding a heavy weight, rage): different phase per bone. loop = a loop's length: the
-    frequencies are rounded to whole cycles per loop so it closes."""
-    q = (lambda f: 2 * math.pi * max(1, round(f * loop / (2 * math.pi))) / loop) if loop else (lambda f: f)
-    f1, f2, f3 = q(freq), q(freq * 1.3), q(freq * 0.7)
-    out = {}
-    for k, b in enumerate(bones):
-        out[b] = (amp * math.sin(t * f1 + 1.7 * k), amp * 0.6 * math.sin(t * f2 + k), amp * 0.5 * math.sin(t * f3 + 2 * k), 0, 0, 0)
-    return out
-
-
-def layered(tr, *layers):
-    def f(t):
-        p = tr(t)
-        for ly in layers:
-            p = addp(p, ly(t))
-        return p
-    return f
-
-
-def env(a, b, c, d):
-    """0 before a, rising to 1 at b, 1 until c, falling to 0 at d."""
-    return lambda t: ss(a, b, t) * (1 - ss(c, d, t))
 
 
 def shake(amp, a, b, c, d, freq=31.0, bones=("torso", "right_arm", "left_arm", "head")):

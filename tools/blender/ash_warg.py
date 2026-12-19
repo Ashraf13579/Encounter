@@ -90,10 +90,15 @@ def build_model():
         (c if z < 0 else b).box("cinder", (0, (38.6 if z < 0 else 36.6) + 0.2 * (k % 2), z), (2, 1, 3))
     # ---- the ruff: a mane of shaggy fur round the neck and shoulders, cinders glowing in it
     n.box("fur", (0, 33, -17), (12, 12, 10))
-    n.box("fur", (0, 32, -13), (17, 17, 6))                                     # ruff
+    n.box("fur", (0, 32, -13), (15, 15, 6))                                     # ruff core
     n.box("saddle", (0, 41, -14), (11, 3, 8))
     for sx in (-1, 1):
-        n.box("fur", (sx * 8.5, 29, -13), (2, 9, 5), tone=0.06)
+        # shaggy tiers instead of one slab: tufts hang from the core and flare out and down at different angles, so the ruff's
+        # outline breaks up from the front (C131; it read as a box)
+        for (x, y, z), size, ang in (((8, 35, -13), (3, 6, 5), 22), ((8.5, 29.5, -13.5), (3, 7, 5), 12), ((7.5, 25, -14), (3, 5, 4), 30)):
+            n.box("fur", (sx * x, y, z), size, rotation=(0, 0, -sx * ang), pivot=(sx * (x - 1.5), y + size[1] / 2, z),
+                  tone=0.06 if size[1] == 7 else 0.0)
+        n.box("fur", (sx * 4.5, 40, -12), (4, 3, 5), rotation=(0, 0, -sx * 18), pivot=(sx * 2.5, 39.5, -12), tone=0.05)
         n.box("cinder", (sx * 8.7, 33, -12), (1, 3, 2))
         n.box("cinder", (sx * 7.6, 37.5, -15), (1, 2, 2))
     n.box("pale", (0, 26, -15), (9, 5, 6))                                      # throat ruff, pale
@@ -313,14 +318,21 @@ def howl_acts(rig, P, wind=WIND["howl"], rel=2.2):
 
     sky = V({"body": (-4, 0, 0, 0, 1, 0), "chest": (-8, 0, 0, 0, 2, 0.5), "neck": (-40, 0, 0, 0, 1, 0), "head": (-30, 0, 0), "jaw": (28, 0, 0),
              "right_ear": (35, 0, -15), "left_ear": (35, 0, 15)})
-    rb = track([(0, breath, "io"), (0.18, sky, "out"), (1.55, sky, "lin"),
+    # the throw-back is led by the neck and the head follows it (overlap: it overshoots to the sky, then settles); through the
+    # howl the neck keeps rising (the howl swells) and sways slowly (C131: the head was locked still for 1.4 s and read stiff)
+    lead = addp(breath, V({"neck": (-14, 0, 0), "chest": (-2, 0, 0)}))
+    whip = addp(sky, V({"head": (-8, 0, 0), "neck": (3, 0, 0)}))
+    swell = addp(sky, V({"neck": (-7, 0, 0), "head": (-5, 0, 0), "chest": (-2, 0, 0, 0, 0.5, 0), "jaw": (4, 0, 0)}))
+    rb = track([(0, breath, "io"), (0.1, lead, "lin"), (0.22, whip, "out"), (0.4, sky, "io"), (1.45, swell, "io"), (1.55, swell, "lin"),
                 (1.85, V({"chest": (2, 0, 0, 0, -0.5, 0), "neck": (6, 0, 0), "head": (8, 0, 0), "jaw": (2, 0, 0)}), "io"),
                 (rel, V({}), "io")])
 
     def rbody(t):
         hold = ss(0.15, 0.3, t) * (1 - ss(1.4, 1.6, t))
         q = hold * (0.8 + 0.2 * math.sin(t * 3.0))
-        p = addp(rb(t), V({"head": (1.6 * q * math.sin(t * 31), 1.2 * q * math.sin(t * 23), 0),
+        sway = ss(0.35, 0.6, t) * (1 - ss(1.4, 1.65, t))
+        p = addp(rb(t), V({"neck": (0, 6 * sway * math.sin(t * 2.4), 3 * sway * math.sin(t * 1.9)),
+                           "head": (1.6 * q * math.sin(t * 31), 1.2 * q * math.sin(t * 23) - 3 * sway * math.sin(t * 2.4 - 0.5), 0),
                             "jaw": (3 * q * math.sin(t * 17), 0, 0),
                             "chest": (0, 0, 0, 0, -0.6 * hold * (t / 1.6), 0)}))             # the chest empties as it howls
         return addp(p, V(tail(P, x=-4 + 2 * hold, y=4 * hold * math.sin(t * 4))))
