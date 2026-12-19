@@ -13,7 +13,7 @@ captioned MP4 plus a contact sheet (C75). Output kept in `docs/models/hollow_kin
    `datapacks/reel`. Its tick function makes the player a spectator, spawns the King at (2000.5, -60, 2000.5), sets his movement
    speed to 0 and pins him (his random-stroll goal would walk him out of frame; NoAI stops the server from sending his base loop,
    so he freezes), and holds the camera at a three-quarter front view.
-4. One client at a time: check that no java process with `encounter.shots` or `encounter.mp` runs (this client's command line
+4. One client at a time: check that no java process whose command line contains `Desktop\Encounter` or `Desktop/Encounter` runs (this client's command line
    carries `-Dencounter.shots_reel_model_session=true` so others' checks can see it), then
    `./gradlew runClient -I tools/blender/ingame_reel/reel.init.gradle` (quick-play into the world, 1280x720).
 5. After "reel camera ready" in the log, bring the window to the front (a covered window captures black) and record:
