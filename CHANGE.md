@@ -806,6 +806,26 @@ Format of an entry:
   - Real client, each run under the lock: wyrm 16/16, behemoth 17/17. The king lab failed 2 of 29 once (cleave and lunge missed:
     after the free duel he stood farther off). On main with these changes it then passed 29/29.
 
+### C165 (2026-12-19) Vaelith: a membrane-edge gradient and throat veins
+- **Membranes (`web` painter in `tools/blender/storm_wyrm.py`):** the up and down faces of every strip run from darker at the bone
+  to lighter at the trailing edge, so the wing reads thin at its edge.
+  - GeckoLib's box UV puts the up face's first row at low z and flips the down face. Strips run from the bone toward +z, so the
+    edge is the last row up and the first row down.
+  - Checked in the texture and from below in the real client (`docs/models/storm_wyrm/storm_wyrm_from_below_c165.png`). The
+    effect is subtle.
+- **Throat veins:** a glowing vein line on the down face of the widest cube of neck, neck_2, neck_3 and the jaw. It is faint from
+  the ground at fight distance; it shows up close and at night.
+- Texture and glow mask reshipped; geometry and clips are unchanged; all gates pass. The finger bones stay as they are: they
+  already read dark against the C160 membranes.
+
+### C166 (2026-12-19) A land ability waiting for the landing keeps its target
+- **Bug:** a land ability chosen in the air (C158) began on touchdown only if `boss.getTarget()` was set at that tick. Otherwise it
+  was dropped and the flyer took off again. Lab `wyrm` caught it once ("on the ground for the gust" got a take-off instead),
+  most likely the target goal letting go for a tick.
+- **Fix (`BossFight`):** the target is kept with the waiting ability. On touchdown, if the boss has no live target, the kept one
+  is restored when it is alive and in the same level.
+- **Checks:** 161 JUnit and 88/88 GameTests pass; lab `wyrm` 16/16 in the real client, the gust starting on the ground.
+
 ## 2026-12-19 (0.5, the Hollow King: the fight session, C80 to C89; decisions D75 to D79 in `docs/VERSION_0.5.md`)
 
 ### C80 (2026-12-19) Ability library for the King: `cleave`, combos (`then`), `on_reset`, beam `at_target`, shockwave timing ring
@@ -1542,8 +1562,7 @@ Format of an entry:
 10. Hollow King (C80 to C94): (a) `on_death` (C91), (b) the teleport's landing mark (C92), (c) warnings on top of rubble (C93) and
     (e) instant engagement (C94) are done. Open: (d) his real music (D65; the coordinator wires it). (f) Not tested: a dedicated
     server, 3+ players, the hall rotated by `/encounter arena`.
-12. Vaelith (0.7, C150 to C163): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); throat veins and a
-    membrane-edge gradient (not needed after C160, judge again); paste `docs/TEMPLATES_WINGED.md` into TEMPLATES.md; the flaky
+12. Vaelith (0.7, C150 to C166): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); paste `docs/TEMPLATES_WINGED.md` into TEMPLATES.md; the flaky
     `theTeleportLandsOnItsMark` (C161: 0.28 blocks off once in four runs; the boss likely moves after landing, so check the mark at
     the landing tick, fixed in C96); the 264-degree dive_release rotation warning; a gate for the
     ground-penetration check of C157 (now a scratch script); a perch arena (a high perch she lands on, not flat ground); two real

@@ -79,6 +79,11 @@ def web(w, h, face, rng):
     i, j = grid(w, h)
     idx = 2.0 + 0.45 * soft(w, h, rng, 6) - 0.5 * (j / max(h - 1, 1) if face in K.SIDE else 0)
     idx = idx + 0.35 * ((i % 7) == 3)
+    if face in ("up", "down"):
+        # C165: thin toward the trailing edge. Each strip runs from its bone (low z) to the edge (high z); GeckoLib's box UV puts the
+        # up face's first row at low z and flips the down face, so the edge is the last row up and the first row down.
+        e = j / max(h - 1, 1)
+        idx = idx - 0.35 + 0.8 * (e if face == "up" else 1 - e)
     return idx if face in ("up", "down", "north", "south") else idx - 0.6
 
 
@@ -264,6 +269,22 @@ def paint_veins(M):
                     c.paint = {"up": [veins(3000 + 31 * i + len(name), 1)], "down": [veins(4000 + 31 * i, 1)]}
 
 
+THROAT_BONES = ("neck", "neck_2", "neck_3", "jaw")
+
+
+def throat_veins(M):
+    """C165: a glowing vein down the throat (the underside of each neck bone and the jaw), so the breath's charge has a path to
+    show and the neck reads from below at night. One line on the down face of the widest cube of each bone."""
+    for k, name in enumerate(THROAT_BONES):
+        cubes = [c for c in M.bones[name].cubes if c.size[0] >= 4 and c.size[2] >= 6]
+        if not cubes:
+            continue
+        c = max(cubes, key=lambda c: c.size[0] * c.size[2])
+        paint = dict(c.paint or {})
+        paint["down"] = list(paint.get("down", [])) + [veins(5000 + 37 * k, 1)]
+        c.paint = paint
+
+
 BODY_CHAIN = ("head", "jaw", "neck", "neck_2", "neck_3", "chest", "body", "tail", "tail_2", "tail_3", "tail_4", "tail_5", "tail_6",
               "right_thigh", "left_thigh", "right_shin", "left_shin", "right_leg", "left_leg")
 
@@ -306,6 +327,7 @@ def build_model():
     paint_veins(M)
     light_undersides(M)
     storm_spines(M)
+    throat_veins(M)
     return M
 
 

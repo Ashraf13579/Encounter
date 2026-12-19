@@ -35,6 +35,8 @@ public final class BossFight {
     private int chainNext;
     /** An ability with {@code land} chosen in the air waits here while the flyer lands, then starts on the ground (C158). */
     private AbilityDef afterLanding;
+    /** Who it was chosen against: the target goal may drop the boss's target for a tick while it lands (C166). */
+    private LivingEntity afterLandingTarget;
 
     private double dashDamage, dashSpeed;
     private Vec3 dashDir = Vec3.ZERO;
@@ -178,6 +180,7 @@ public final class BossFight {
         }
         if (afterLanding != null) boss.flight().abilityDone(0);
         afterLanding = null;
+        afterLandingTarget = null;
         clearAbility();
         chain = List.of();   // a cut ability ends its combo too
         chainNext = 0;
@@ -214,10 +217,15 @@ public final class BossFight {
         }
         if (boss.flight().busy()) return;   // D96: nothing starts while a flyer takes off, lands or dives
         if (afterLanding != null) {
-            LivingEntity t = boss.getTarget();
             if (boss.flight().flying()) return;   // the landing has not begun yet (the flight starts it on its next tick)
+            LivingEntity t = boss.getTarget();
+            if ((t == null || !t.isAlive()) && afterLandingTarget != null && afterLandingTarget.isAlive() && afterLandingTarget.level() == level) {
+                t = afterLandingTarget;
+                boss.setTarget(t);
+            }
             AbilityDef a = afterLanding;
             afterLanding = null;
+            afterLandingTarget = null;
             if (t != null && t.isAlive()) begin(a, t, level);
             else boss.flight().abilityDone(0);
             return;
@@ -260,6 +268,7 @@ public final class BossFight {
             // land clip, the hover hold fought the descent, and the ability went off before (or as) it touched down (C158)
             boss.flight().landForAbility();
             afterLanding = chosen;
+            afterLandingTarget = target;
             if (!engaged) engage();
             return;
         }
