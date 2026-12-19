@@ -38,6 +38,7 @@ public final class SkyAbilities {
 
     static final int DIVE_TICKS = 8;
     static final double BOLT_RADIUS = 2.5;
+    static final int MAX_MARKS = 24;
 
     // ---------------------------------------------------------------- dive
     static void diveTelegraph(AbilityContext c, int ticksLeft) {
@@ -184,8 +185,10 @@ public final class SkyAbilities {
         BossEntity b = c.boss();
         double r = c.def().radius();
         List<LivingEntity> in = AbilityType.victims(c, new AABB(b.position(), b.position()).inflate(r, r, r));
-        int max = Math.max(1, c.def().count());
-        for (LivingEntity e : in) if (c.spots().size() < max) c.spots().add(ground(c, e.position()));
+        // one under every victim in range (at most MAX_MARKS), then count - 1 more scattered around them, as documented (C161: it
+        // capped all marks at count, so with count 1 an arbitrary first victim was the only one marked)
+        for (LivingEntity e : in) if (c.spots().size() < MAX_MARKS) c.spots().add(ground(c, e.position()));
+        int max = Math.min(MAX_MARKS, c.spots().size() + Math.max(0, c.def().count() - 1));
         int guard = 0;
         while (!in.isEmpty() && c.spots().size() < max && guard++ < 64) {
             LivingEntity e = in.get(b.getRandom().nextInt(in.size()));

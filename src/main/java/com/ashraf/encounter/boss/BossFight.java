@@ -323,19 +323,37 @@ public final class BossFight {
         }
     }
 
+    /**
+     * Runs a boss file's command list as the boss (@s), positioned at its home (~ is the arena it guards, wherever it fell), permission 2,
+     * no chat output: on_reset, on_death (D91). {@code execute at @s run ...} reaches where the boss itself is.
+     */
+    static void runCommands(BossEntity boss, java.util.List<String> commands) {
+        if (commands.isEmpty() || !(boss.level() instanceof ServerLevel sl)) return;
+        var source = boss.createCommandSourceStack().withPosition(Vec3.atBottomCenterOf(boss.home())).withPermission(2).withSuppressedOutput();
+        for (String cmd : commands) if (!cmd.isBlank()) sl.getServer().getCommands().performPrefixedCommand(source, cmd);
+    }
+
     // ---- losing a fight ----
+
+    /** Who a boss may pick as its first target: vanilla's combat rules (no creative or invisible-at-range players, peaceful, allies). */
+    private static final net.minecraft.world.entity.ai.targeting.TargetingConditions ENGAGE = net.minecraft.world.entity.ai.targeting.TargetingConditions.forCombat();
 
     private void tickReset(BossDefinition d, ServerLevel level) {
         ResetDef r = d.reset();
         Vec3 home = Vec3.atBottomCenterOf(boss.home());
         double rad = r.radius();
         boolean anyone = false;
+        ServerPlayer seen = null;
         for (ServerPlayer p : level.players()) {
             if (p.isAlive() && !p.isSpectator() && p.position().distanceToSqr(home) <= rad * rad) {
                 anyone = true;
-                break;
+                // D94: before a fight, the nearest player he can see inside his arena is his target at once (vanilla's target goal
+                // looks at random intervals, which left a player standing in the hall for up to several seconds)
+                if (!engaged && boss.getTarget() == null && ENGAGE.test(boss, p) && boss.getSensing().hasLineOfSight(p)
+                        && (seen == null || boss.distanceToSqr(p) < boss.distanceToSqr(seen))) seen = p;
             }
         }
+        if (seen != null) boss.setTarget(seen);
         if (boss.getTarget() != null && anyone && !engaged) engage();
         if (!engaged) return;
         idleTicks = anyone ? 0 : idleTicks + 1;
@@ -370,10 +388,7 @@ public final class BossFight {
         Vec3 home = Vec3.atBottomCenterOf(boss.home());
         boss.teleportTo(home.x, home.y, home.z);
         boss.setDeltaMovement(Vec3.ZERO);
-        if (!d.onReset().isEmpty() && level.getServer() != null) {   // D77: after the boss is home (braziers out, boosts removed)
-            var source = boss.createCommandSourceStack().withPermission(2).withSuppressedOutput();
-            for (String cmd : d.onReset()) if (!cmd.isBlank()) level.getServer().getCommands().performPrefixedCommand(source, cmd);
-        }
+        runCommands(boss, d.onReset());   // D77: after the boss is home (braziers out, boosts removed)
         AABB area = new AABB(home, home).inflate(r.radius() * 1.5, 32, r.radius() * 1.5);
         for (Mob m : level.getEntitiesOfClass(Mob.class, area, e -> Allies.isMinionOf(boss, e))) m.discard();
         NeoForge.EVENT_BUS.post(new BossFightEvent.Wiped(boss));

@@ -135,6 +135,7 @@
       }
     },
     "on_reset": { "type": "array", "items": { "type": "string" }, "description": "0.5: commands (no leading slash) run as the boss at its home after a lost fight has put it back: undo what on_enter did (put out braziers, remove a speed boost)." },
+    "on_death": { "type": "array", "items": { "type": "string" }, "description": "0.5: commands (no leading slash) run as the boss, positioned at its home, the moment it dies: tidy the arena after a win (put out braziers). Use execute at @s for where it fell." },
     "phases": {
       "type": "array",
       "minItems": 1,

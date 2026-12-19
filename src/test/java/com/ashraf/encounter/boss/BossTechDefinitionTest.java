@@ -64,6 +64,7 @@ class BossTechDefinitionTest {
         assertFalse(d.body().set());
         assertFalse(d.movement().flies());
         assertTrue(d.movement().wander(), "a boss strolls about unless told not to");
+        assertTrue(d.onDeath().isEmpty(), "no on_death commands unless written");
         assertFalse(d.climb().any());
         assertFalse(d.usesBones());
         assertEquals("", d.parts().get(0).bone());

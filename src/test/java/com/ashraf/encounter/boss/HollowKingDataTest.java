@@ -117,6 +117,7 @@ class HollowKingDataTest {
         // the plain swing has no warning, so it is the weakest hit (12 landed six times in eight seconds in the real client, C84)
         assertTrue(d.attackDamage() <= 8, "melee " + d.attackDamage());
         assertFalse(d.movement().wander(), "he waits on his throne until someone walks in");
+        assertTrue(d.onDeath().stream().anyMatch(c -> c.contains("lit=false")), "his braziers go out after a kill");
     }
 
     @Test void braziersLightOnEnterAndGoOutOnResetInsideTheFillLimit() throws IOException {
