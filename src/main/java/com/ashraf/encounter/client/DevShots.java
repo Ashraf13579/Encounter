@@ -140,6 +140,7 @@ final class DevShots {
         if (SCENES.equals("all") || SCENES.equals("king")) t = DevKingLab.run(mc, t);   // 0.5: the Hollow King in his throne hall
         if (SCENES.equals("behemoth")) t = DevBehemothLab.run(mc, t);   // 0.6: the Ironhide Behemoth fight, made to be recorded (not in all)
         if (SCENES.equals("wyrm")) t = DevWyrmLab.run(mc, t);   // 0.7: Vaelith's fight run, filmed for the fight video (not in all)
+        if (SCENES.equals("showcase")) t = DevShowcase.run(mc, t);   // 0.7: the five-boss showcase video (not in all)
         at(t + 10, () -> {
             Encounter.LOG.info("[Shots] done, quitting");
             mc.stop();
