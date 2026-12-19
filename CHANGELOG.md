@@ -62,3 +62,5 @@
 - The King's teleport now marks where he will land (blue fire and a sound behind you) for its whole warning.
 - Warning rings and arcs are drawn on top of rubble and steps, so the hall no longer hides them.
 - A boss takes the player it sees in its arena as its target at once: walking into the hall starts the fight that moment.
+- `/encounter errors` now also lists boss music files with problems.
+- A boss's climbing grips can be grabbed from 2.5 blocks by default (was 2), as on every boss so far.

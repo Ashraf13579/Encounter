@@ -119,7 +119,7 @@ windup lasts exactly the telegraph. `walk_speed` = blocks per second the walk cl
 
 ## Climbing (0.4)
 ```json
-"climb": { "stamina": 100, "drain": 10, "shake_drain": 4, "regen": 25, "min_grab": 20, "reach": 2.0, "hop": 4.0, "hang": 1.5, "safe_fall": false,
+"climb": { "stamina": 100, "drain": 10, "shake_drain": 4, "regen": 25, "min_grab": 20, "reach": 2.5, "hop": 4.0, "hang": 1.5, "safe_fall": false,
   "points": [ { "id": "back_low", "bone": "torso", "offset": [0, 0.35, -0.65] } ] }
 ```
 Up to 16 `points` (grips), each on a bone (or the boss's feet without `bone`), `offset` like a bone part's. Players see grips as small sparks.

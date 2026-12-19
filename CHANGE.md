@@ -1220,6 +1220,20 @@ Format of an entry:
   about 4 blocks away, asserted), and the test records the position on the tick he jumps (more than a block in one tick).
 - **Verified:** 5 GameTest runs in a row, all 87 pass.
 
+### C97 (2026-12-19) `/encounter errors` lists boss music problems too (open item 8)
+- **Files:** `command/EncounterCommands.java`, `music/BossMusic.java` (javadoc), `gametest/MusicGameTests.java`, `docs/MUSIC.md`.
+- **What:** `/encounter errors` now lists boss music files that failed to load or name a missing boss or phase, beside the boss, faction
+  and party files, and counts them. `/encounter music errors` stays as the music-only list (D57 left the merge for later).
+- **Verified:** GameTest `encounterErrorsListsMusicProblemsToo`: a music file for a boss that does not exist raises the
+  `/encounter errors` count by one; `/encounter music errors` still reports it.
+
+### C98 (2026-12-19) Default grip reach 2.5 (D104)
+- **Files:** `boss/climb/ClimbDef.java` (codec default and `NONE`), `docs/boss.schema.json`, `docs/BOSS_JSON.md` (example), D104 in
+  `docs/VERSION_0.5.md`.
+- **What and why:** every shipped boss sets `reach` (2.5 for the King, the Behemoth and the knight; 3.0 for Vaelith), so the 2.0 default
+  was the one value nobody used. 2.5 makes a new man-sized boss climb as the shipped ones do. No shipped boss changes.
+- **Verified (C96 to C98):** 161 JUnit, 0 failures; all 88 GameTests pass.
+
 ### C100 (2026-12-19) 0.6 started: the Ironhide Behemoth, on branch `v0.6-beast` (worktree `Encounter-wt/beast`)
 - **Files:** `docs/VERSION_0.6.md` (D80 to D85), `docs/ANIMATION_QUALITY.md` (copied from the main checkout, where it was uncommitted).
 - **What:** the quadruped flagship asked by Ashraf through the coordinator: a siege beast with a ruined watchtower on its back, and
@@ -1507,8 +1521,8 @@ Format of an entry:
    three-quarter view; its cinders have not been checked at night in game. Templates: the winged section of
    `docs/TEMPLATES.md` waits for the dragon session; the biped has no shared clip builders (the King follows the contract
    with its own code).
-8. Boss music (C60 to C64, `docs/MUSIC.md`): merge `/encounter music errors` into `/encounter errors` (one line in `EncounterCommands`);
-   dedicated server and two real players; the flagship's own tracks (0.5).
+8. Boss music (C60 to C64, `docs/MUSIC.md`): `/encounter errors` lists music problems since C97. Open: a dedicated server and two real
+   players; the flagship's own tracks (0.5).
 10. Hollow King (C80 to C94): (a) `on_death` (C91), (b) the teleport's landing mark (C92), (c) warnings on top of rubble (C93) and
     (e) instant engagement (C94) are done. Open: (d) his real music (D65; the coordinator wires it). (f) Not tested: a dedicated
     server, 3+ players, the hall rotated by `/encounter arena`.

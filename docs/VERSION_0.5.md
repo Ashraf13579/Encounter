@@ -141,4 +141,9 @@ costs money on the music tools; the rule is to quote the cost to Ashraf first. U
   is its target the same tick (vanilla's rules for who may be targeted: no creative or spectator players). Vanilla's target goal looks
   at random intervals and engaged a player standing in the hall 10 or more ticks later, sometimes seconds. Through a wall it still
   waits.
+- **D104. The default grip `reach` is 2.5 (was 2.0).** Every boss shipped so far sets it: the King, the Behemoth and the test knight 2.5,
+  Vaelith 3.0. 2.0 was the one value nobody used: from the ground it misses a grip at the hip of a 5-high boss once the boss turns. 2.5
+  is the value the human-sized bosses were each tuned to, so a new boss climbs as they do without setting it; a winged or larger boss
+  whose grips stand further apart raises it as Vaelith does. Not higher: at 3.0 and more a player can grab grips through the body's far
+  side on a small boss.
 
