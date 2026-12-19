@@ -194,9 +194,10 @@ final class DevBossTechLab {
         JsonElement json = BossDefinition.CODEC.encodeStart(JsonOps.INSTANCE, d).getOrThrow();
         for (JsonElement ph : json.getAsJsonObject().getAsJsonArray("phases")) {
             ((JsonObject) ph).addProperty("ability_delay", 6000);
-            // a phase change restarts abilities after its short pause whatever the delay, so the knight's own choice is a harmless one
+            // a phase change restarts abilities after its short pause whatever the delay, so the boss's own choice is a harmless one:
+            // an empty command, which shows nothing (C137: a heal of 0 did, its telegraph's heart particles above every boss on film)
             com.google.gson.JsonArray only = new com.google.gson.JsonArray();
-            only.add(com.google.gson.JsonParser.parseString("{\"type\":\"heal\",\"amount\":0,\"telegraph\":5,\"cooldown\":6000}"));
+            only.add(com.google.gson.JsonParser.parseString("{\"type\":\"command\",\"command\":\"\",\"telegraph\":5,\"cooldown\":6000}"));
             ((JsonObject) ph).add("abilities", only);
         }
         return BossDefinition.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
