@@ -1,0 +1,137 @@
+{
+  "name": "Vaelith, the Storm Wyrm",
+  "health": 1600,
+  "armor": 8,
+  "speed": 0.14,
+  "attack_damage": 12,
+  "follow_range": 56,
+  "body_hittable": false,
+  "model": { "type": "geckolib", "id": "encounter:storm_wyrm", "scale": 1.0 },
+  "body": { "width": 3.2, "height": 3.6 },
+  "animations": { "walk_speed": 0.59 },
+  "movement": {
+    "mode": "fly", "fly_height": 7, "fly_speed": 0.6, "fly_distance": 9, "land_ticks": 150,
+    "takeoff_ticks": 40, "landing_ticks": 32, "takeoff_blast": 7, "perch": true
+  },
+  "bar": { "color": "blue", "style": "notched_20" },
+  "scaling": { "health_per_player": 0.5, "damage_per_player": 0.1, "max_players": 6 },
+  "reset": { "radius": 48, "grace_ticks": 240, "heal": true },
+  "loot": {
+    "mode": "per_player",
+    "xp": 900,
+    "entries": [
+      { "item": "minecraft:diamond", "min": 2, "max": 4, "chance": 1.0 },
+      { "item": "minecraft:phantom_membrane", "min": 4, "max": 8, "chance": 1.0 },
+      { "item": "minecraft:prismarine_crystals", "min": 4, "max": 10, "chance": 1.0 },
+      { "item": "minecraft:trident", "min": 1, "max": 1, "chance": 0.25 },
+      { "item": "minecraft:heart_of_the_sea", "min": 1, "max": 1, "chance": 0.1 }
+    ]
+  },
+  "parts": [
+    { "id": "head", "bone": "head", "size": [1.3, 1.0], "offset": [0, 0.05, 0.55], "multiplier": 1.5 },
+    { "id": "crest", "bone": "head", "size": [0.9, 0.5], "offset": [0, 0.6, 0.1], "multiplier": 2.5, "climb_only": true,
+      "hp": 80, "broken_multiplier": 3.0, "on_break_message": "Vaelith's crest cracks! The storm in its skull flickers." },
+    { "id": "neck", "bone": "neck_2", "size": [1.0, 1.0], "offset": [0, 0, 0.55], "multiplier": 1.0 },
+    { "id": "chest", "bone": "chest", "size": [2.0, 1.8], "offset": [0, 0.1, 0.9], "multiplier": 1.0 },
+    { "id": "core", "bone": "core", "size": [0.8, 0.8], "offset": [0, 0, 0.2], "multiplier": 3.0,
+      "exposed_in": ["@grounded"], "closed_multiplier": 0.2 },
+    { "id": "body", "bone": "body", "size": [1.8, 1.6], "offset": [0, 0.2, 0], "multiplier": 1.0 },
+    { "id": "tail", "bone": "tail_2", "size": [1.0, 0.9], "offset": [0, 0, -0.6], "multiplier": 0.8 },
+    { "id": "tail_tip", "bone": "tail_5", "size": [0.8, 0.7], "offset": [0, 0, -0.5], "multiplier": 0.6 },
+    { "id": "right_wing", "bone": "right_wing_fore", "size": [1.6, 0.7], "offset": [-1.6, 0, -0.6], "multiplier": 1.2,
+      "exposed_in": ["tempest", "storm"], "closed_multiplier": 0.3, "hp": 140, "broken_multiplier": 1.5, "break_slow": 0.1,
+      "on_break_message": "Vaelith's right wing tears! It crashes to the ground!" },
+    { "id": "left_wing", "bone": "left_wing_fore", "size": [1.6, 0.7], "offset": [1.6, 0, -0.6], "multiplier": 1.2,
+      "exposed_in": ["tempest", "storm"], "closed_multiplier": 0.3, "hp": 140, "broken_multiplier": 1.5, "break_slow": 0.1,
+      "on_break_message": "Vaelith's left wing tears! It crashes to the ground!" },
+    { "id": "right_leg", "bone": "right_shin", "size": [0.7, 1.0], "offset": [0, -0.4, 0], "multiplier": 0.9 },
+    { "id": "left_leg", "bone": "left_shin", "size": [0.7, 1.0], "offset": [0, -0.4, 0], "multiplier": 0.9 }
+  ],
+  "climb": {
+    "stamina": 100, "drain": 8, "shake_drain": 4, "regen": 25, "min_grab": 20, "reach": 2.5, "hop": 4.0, "safe_fall": false,
+    "points": [
+      { "id": "back_low", "bone": "body", "offset": [0, 0.9, 0] },
+      { "id": "back_high", "bone": "chest", "offset": [0, 0.95, 0.5] },
+      { "id": "right_shoulder", "bone": "right_wing", "offset": [-0.3, 0.3, 0] },
+      { "id": "left_shoulder", "bone": "left_wing", "offset": [0.3, 0.3, 0] },
+      { "id": "neck_base", "bone": "neck", "offset": [0, 0.6, 0.4] },
+      { "id": "neck_high", "bone": "neck_3", "offset": [0, 0.5, 0.3] }
+    ]
+  },
+  "phases": [
+    {
+      "id": "skyborne",
+      "hp_below": 100,
+      "ability_delay": 40,
+      "abilities": [
+        { "type": "beam", "when": "air", "animation": "breath", "at_target": true, "radius": 26, "telegraph": 30, "damage": 7, "weight": 20, "cooldown": 60,
+          "then": [
+            { "type": "beam", "at_target": true, "radius": 26, "telegraph": 4, "damage": 4 },
+            { "type": "beam", "at_target": true, "radius": 26, "telegraph": 4, "damage": 4 },
+            { "type": "beam", "at_target": true, "radius": 26, "telegraph": 4, "damage": 4 },
+            { "type": "beam", "at_target": true, "radius": 26, "telegraph": 4, "damage": 4 }
+          ] },
+        { "type": "dive", "when": "air", "animation": "dive", "at_target": true, "telegraph": 25, "duration": 8, "damage": 10, "weight": 14, "cooldown": 50 },
+        { "type": "dive", "when": "air", "animation": "crash", "land": true, "at_target": true, "telegraph": 30, "duration": 8,
+          "damage": 12, "radius": 5, "speed": 1.4, "weight": 16, "cooldown": 60 },
+        { "type": "gust", "when": "air", "animation": "gust", "radius": 9, "speed": 1.6, "damage": 2, "telegraph": 20, "weight": 8 },
+        { "type": "cleave", "when": "ground", "animation": "bite", "radius": 5, "angle": 70, "telegraph": 14, "damage": 11, "weight": 18, "cooldown": 30 },
+        { "type": "tail_strike", "when": "ground", "animation": "tail", "radius": 7, "angle": 150, "telegraph": 16, "damage": 9, "speed": 1.2, "weight": 14, "cooldown": 30 },
+        { "type": "gust", "when": "ground", "animation": "gust", "radius": 7, "speed": 1.4, "damage": 3, "telegraph": 20, "weight": 8, "cooldown": 40 }
+      ]
+    },
+    {
+      "id": "tempest",
+      "hp_below": 65,
+      "message": "Vaelith's wings crackle: tear them and it falls!",
+      "bar_color": "purple",
+      "enter_invulnerable": 48,
+      "ability_delay": 34,
+      "abilities": [
+        { "type": "beam", "when": "air", "animation": "breath", "at_target": true, "radius": 28, "telegraph": 28, "damage": 8, "weight": 18, "cooldown": 50,
+          "then": [
+            { "type": "beam", "at_target": true, "radius": 28, "telegraph": 4, "damage": 5 },
+            { "type": "beam", "at_target": true, "radius": 28, "telegraph": 4, "damage": 5 },
+            { "type": "beam", "at_target": true, "radius": 28, "telegraph": 4, "damage": 5 },
+            { "type": "beam", "at_target": true, "radius": 28, "telegraph": 4, "damage": 5 },
+            { "type": "beam", "at_target": true, "radius": 28, "telegraph": 4, "damage": 5 }
+          ] },
+        { "type": "dive", "when": "air", "animation": "dive", "at_target": true, "telegraph": 24, "duration": 8, "damage": 12, "weight": 14, "cooldown": 40 },
+        { "type": "dive", "when": "air", "animation": "crash", "land": true, "at_target": true, "telegraph": 28, "duration": 8,
+          "damage": 14, "radius": 6, "speed": 1.6, "weight": 18, "cooldown": 50 },
+        { "type": "gust", "when": "air", "animation": "gust", "radius": 10, "speed": 1.8, "damage": 3, "telegraph": 20, "weight": 8 },
+        { "type": "cleave", "when": "ground", "animation": "bite", "radius": 5, "angle": 70, "telegraph": 14, "damage": 13, "weight": 16, "cooldown": 26 },
+        { "type": "tail_strike", "when": "ground", "animation": "tail", "radius": 7.5, "angle": 160, "telegraph": 16, "damage": 11, "speed": 1.3, "weight": 14, "cooldown": 26 },
+        { "type": "shake_off", "when": "ground", "animation": "shake", "telegraph": 16, "damage": 6, "speed": 1.4, "amount": 0.45, "weight": 12, "cooldown": 40 },
+        { "type": "gust", "when": "ground", "animation": "gust", "radius": 7, "speed": 1.5, "damage": 4, "telegraph": 20, "weight": 6, "cooldown": 40 }
+      ]
+    },
+    {
+      "id": "storm",
+      "hp_below": 30,
+      "message": "The sky answers Vaelith: the storm breaks!",
+      "bar_color": "white",
+      "enter_invulnerable": 56,
+      "enter_animation": "phase_enter_storm",
+      "ability_delay": 28,
+      "abilities": [
+        { "type": "lightning", "animation": "roar", "radius": 30, "count": 6, "telegraph": 20, "damage": 9, "weight": 16, "cooldown": 50 },
+        { "type": "beam", "when": "air", "animation": "breath", "at_target": true, "radius": 30, "telegraph": 26, "damage": 9, "weight": 14, "cooldown": 50,
+          "then": [
+            { "type": "beam", "at_target": true, "radius": 30, "telegraph": 3, "damage": 5 },
+            { "type": "beam", "at_target": true, "radius": 30, "telegraph": 3, "damage": 5 },
+            { "type": "beam", "at_target": true, "radius": 30, "telegraph": 3, "damage": 5 },
+            { "type": "beam", "at_target": true, "radius": 30, "telegraph": 3, "damage": 5 },
+            { "type": "beam", "at_target": true, "radius": 30, "telegraph": 3, "damage": 5 },
+            { "type": "beam", "at_target": true, "radius": 30, "telegraph": 3, "damage": 5 }
+          ] },
+        { "type": "dive", "when": "air", "animation": "crash", "land": true, "at_target": true, "telegraph": 26, "duration": 8,
+          "damage": 15, "radius": 6.5, "speed": 1.7, "weight": 16, "cooldown": 40 },
+        { "type": "dive", "when": "air", "animation": "dive", "at_target": true, "telegraph": 22, "duration": 8, "damage": 13, "weight": 10, "cooldown": 30 },
+        { "type": "cleave", "when": "ground", "animation": "bite", "radius": 5.5, "angle": 80, "telegraph": 14, "damage": 14, "weight": 14, "cooldown": 22 },
+        { "type": "tail_strike", "when": "ground", "animation": "tail", "radius": 8, "angle": 170, "telegraph": 16, "damage": 12, "speed": 1.4, "weight": 12, "cooldown": 22 },
+        { "type": "shake_off", "when": "ground", "animation": "shake", "telegraph": 16, "damage": 8, "speed": 1.6, "amount": 0.5, "weight": 12, "cooldown": 36 }
+      ]
+    }
+  ]
+}

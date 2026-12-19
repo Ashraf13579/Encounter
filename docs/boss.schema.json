@@ -27,7 +27,7 @@
     "animations": {
       "type": "object", "additionalProperties": false,
       "description": "0.4: the boss's own GeckoLib clips (names of the Blender rig contract). A clip the model lacks is skipped.",
-      "properties": { "idle": { "type": "string", "default": "idle" }, "walk": { "type": "string", "default": "walk" }, "hit": { "type": "string", "default": "hit", "description": "Plays when the boss is hurt and nothing else plays." }, "death": { "type": "string", "default": "death", "description": "Plays (held on its last frame) before the body disappears." }, "phase_enter": { "type": "string", "default": "phase_enter", "description": "Plays when a later phase starts, unless the phase names enter_animation." }, "walk_speed": { "type": "number", "minimum": 0, "maximum": 64, "default": 0, "description": "Blocks per second the walk clip covers at normal speed (the Blender gates print it). The walk then plays at the boss's real ground speed. 0 = always normal speed." }, "death_ticks": { "type": "integer", "minimum": 0, "maximum": 600, "default": 0, "description": "How long the body stays after death. 0 = the death clip's length (from the server rig), else 20." }, "rig": { "type": "string", "default": "", "description": "Server copy of the model: data/<ns>/encounter/rig/<path>.geo.json and .animation.json. Empty = model.id. Needed for parts and climb points on bones." } }
+      "properties": { "idle": { "type": "string", "default": "idle" }, "walk": { "type": "string", "default": "walk" }, "hit": { "type": "string", "default": "hit", "description": "Plays when the boss is hurt and nothing else plays." }, "death": { "type": "string", "default": "death", "description": "Plays (held on its last frame) before the body disappears." }, "phase_enter": { "type": "string", "default": "phase_enter", "description": "Plays when a later phase starts, unless the phase names enter_animation." }, "walk_speed": { "type": "number", "minimum": 0, "maximum": 64, "default": 0, "description": "Blocks per second the walk clip covers at normal speed (the Blender gates print it). The walk then plays at the boss's real ground speed. 0 = always normal speed." }, "death_ticks": { "type": "integer", "minimum": 0, "maximum": 600, "default": 0, "description": "How long the body stays after death. 0 = the death clip's length (from the server rig), else 20." }, "rig": { "type": "string", "default": "", "description": "Server copy of the model: data/<ns>/encounter/rig/<path>.geo.json and .animation.json. Empty = model.id. Needed for parts and climb points on bones." }, "hover": { "type": "string", "default": "hover", "description": "0.7 (D94): a flyer's loop while it is still in the air." }, "fly": { "type": "string", "default": "fly", "description": "0.7: a flyer's loop while it moves in the air (above 2.5 blocks/s)." }, "takeoff": { "type": "string", "default": "takeoff", "description": "0.7: played for movement.takeoff_ticks when a flyer takes off." }, "land": { "type": "string", "default": "land", "description": "0.7: played for movement.landing_ticks when a flyer lands." } }
     },
     "movement": {
       "type": "object", "additionalProperties": false,
@@ -38,7 +38,11 @@
         "fly_speed": { "type": "number", "minimum": 0.05, "maximum": 4, "default": 0.5, "description": "About 12 x this many blocks per second at full speed." },
         "fly_distance": { "type": "number", "minimum": 0, "maximum": 64, "default": 5, "description": "How far back from the target it hovers." },
         "land_in": { "type": "array", "items": { "type": "string" }, "description": "Phase ids in which it walks instead (lands)." },
-        "land_ticks": { "type": "integer", "minimum": 0, "maximum": 6000, "default": 40, "description": "After an ability with land: true lands, it stays down this long." }
+        "land_ticks": { "type": "integer", "minimum": 0, "maximum": 6000, "default": 40, "description": "After an ability with land: true lands (or a crashing dive), it stays down this long." },
+        "takeoff_ticks": { "type": "integer", "minimum": 0, "maximum": 200, "default": 0, "description": "0.7 (D94): above 0, taking off is a move: it crouches on the ground for the first third (the takeoff clip), then launches. 0 = instant." },
+        "landing_ticks": { "type": "integer", "minimum": 0, "maximum": 200, "default": 0, "description": "0.7: above 0, landing is a move: it glides down to touch the ground a third of the way in (the land clip's impact), then absorbs it on the ground. 0 = instant." },
+        "takeoff_blast": { "type": "number", "minimum": 0, "maximum": 32, "default": 0, "description": "0.7: the launch's first wingbeat throws back everything within this many blocks (no damage)." },
+        "perch": { "type": "boolean", "default": false, "description": "0.7: rest on the ground until a fight starts (and after one is lost) instead of circling over home." }
       }
     },
     "climb": {
@@ -87,7 +91,7 @@
           "multiplier": { "type": "number", "minimum": 0, "maximum": 100, "default": 1, "description": "Above 1 is a weak point, below 1 is armour." },
           "hp": { "type": "number", "minimum": 0, "maximum": 1000000, "default": 0, "description": "Above 0: the part breaks after this much damage." },
           "broken_multiplier": { "type": "number", "minimum": 0, "maximum": 100, "default": 1 },
-          "exposed_in": { "type": "array", "items": { "type": "string" }, "description": "Phase ids where the part is open. Empty or missing: always open. Every id must be a real phase id." },
+          "exposed_in": { "type": "array", "items": { "type": "string" }, "description": "Phase ids where the part is open. Empty or missing: always open. Every id must be a real phase id, or (0.7, D98) @grounded / @airborne: open while a flyer stands / flies." },
           "closed_multiplier": { "type": "number", "minimum": 0, "maximum": 100, "default": 0.25, "description": "Used when the part is not exposed." },
           "on_break_command": { "type": "string", "description": "A command without a leading slash, run as the boss when the part breaks." },
           "on_break_message": { "type": "string" },
@@ -149,7 +153,8 @@
               "type": "object", "additionalProperties": false,
               "required": ["type"],
               "properties": {
-                "type": { "enum": ["aoe_circle", "cleave", "shockwave", "projectile", "beam", "pull", "dash", "leap", "teleport", "summon", "effect", "heal", "shield", "command", "shake_off"] },
+                "type": { "enum": ["aoe_circle", "cleave", "shockwave", "projectile", "beam", "pull", "dash", "leap", "teleport", "summon", "effect", "heal", "shield", "command", "shake_off", "dive", "gust", "tail_strike", "lightning"] },
+                "when": { "enum": ["any", "air", "ground"], "default": "any", "description": "0.7 (D96): air = only picked while a flyer is in the air; ground = only while it stands. A flyer starts nothing while it takes off, lands or dives." },
                 "cooldown": { "type": "integer", "minimum": 0, "maximum": 6000, "default": 60 },
                 "telegraph": { "type": "integer", "minimum": 0, "maximum": 200, "default": 12, "description": "Warning ticks before the effect lands." },
                 "weight": { "type": "integer", "minimum": 1, "maximum": 100, "default": 10, "description": "Chance of being picked relative to the others." },

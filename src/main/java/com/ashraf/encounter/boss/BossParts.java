@@ -77,7 +77,7 @@ final class BossParts {
             if (boss.level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.SMOKE, part.getX(), part.getY() + part.getBbHeight() / 2, part.getZ(), 4, 0.2, 0.2, 0.2, 0.01);
             return false;
         }
-        boolean open = pd.exposedIn().isEmpty() || pd.exposedIn().contains(boss.phaseId());
+        boolean open = open(pd);
         double mult = !open ? pd.closedMultiplier() : broken[part.slot] ? pd.brokenMultiplier() : pd.multiplier();
         if (open && pd.hp() > 0 && !broken[part.slot]) {
             partHp[part.slot] -= amount;
@@ -90,8 +90,21 @@ final class BossParts {
         return boss.doHurt(source, (float) (amount * mult));
     }
 
+    /**
+     * Open (takes its full multiplier and its hp): no {@code exposed_in}, or the current phase is listed, or (0.7, D98) the list has
+     * {@code @grounded} and the boss stands, or {@code @airborne} and it flies.
+     */
+    boolean open(PartDef pd) {
+        List<String> in = pd.exposedIn();
+        if (in.isEmpty() || in.contains(boss.phaseId())) return true;
+        boolean air = boss.flight().flying();
+        return air ? in.contains(PartDef.AIRBORNE) : in.contains(PartDef.GROUNDED);
+    }
+
     private void breakPart(int slot, PartDef pd) {
         broken[slot] = true;
+        BossDefinition def = boss.definition();
+        if (pd.breakSlow() > 0 && def != null && def.movement().flies()) boss.flight().ground(def.movement().landTicks());   // D98: a crippled wing brings it down
         if (!(boss.level() instanceof ServerLevel sl)) return;
         sl.sendParticles(ParticleTypes.EXPLOSION, parts[slot].getX(), parts[slot].getY() + parts[slot].getBbHeight() / 2, parts[slot].getZ(), 3, 0.3, 0.3, 0.3, 0);
         if (!pd.onBreakMessage().isBlank()) {

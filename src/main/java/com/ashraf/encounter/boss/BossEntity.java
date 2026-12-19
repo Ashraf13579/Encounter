@@ -201,6 +201,28 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     /** The synced action (both sides). */
     public AnimClock.Action action() { return AnimClock.decode(entityData.get(ACTION)); }
 
+    /** Server (D94): the synced base loops follow the flight: {@code hover|fly|0|<fly above>} in the air, idle and walk on the ground. */
+    void syncAirBase(boolean air) {
+        BossDefinition d = definition();
+        if (d == null) return;
+        AnimationsDef a = d.animations();
+        entityData.set(ANIM_BASE, air ? a.hover() + "|" + a.fly() + "|0|" + BossAnimator.AIR_MOVING : a.idle() + "|" + a.walk() + "|" + a.walkSpeed());
+    }
+
+    /**
+     * Where beams start (0.7): the centre of the part with the id {@code head} when the boss has one (its mouth follows the bone
+     * pose), else the eyes.
+     */
+    public net.minecraft.world.phys.Vec3 beamOrigin() {
+        BossDefinition d = definition();
+        if (d != null) {
+            BossPart[] ps = parts.array();
+            for (int i = 0; i < d.parts().size() && i < ps.length; i++)
+                if ("head".equals(d.parts().get(i).id())) return ps[i].position().add(0, ps[i].getBbHeight() / 2, 0);
+        }
+        return getEyePosition();
+    }
+
     /** Swaps between the ground and the flying move control (D47). */
     void useFlyingControl(boolean fly) { this.moveControl = fly ? flyMove : groundMove; }
 
@@ -406,8 +428,8 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         if (!(level() instanceof ServerLevel sl)) return;
         if (!wasAlive || !dead) return;   // another mod cancelled the death: no Defeated event, no respawn clock (review C25)
         climb.releaseAll();
+        animator.death();   // D40: the death clip plays before the body goes (tickDeath); in the air, its air version (D95)
         flight.dropDead();
-        animator.death();   // D40: the death clip plays before the body goes (tickDeath)
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new com.ashraf.encounter.core.events.BossFightEvent.Defeated(this, participants(sl)));
         if (spawnerId != null) BossSpawners.get(sl.getServer()).onBossGone(sl.getServer(), spawnerId);
     }

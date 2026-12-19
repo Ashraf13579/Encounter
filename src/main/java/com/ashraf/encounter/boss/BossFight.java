@@ -190,7 +190,7 @@ public final class BossFight {
             } else {
                 type.execute(context);
                 boss.animator().release(active);
-                if (active.land()) boss.flight().abilityDone(boss.definition() == null ? 40 : boss.definition().movement().landTicks());
+                if (active.land() && type != AbilityType.DIVE) boss.flight().abilityDone(boss.definition() == null ? 40 : boss.definition().movement().landTicks());
                 uses.merge(active, 1, Integer::sum);
                 abilityDelay = Math.max(active.cooldown(), phase.abilityDelay());
                 last = type;
@@ -202,6 +202,7 @@ public final class BossFight {
             }
             return;
         }
+        if (boss.flight().busy()) return;   // D96: nothing starts while a flyer takes off, lands or dives
         if (chainNext < chain.size()) {
             AbilityDef nextUp = chain.get(chainNext++);
             LivingEntity t = boss.getTarget();
@@ -236,13 +237,25 @@ public final class BossFight {
         context = new AbilityContext(boss, level, chosen, anchor, dir);
         telegraphLeft = chosen.telegraph();
         boss.animator().windup(chosen);   // D40: the windup lasts the telegraph
-        if (chosen.land()) boss.flight().landForAbility();
+        boolean dive = AbilityType.byName(chosen.type()) == AbilityType.DIVE;
+        if (chosen.land() && !dive) boss.flight().landForAbility();   // a crashing dive comes down by itself (D97)
+        if (boss.flight().flying()) boss.flight().hold(chosen.telegraph());   // hover in place while it warns
         if (!engaged) engage();
+    }
+
+    /** True when {@code when} (D96) lets this ability start now: {@code air} only while flying, {@code ground} only while standing. */
+    public boolean fitsFlight(AbilityDef a) {
+        boolean air = boss.flight().flying();
+        return switch (a.when()) {
+            case AbilityDef.AIR -> air;
+            case AbilityDef.GROUND -> !air;
+            default -> true;
+        };
     }
 
     /** Weighted pick that never repeats the same ability type twice in a row when there is a choice. */
     private AbilityDef pick(List<AbilityDef> list) {
-        List<AbilityDef> usable = list.stream().filter(a -> !exhausted(a)).toList();
+        List<AbilityDef> usable = list.stream().filter(a -> !exhausted(a) && fitsFlight(a)).toList();
         if (usable.isEmpty()) return null;
         int total = 0;
         for (AbilityDef a : usable) if (usable.size() == 1 || AbilityType.byName(a.type()) != last) total += a.weight();

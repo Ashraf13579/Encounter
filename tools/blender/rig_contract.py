@@ -50,21 +50,36 @@ QUADRUPED = {
     "limits": {"max_bones": 80, "max_cubes": 500, "height_blocks": (2.0, 8.0)},
 }
 
-# ---------------------------------------------------------------- flyer (slot for flagship 3, the wyvern; draft)
+# ---------------------------------------------------------------- flyer (in use: the winged template / Vaelith, 0.7, D91)
+# A wing is three bones (upper arm, forearm, hand) with fingers on the hand; every finger carries its own membrane bone, and
+# the inner membrane hangs on the forearm and upper arm. Membrane bones fold by SCALE (GeckoLib scale keys about the bone's
+# pivot): a closed wing scales its membranes to ~10 % deep, so they tuck under the arm instead of passing through the body.
+_WING = {}
+for _s in ("right", "left"):
+    _WING.update({_s + "_wing": "chest", _s + "_wing_fore": _s + "_wing", _s + "_wing_tip": _s + "_wing_fore",
+                  _s + "_membrane_arm": _s + "_wing", _s + "_membrane_fore": _s + "_wing_fore",
+                  _s + "_finger_1": _s + "_wing_tip", _s + "_membrane_1": _s + "_finger_1",
+                  _s + "_leg": "body", _s + "_shin": _s + "_leg", _s + "_foot": _s + "_shin"})
+_FINGERS = {}
+for _s in ("right", "left"):
+    for _k in (2, 3, 4):
+        _FINGERS.update({"%s_finger_%d" % (_s, _k): _s + "_wing_tip", "%s_membrane_%d" % (_s, _k): "%s_finger_%d" % (_s, _k)})
+
 FLYER = {
-    "status": "draft: names reserved, not yet used by a model; confirm when the flyer is built (0.7)",
-    "required": {
-        "root": None, "body": "root", "chest": "body", "neck": "chest", "head": "neck",
-        "right_wing": "chest", "right_wing_tip": "right_wing",
-        "left_wing": "chest", "left_wing_tip": "left_wing",
-        "right_leg": "body", "left_leg": "body", "tail": "body",
-    },
-    "optional": {"jaw": "head", "tail_2": "tail", "tail_3": "tail_2", "core": "chest",
-                 "right_shin": "right_leg", "left_shin": "left_leg"},
+    "status": "in use",
+    "required": dict({"root": None, "body": "root", "chest": "body", "neck": "chest", "head": "neck", "tail": "body"}, **_WING),
+    "optional": dict({"jaw": "head", "core": "chest",
+                      "neck_2": "neck", "neck_3": "neck_2",                     # head then hangs on the last neck bone
+                      "tail_2": "tail", "tail_3": "tail_2", "tail_4": "tail_3", "tail_5": "tail_4", "tail_6": "tail_5"},
+                     **_FINGERS),
+    "parent_any": {"head": ("neck", "neck_2", "neck_3")},                       # the neck chain may be 1 to 3 bones long
     "sides": [("right_wing", "left_wing"), ("right_leg", "left_leg")],
-    "walk_pairs": [],                   # a flyer's "walk" is its flight loop: wings must move instead (checked below)
-    "flap_pairs": [("right_wing", "left_wing")],
-    "limits": {"max_bones": 80, "max_cubes": 500, "height_blocks": (2.0, 8.0)},
+    "walk_pairs": [("right_leg", "left_leg")],
+    "feet": ["right_foot", "left_foot"],
+    "flap_pairs": [("right_wing", "left_wing")],                               # the hover loop must beat both wings together
+    "air_loops": ["hover", "fly"],                                              # required loops besides idle / walk
+    # Bones and cubes: a dragon is a big, detailed creature; membranes are many thin strips (cheap: 2 faces seen each).
+    "limits": {"max_bones": 80, "max_cubes": 700, "height_blocks": (2.0, 8.0)},
 }
 
 CONTRACTS = {"biped": BIPED, "quadruped": QUADRUPED, "flyer": FLYER}
@@ -82,6 +97,9 @@ REQUIRED_ANIMATIONS = {
 # pair per boss. The windup's last pose must equal the release's first pose (no pop at the moment the attack lands).
 WINDUP, RELEASE = "_windup", "_release"
 MIN_ABILITY_PAIRS = 1
+
+# Flyers: an "X_air" clip (X_air_windup / _release for an ability) is the version the server plays while airborne (D95).
+AIR_SUFFIX = "_air"
 
 # How far the lowest point may go from the ground (model units) while a clip plays: feet must not sink or float.
 GROUND_TOLERANCE = {"idle": (-1.5, 2.0), "walk": (-1.5, 4.0), "death": (-6.0, 60.0)}

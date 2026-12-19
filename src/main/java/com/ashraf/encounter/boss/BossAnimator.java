@@ -45,13 +45,36 @@ public final class BossAnimator {
         return c == null ? 0 : c.length();
     }
 
-    /** Starts an action clip and syncs it. {@code ticks} 0 = its own length. Empty names are ignored (no clip for this moment). */
+    /**
+     * Starts an action clip and syncs it. {@code ticks} 0 = its own length. Empty names are ignored (no clip for this moment).
+     * 0.7 (D95): while a flyer is in the air, the clip's air version plays instead when the rig has it ({@link #airName}).
+     */
     public void play(String clip, int ticks, boolean hold) {
         if (clip == null || clip.isEmpty() || boss.level().isClientSide) return;
         Rig r = rig();
+        if (r != null && boss.flight().flying()) {
+            String air = airName(clip);
+            if (r.clip(air) != null) clip = air;
+        }
         if (r != null && r.clip(clip) == null) return;   // the model lacks it: keep the base loop, as clients do (review C54)
         clock.play(clip, now(), ticks, clipSeconds(clip), hold);
         boss.syncAction(clock.encode());
+    }
+
+    /** A take-off or landing clip (D94): stretched to {@code ticks}, never swapped for an air version. */
+    void playMove(String clip, int ticks) {
+        if (clip == null || clip.isEmpty() || boss.level().isClientSide) return;
+        Rig r = rig();
+        if (r != null && r.clip(clip) == null) return;
+        clock.play(clip, now(), ticks, clipSeconds(clip), false);
+        boss.syncAction(clock.encode());
+    }
+
+    /** The air version of a clip (D95): {@code X_windup} -> {@code X_air_windup}, {@code X_release} -> {@code X_air_release}, else {@code X_air}. */
+    public static String airName(String clip) {
+        for (String suffix : new String[]{"_windup", "_release"})
+            if (clip.endsWith(suffix)) return clip.substring(0, clip.length() - suffix.length()) + "_air" + suffix;
+        return clip + "_air";
     }
 
     /** Ends the current action (an ability cut short); clients return to the base loop. */
@@ -94,14 +117,22 @@ public final class BossAnimator {
         return s > 0 ? Math.max(20, Math.min(600, (int) Math.ceil(s * 20) + 10)) : 20;
     }
 
-    /** Server, every tick after the boss moved: the base loop and the bone poses. */
+    /** Server, every tick after the boss moved: the base loop and the bone poses. In the air (D94): hover, or fly when moving. */
     void tick(BossDefinition d, double groundSpeed) {
         AnimationsDef a = d.animations();
+        if (boss.flight().flying()) {
+            clock.setBase(groundSpeed > AIR_MOVING ? a.fly() : a.hover(), now(), 1.0);
+            pose(d);
+            return;
+        }
         boolean moving = groundSpeed > 0.4;   // blocks per second
         double speed = moving && a.walkSpeed() > 0 ? Math.max(0.25, Math.min(3.0, groundSpeed / a.walkSpeed())) : 1.0;
         clock.setBase(moving ? a.walk() : a.idle(), now(), speed);
         pose(d);
     }
+
+    /** Above this horizontal speed (blocks per second) a flyer plays its fly loop instead of the hover. */
+    static final double AIR_MOVING = 2.5;
 
     private void pose(BossDefinition d) {
         boolean bones = d.usesBones();
@@ -189,6 +220,9 @@ public final class BossAnimator {
         boolean moving = ground > 0.4 || state.isMoving() && ground > 0.05;
         double walkSpeed = 0;
         try { walkSpeed = base.length > 2 ? Double.parseDouble(base[2]) : 0; } catch (NumberFormatException ignored) { }
+        if (base.length > 3) {   // the air loops (D94): "hover|fly|0|<speed above which it plays fly>"
+            try { moving = ground > Double.parseDouble(base[3]); } catch (NumberFormatException ignored) { }
+        }
         String loop = base.length > 1 ? (moving ? base[1] : base[0]) : (moving ? "walk" : "idle");
         c.transitionLength(4);
         c.setAnimationSpeed(moving && walkSpeed > 0 ? Math.max(0.25, Math.min(3.0, ground / walkSpeed)) : 1.0);

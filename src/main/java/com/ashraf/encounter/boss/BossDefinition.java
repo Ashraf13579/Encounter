@@ -108,7 +108,8 @@ public record BossDefinition(String name, double health, double armor, double sp
         for (PartDef p : d.parts()) {
             if (!seen.add(p.id())) return DataResult.error(() -> "two parts share the id " + p.id());
             for (String ph : p.exposedIn())
-                if (!phaseIds.contains(ph)) return DataResult.error(() -> "part " + p.id() + " is exposed_in unknown phase " + ph);
+                if (!phaseIds.contains(ph) && !ph.equals(PartDef.GROUNDED) && !ph.equals(PartDef.AIRBORNE))
+                    return DataResult.error(() -> "part " + p.id() + " is exposed_in unknown phase " + ph + " (or " + PartDef.GROUNDED + ", " + PartDef.AIRBORNE + ")");
             if (p.climbOnly() && !d.climb().any())
                 return DataResult.error(() -> "part " + p.id() + " is climb_only but the boss has no climb points");
         }

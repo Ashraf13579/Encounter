@@ -288,7 +288,7 @@ def shelf_pack(items, width):
 
 # ================================================================ animations
 class Clip:
-    """One animation: pose(t) -> {bone: {"rot": (x, y, z), "pos": (x, y, z)}} offsets from the rest pose, sampled `rate` times
+    """One animation: pose(t) -> {bone: {"rot": (x, y, z), "pos": (x, y, z), optional "scl": factors}} offsets from the rest pose, sampled `rate` times
     a second (always including t = 0 and t = length). loop: True, False or "hold_on_last_frame". With lock="hips" every
     sampled pose is moved up or down by that bone so the lowest point of the model touches y = 0 (the planted foot): stride
     geometry then never sinks or floats, whatever the leg angles."""
@@ -344,12 +344,13 @@ def anim_json(clips, geo_bones=None):
         names = sorted({b for _t, p in samples for b in p})
         for b in names:
             entry = {}
-            for ch, key in (("rot", "rotation"), ("pos", "position")):
+            for ch, key in (("rot", "rotation"), ("pos", "position"), ("scl", "scale")):
                 keys = {}
+                rest = 1.0 if ch == "scl" else 0.0
                 for t, p in samples:
-                    val = p.get(b, {}).get(ch, (0, 0, 0))
-                    keys["%.4g" % t] = [round(float(x), 2) for x in val]
-                if any(abs(x) > 0.01 for k in keys.values() for x in k):
+                    val = p.get(b, {}).get(ch, (rest, rest, rest))
+                    keys["%.4g" % t] = [round(float(x), 3 if ch == "scl" else 2) for x in val]
+                if any(abs(x - rest) > (0.004 if ch == "scl" else 0.01) for k in keys.values() for x in k):
                     entry[key] = keys
             if entry:
                 bones[b] = entry
@@ -428,7 +429,9 @@ def fk(geo_bones, pose=None):
         an = pose.get(name, {})
         r = [rest[k] + an.get("rot", (0, 0, 0))[k] for k in range(3)]
         d = an.get("pos", (0, 0, 0))
-        local = _t([-d[0], d[1], d[2]]) @ _t(piv) @ _rot(r) @ _t(-piv)
+        sc = an.get("scl")
+        sm = np.diag([sc[0], sc[1], sc[2], 1.0]) if sc is not None else np.eye(4)   # GeckoLib scales about the pivot, after rotating
+        local = _t([-d[0], d[1], d[2]]) @ _t(piv) @ _rot(r) @ sm @ _t(-piv)
         m = (world(b["parent"]) if b.get("parent") else np.eye(4)) @ local
         mats[name] = m
         return m
@@ -472,7 +475,7 @@ def sample_pose(anim, t):
     pose = {}
     for bone, chans in anim.get("bones", {}).items():
         p = {}
-        for ch, key in (("rotation", "rot"), ("position", "pos")):
+        for ch, key in (("rotation", "rot"), ("position", "pos"), ("scale", "scl")):
             if ch not in chans:
                 continue
             ks = chans[ch]

@@ -160,13 +160,13 @@ public enum AbilityType {
     /** An instant line of damage along the locked direction. radius = length, damage. Stops at walls. at_target (0.5): aimed at the target's chest locked at the warning. */
     BEAM("beam") {
         @Override public void telegraph(AbilityContext c, int ticksLeft) {
-            Vec3 from = c.boss().getEyePosition();
+            Vec3 from = c.boss().beamOrigin();
             Vec3 to = end(c, from);
             line(c, from, to, ParticleTypes.ELECTRIC_SPARK, 1.0);
         }
 
         @Override public void execute(AbilityContext c) {
-            Vec3 from = c.boss().getEyePosition();
+            Vec3 from = c.boss().beamOrigin();
             Vec3 to = end(c, from);
             for (LivingEntity e : victims(c, new AABB(from, to).inflate(1.5))) {
                 if (e.getBoundingBox().inflate(0.4).clip(from, to).isPresent()) hit(c, e, c.def().damage());
@@ -367,6 +367,30 @@ public enum AbilityType {
             c.level().sendParticles(ParticleTypes.EXPLOSION, b.getX(), b.getY() + b.getBbHeight() * 0.6, b.getZ(), 3, b.getBbWidth() / 2, b.getBbHeight() / 3, b.getBbWidth() / 2, 0);
             sound(c, SoundEvents.RAVAGER_STUNNED, 1.0F, 0.8F);
         }
+    },
+
+    /** 0.7 (D97): a flyer's straight dive at a locked spot; with {@code land} it crashes there. See {@link SkyAbilities}. */
+    DIVE("dive") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) { SkyAbilities.diveTelegraph(c, ticksLeft); }
+        @Override public void execute(AbilityContext c) { SkyAbilities.dive(c); }
+    },
+
+    /** 0.7: one great wingbeat that throws everyone within radius away. See {@link SkyAbilities}. */
+    GUST("gust") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) { SkyAbilities.gustTelegraph(c, ticksLeft); }
+        @Override public void execute(AbilityContext c) { SkyAbilities.gust(c); }
+    },
+
+    /** 0.7: a sweep of the tail across an arc behind the boss (it turns its back on the target). See {@link SkyAbilities}. */
+    TAIL_STRIKE("tail_strike") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) { SkyAbilities.tailTelegraph(c, ticksLeft); }
+        @Override public void execute(AbilityContext c) { SkyAbilities.tailStrike(c); }
+    },
+
+    /** 0.7: marked lightning bolts under the players. See {@link SkyAbilities}. */
+    LIGHTNING("lightning") {
+        @Override public void telegraph(AbilityContext c, int ticksLeft) { SkyAbilities.lightningTelegraph(c, ticksLeft); }
+        @Override public void execute(AbilityContext c) { SkyAbilities.lightning(c); }
     },
 
     COMMAND("command") {
