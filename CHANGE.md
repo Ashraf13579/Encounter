@@ -960,6 +960,18 @@ Format of an entry:
   `tools/mp_pair.py` 24/24, each under the client lock. Shots: more detail in the armour and crown, the open chest and heart read at
   night, the broken pauldron is gone on screen.
 
+### C90 (2026-12-19) Coordinator: animation quality bar, client lock, first Hollow King music
+- `docs/ANIMATION_QUALITY.md`: the bar every flagship clip must pass (Ashraf: he watches small details such as the knees dropping
+  before a jump). Anticipation, weight, overlap, arcs, settle, idle life, readable telegraphs, timing equal to the JSON windups; how a
+  session proves it (in-game reel, slow-motion pass, `ANIMATION_REVIEW.md`); a sound list per boss (`docs/sounds/<boss>_SOUNDS.md`,
+  no sounds generated); and the machine-wide one-client lock (`mkdir C:\Users\Ashraf\Desktop\.encounter_client_lock`).
+  Why: two sessions' clients overlapped three times on 19 Dec (shared `runs/client/encounter_models`, shared window titles).
+- `docs/music/HOLLOW_KING_PROMPTS.md`: one shared D-minor motif, prompts for 7 pieces. `docs/music/incoming/`: the 4 short pieces
+  made with ElevenLabs Music v2.5 (intro 12 s, court and hollow stingers 8 s, victory 20 s; 720 credits; `manifest.md`). The three
+  phase loops come from Ashraf (Google's music tool). Not wired in yet: open item 10 (d).
+- `.gitignore`: `__pycache__/`.
+- Verified 0.5 on main at 6a30765: `cleanTest test runGameTestServer` 147 JUnit, 66/66 GameTests.
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
