@@ -1697,6 +1697,24 @@ Format of an entry:
   Warg's seams trace its flank and its eyes show from the front; the Gravewarden's outline (cloak edges, rim, shaft bands,
   hem) is clear. Not seen: in the rain, in a forest, or in the Nether.
 
+### C140 (2026-12-19) The flagships at night at default brightness; the Behemoth gets a face (branch `v0.6-night2`)
+- **Files:** `tools/blender/ironhide_behemoth.py` (two face painters, `ember_crack` and `ember_nostrils`); the shipped
+  `ironhide_behemoth.png` and `_glowmask.png` only. The geo, rig and animation files are byte-identical. A new dev scene,
+  `DevShowcase.nightCheckFlagships` (`-DencounterScenes=nightcheck2`). Stills: `docs/showcase/night_default_flagships.jpg`
+  and `night_default_behemoth_front.jpg`.
+- **The check:** each flagship alone on open ground at midnight, gamma 0.5 (the default), AI off so it holds its facing;
+  side views at 6 and 12 blocks, front at 12. Then the King in his hall at night, engaged so the braziers burn, from the nave
+  (12 blocks) and the throne steps (6).
+  - **Ironhide Behemoth:** the anchor seats, the goad brand and the tower top read well from the side. From the front, the
+    way a charge comes, nothing glowed: the eyes are on the sides of the head. **Boosted:** a glowing crack painted across
+    the ramming plate and ember-lit nostrils, on existing faces. Re-checked: the front now shows both from 12 blocks.
+  - **Vaelith:** reads from every view (glowing scale flecks, membrane veins, and the core from the front). Not changed.
+  - **The Hollow King:** reads from the front (the cage and core glow, the eye slit) and in his hall at night. From the side
+    on open ground he is dim, since his glow faces forward. He lives indoors, so this is not changed; noted as open.
+- **Verified:** `nightcheck2` under the lock three times (released 06:22:31, 06:25:39, 06:26:55): the first run was the
+  survey, the second showed the boost but the Behemoth had turned away, and the third ran with AI off. `make_boss --ship`:
+  all gates pass (39 bones, 372 cubes). `test runGameTestServer`: 164 JUnit, 0 failures; 90/90 GameTests.
+
 ### C95 (2026-12-19) Coordinator: 0.7 lands on main with the Warg and the templates guide
 - main fast-forwarded to `v0.7-dragon` (386522a, which already held main b709138), then `v0.6-warg` (4d6bff6) merged in. The only
   conflict was CHANGE.md's state block; both lines are kept.
@@ -1735,7 +1753,8 @@ Format of an entry:
    from a standing jump is tight with the default 2.0 (the knight uses 2.5, C56); consider a larger default.
    Vanilla's third-person camera can still enter a huge boss when the player stands against it (vanilla ignores entities).
 11. Ironhide Behemoth (0.6): the sound events in `docs/sounds/ironhide_behemoth_SOUNDS.md` are listed only, not made; `hit` is a
-   small flinch; the ember anchor seats are quiet at night at fight distance (a bigger seat or a pulse; coordinator: fine for now);
+   small flinch; at night at default brightness the anchor seats read from the side, and the front has a glowing crack and
+   nostrils since C140. The Hollow King is dim from the side outdoors at night (his glow faces forward; C140, not changed);
    a following camera for the charge in the lab.
 12. Ash Warg (C116, C131): sounds listed only. Night checked (C136); ember seams and brighter eyes added (C138). Gravewarden
    (C132): sounds listed only. Night checked (C136); a soul-lit hem and shaft bands added (C138). Readable at default brightness

@@ -142,6 +142,7 @@ final class DevShots {
         if (SCENES.equals("wyrm")) t = DevWyrmLab.run(mc, t);   // 0.7: Vaelith's fight run, filmed for the fight video (not in all)
         if (SCENES.equals("showcase")) t = DevShowcase.run(mc, t);   // 0.7: the five-boss showcase video (not in all)
         if (SCENES.equals("nightcheck")) t = DevShowcase.nightCheck(mc, t);   // the Warg and the Gravewarden at night, default brightness
+        if (SCENES.equals("nightcheck2")) t = DevShowcase.nightCheckFlagships(mc, t);   // the three flagships at night, default brightness
         at(t + 10, () -> {
             Encounter.LOG.info("[Shots] done, quitting");
             mc.stop();

@@ -213,6 +213,23 @@ def nostrils(w, h):
             (int(c - 3), 3, "mouth", 1), (int(c + 3), 3, "mouth", 1)]
 
 
+def ember_crack(w, h):
+    """C140: a glowing crack across the ramming plate's face (texture and glowmask only): the front had no glow at night."""
+    if w < 6 or h < 4:
+        return []
+    o, y = [], h // 2
+    for i in range(1, w - 1):
+        y = max(1, min(h - 2, y + (1 if i % 5 == 2 else -1 if i % 5 == 4 else 0)))
+        o.append((i, y, "brand", 3 if i % 3 else 4))
+    o += [(w // 3, y2, "brand", 2) for y2 in range(1, h // 2)]                 # a branch up toward the band
+    return o
+
+
+def ember_nostrils(w, h):
+    """C140: the nostrils glow like a forge's mouth, so the charge has a face at night."""
+    return [(x, y, "brand", k) for x, y, _, k in nostrils(w, h)]
+
+
 def scars(seed):
     """Old pale weapon scars across the hide (it has been a siege engine for a long time)."""
     def f(w, h):
@@ -337,10 +354,10 @@ def build_model():
         head.box("hide", (sx * 11, 30.5, -55), (4, 8, 13), tone=0.08)                                  # jowls
         head.box("hide", (sx * 7.5, 34, -66), (3, 10, 8), rotation=(0, sx * 12, 0), pivot=(sx * 7.5, 34, -62), tone=0.12)   # muzzle cheeks
         head.box("hide", (sx * 10.5, 41, -46), (3, 6, 6), tone=-0.05)                                  # temple
-    head.box("hide", (0, 32, -66), (16, 12, 8), paint={"north": [nostrils]}, tone=0.12)
+    head.box("hide", (0, 32, -66), (16, 12, 8), paint={"north": [ember_nostrils]}, tone=0.12)
     head.box("hide", (0, 30, -71), (12, 6, 2), paint={"north": [nostrils]})
     head.box("scute", (0, 46.5, -56), (24, 3, 14))                                                   # brow armour
-    head.box("scute", (0, 42, -63.5), (18, 8, 3), paint={"north": [rivets(4, "scute", 4)]})          # the ramming plate
+    head.box("scute", (0, 42, -63.5), (18, 8, 3), paint={"north": [rivets(4, "scute", 4), ember_crack]})   # the ramming plate
     head.box("iron", (0, 45.5, -64), (20, 2, 3), paint={"side": [rivets(3)]})                         # an iron band over it
     rod(head, "scute", (0, 37, -69), (0, 44, -72), t=5)                                              # nasal horn, curving forward
     rod(head, "scute", (0, 43, -71.5), (0, 49, -76), t=3)

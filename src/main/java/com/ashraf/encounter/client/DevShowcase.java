@@ -164,6 +164,90 @@ final class DevShowcase {
         return k + 104;
     }
 
+    /** {@code -DencounterScenes=nightcheck2} (C140): the three flagships one at a time at midnight on open ground, default
+     *  brightness, side at 6 and 12 blocks and front at 12 (from the boss's middle); then the King in his hall at night, engaged
+     *  (on_enter lights the braziers) and calmed, from the nave. Shots {@code encounter_night2_<boss>_<view>.png}. */
+    static int nightCheckFlagships(Minecraft mc, int t) {
+        DevShots.at(t, () -> {
+            fovBefore = mc.options.fov().get();
+            mc.options.gamma().set(0.5);
+            mc.getEntityRenderDispatcher().setRenderHitBoxes(false);
+            mc.gameRenderer.setRenderHand(false);
+            mc.options.hideGui = true;
+        });
+        ResourceLocation[] ids = {BEAST, WYRM, KING};
+        String[] tags = {"behemoth", "vaelith", "king"};
+        int k = t + 2;
+        for (int i = 0; i < ids.length; i++) {
+            ResourceLocation id = ids[i];
+            String tag = tags[i];
+            double sx = 60 + 40 * i;
+            DevShots.at(k, () -> DevShots.server(mc, (level, p) -> {
+                site(level, p, sx, id, 12.5, -10.0, 18000);
+                p.setGameMode(GameType.CREATIVE);   // not a target: they stand calm, Vaelith stays perched
+                if (level.getEntity(bossId) instanceof BossEntity b) b.setNoAi(true);   // a still check: it keeps facing the front camera
+            }));
+            String[] views = {"side_6", "side_12", "front_12"};
+            for (int v = 0; v < 3; v++) {
+                int n = v, at0 = k + 40 + 30 * v;
+                DevShots.at(at0, () -> {
+                    lens(mc, 70);
+                    Entity b = mc.level.getEntity(bossId);
+                    double mid = b == null ? 1.5 : b.getBbHeight() * 0.5;
+                    Vec3 c = new Vec3(sx + 0.5, g + mid, 12.5);
+                    Vec3 e = n == 0 ? new Vec3(sx + 0.5 - 6, g + 1.6, 12.5) : n == 1 ? new Vec3(sx + 0.5 - 12, g + 1.6, 12.5)
+                            : new Vec3(sx + 0.5, g + 1.6, 0.5);
+                    set(at0, 30, (u, bb) -> new Vec3[] {e, c});
+                });
+                DevShots.at(at0 + 20, () -> DevShots.shot(mc, "night2_" + tag + "_" + views[n]));
+            }
+            k += 40 + 90 + 4;
+        }
+        // the King at home: his hall at night, engaged so the braziers burn, calmed so he stands
+        int h = k;
+        DevShots.at(h, () -> DevShots.server(mc, (level, p) -> {
+            DevShots.clearWorld(level);
+            level.setDayTime(18000);
+            g = level.getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0);
+            p.setGameMode(GameType.CREATIVE);
+            p.teleportTo(level, 0.5, g, 40.5, 180f, 0f);
+            Arenas.Placed placed = Arenas.place(level, KING.withPath("throne_hall"), BlockPos.containing(-15, g - 1, 10), Rotation.NONE);
+            BossSpawners.Spawner sp = placed.bosses().isEmpty() ? null : placed.bosses().get(0);
+            Entity e = sp == null || sp.liveBoss == null ? null : level.getEntity(sp.liveBoss);
+            bossId = e == null ? -1 : e.getId();
+            if (e instanceof BossEntity b) {
+                b.fight().engage();
+                b.setDefinition(KING, DevBossTechLab.calm(BossRegistry.get(KING).orElseThrow()));
+                b.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+            }
+            result("the King in his hall", e instanceof BossEntity, "id " + bossId);
+        }));
+        String[] hv = {"hall_nave_12", "hall_throne_6"};
+        Vec3[][] hp = {{new Vec3(0.5, 1.6, 28), new Vec3(0.5, 4.0, 15.5)}, {new Vec3(3.5, 1.6, 21.5), new Vec3(0.5, 4.0, 15.5)}};
+        for (int v = 0; v < 2; v++) {
+            int n = v, at0 = h + 40 + 30 * v;
+            DevShots.at(at0, () -> {
+                lens(mc, 70);
+                Vec3 e = hp[n][0].add(0, g, 0), c = hp[n][1].add(0, g, 0);
+                set(at0, 30, (u, bb) -> new Vec3[] {e, c});
+            });
+            DevShots.at(at0 + 20, () -> DevShots.shot(mc, "night2_king_" + hv[n]));
+        }
+        int end = h + 40 + 60 + 4;
+        for (int i = t + 1; i < end; i++) {
+            int tick = i;
+            DevShots.at(i, () -> frame(mc, tick));
+        }
+        DevShots.at(end, () -> {
+            shot = null;
+            if (fovBefore > 0) mc.options.fov().set(fovBefore);
+            DevShots.unlook(mc);
+            mc.gameRenderer.setRenderHand(true);
+            mc.options.hideGui = false;
+        });
+        return end + 4;
+    }
+
     // ================================================================ the Hollow King, in his throne hall
     private static int king(Minecraft mc, int k) {
         DevShots.at(k, () -> DevShots.server(mc, (level, p) -> {
