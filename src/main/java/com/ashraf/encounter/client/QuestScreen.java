@@ -101,7 +101,7 @@ public final class QuestScreen extends Screen {
         turnIn.visible = board && l != null && l.canDeliver();
         if (!accept.visible) turnIn.setX(x0 + w - 6 - 60);
         else turnIn.setX(x0 + w - 6 - 60 - 64);
-        abandon.visible = !board && l != null && (l.state() == QuestLines.ACTIVE || l.state() == QuestLines.MISSING);
+        abandon.visible = !board && l != null && l.canAbandon();   // a party quest: only its leader sees Abandon (the server checks too)
     }
 
     @Override

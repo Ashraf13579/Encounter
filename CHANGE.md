@@ -41,7 +41,7 @@ Format of an entry:
   Tests 164 JUnit, 89 GameTests after the merge of main 0.7 (C133).
 - **Quests (0.8, C200 on, D110 to D129, branch `v0.8-quests`):** quest files (`docs/QUEST_JSON.md`), personal and party quests, six objective
   types, quest board block, quest log (key J), the Hollow King chain, optional `party_range`. Tests 180 JUnit, 97 GameTests;
-  real-client lab `quests` 22/22 (C201 to C203).
+  real-client lab `quests` 19/19, two-player rig 29/29 (C201 to C204).
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -704,9 +704,34 @@ Format of an entry:
     failed whenever MusicGameTests was not holding `FightMusic.out` at that moment. It now skips them, as `QuestNet` does.
 - **Verified:**
   - JUnit 180 and GameTests 97/97 pass (new: `aPartyRangeKeepsAwayMembersFromTheRewards`).
-  - Real client, scene `quests`: 22/22 PASS on the first run. Shots `encounter_quest_*.png`: the board with Turn in, and the log
+  - Real client, scene `quests`: 19/19 PASS on the first run (reported as 22/22 at first: a miscount, corrected in C204). Shots `encounter_quest_*.png`: the board with Turn in, and the log
     with a party quest at stage 1 of 2.
-- **Open:** the two-player step (`DevMpQuest`) has not run yet.
+- **Open:** the two-player step (`DevMpQuest`) has not run yet (it ran in C204).
+
+### C204 (2026-12-19) The merge of main, two real players on a party quest, the board's own note texture
+- **Files:**
+  - merge commit (main 305caa9: the Gravewarden and the biped kit);
+  - new `assets/encounter/textures/block/quest_note.png` (16 x 16 parchment with ink lines and a red seal, made with a few lines
+    of Python, with no outside art); `models/block/quest_board.json` uses it;
+  - `docs/quests/*.png` (the board in the world, the board screen, the log, Dev2's own log).
+- **What:**
+  - Main merged into `v0.8-quests`. The only conflict was the CHANGE.md state block; both lines were kept.
+  - The board's notes used the vanilla paper item texture. It is transparent, and the block renders solid, so the notes showed
+    black squares (seen in the first board shot). They now use an opaque note texture of our own.
+  - Dev2's own log (in the two-player shot) showed Abandon on a party quest it does not lead; the server refuses that. Each line
+    now carries `canAbandon` (`QuestLines`, `QuestPayloads`, `QuestScreen`), so only the leader sees the button. The chain
+    GameTest checks it both ways; the `quests` lab is still 19/19 with it.
+- **Verified (on the merge):**
+  - 183 JUnit tests pass.
+  - GameTests 99/99 twice. One run failed the King's `theTeleportLandsOnItsMark` (known flaky; the King session is fixing it).
+  - Real client, scene `quests`: 19/19 twice; the board block shot shows the notes.
+  - Two-player rig: 29/29 ALL PASS. New in this run:
+    - Dev accepts the Hollow Court for the party at a real board;
+    - Dev2 presses J on its own client, and its log lists the party's court;
+    - the King in sight moves the court to stage 2;
+    - kills by both players complete it;
+    - both get +30 Light and Shadow.
+- **Open:** see Open work 13.
 
 ## 2026-12-19 (0.7, Vaelith the Storm Wyrm: the flyer flagship, C150 to C199; decisions D90 to D99 in `docs/VERSION_0.7.md`)
 
@@ -1754,3 +1779,8 @@ Format of an entry:
 12. Vaelith (0.7, C150 to C166): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); the 264-degree dive_release rotation warning; a gate for the
     ground-penetration check of C157 (now a scratch script); a perch arena (a high perch she lands on, not flat ground); two real
     players on her; her body at night is dark between its lights (by design; judge it).
+13. Quests (0.8, C200 to C204), still open:
+    - D129 items: the full editor GUI, dialogue, NPC quest givers, a HUD tracker, escort and defend objectives, branching, item
+      icons in the screens.
+    - Not tested: a dedicated server; 3+ real players; `party_range` with real players (GameTest only); the merge of main once
+      the King's test fixes land.

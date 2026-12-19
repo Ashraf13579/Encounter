@@ -206,7 +206,8 @@ public final class QuestGameTests {
             h.assertTrue(Quests.accept(b, audience, true) != null, "the audience needs the court first");
             h.assertTrue(Quests.accept(a, court, true) == null, "a member accepts for the party");
             h.assertTrue(Quests.accept(b, court, true) != null, "the party already has it");
-            h.assertTrue(QuestLines.log(b).stream().anyMatch(l -> l.id().equals(court.toString()) && l.party()), "b sees it in the log");
+            h.assertTrue(QuestLines.log(b).stream().anyMatch(l -> l.id().equals(court.toString()) && l.party() && !l.canAbandon()), "b sees it in the log, without Abandon");
+            h.assertTrue(QuestLines.log(a).stream().anyMatch(l -> l.id().equals(court.toString()) && l.canAbandon()), "the leader may abandon it");
             // stage 1: find the King (any member near the living King)
             king = EncounterEntities.BOSS.get().create(h.getLevel());
             Vec3 at = h.absoluteVec(new Vec3(4.5, 2, 4.5));
@@ -404,7 +405,7 @@ public final class QuestGameTests {
         QuestPayloads.Action.CODEC.encode(a, new QuestPayloads.Action(1, "x".repeat(5000), BlockPos.ZERO));
         h.assertTrue(QuestPayloads.Action.CODEC.decode(a).quest().length() == QuestPayloads.ID_TEXT, "an action's text is cut to " + QuestPayloads.ID_TEXT);
         List<QuestLines.Line> lines = new ArrayList<>();
-        for (int i = 0; i < 3; i++) lines.add(new QuestLines.Line("q" + i, "T" + i, i == 1, QuestLines.ACTIVE, "n", "d", "s", List.of("o 1/2"), List.of(false), "r", true));
+        for (int i = 0; i < 3; i++) lines.add(new QuestLines.Line("q" + i, "T" + i, i == 1, QuestLines.ACTIVE, "n", "d", "s", List.of("o 1/2"), List.of(false), "r", true, i == 2));
         FriendlyByteBuf v = new FriendlyByteBuf(Unpooled.buffer());
         QuestPayloads.View.CODEC.encode(v, new QuestPayloads.View(true, true, new BlockPos(1, 2, 3), "a:b", lines));
         h.assertTrue(QuestPayloads.View.CODEC.decode(v).lines().equals(lines), "a view survives the wire");

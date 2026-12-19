@@ -72,6 +72,7 @@ public final class QuestPayloads {
                 }
                 buf.writeUtf(clamp(l.rewards(), REWARD_TEXT), REWARD_TEXT);
                 buf.writeBoolean(l.canDeliver());
+                buf.writeBoolean(l.canAbandon());
             }
         }
 
@@ -94,7 +95,7 @@ public final class QuestPayloads {
                     obj.add(buf.readUtf(OBJ_TEXT));
                     done.add(buf.readBoolean());
                 }
-                lines.add(new QuestLines.Line(id, title, party, state, note, desc, stage, obj, done, buf.readUtf(REWARD_TEXT), buf.readBoolean()));
+                lines.add(new QuestLines.Line(id, title, party, state, note, desc, stage, obj, done, buf.readUtf(REWARD_TEXT), buf.readBoolean(), buf.readBoolean()));
             }
             return new View(open, board, pos, boardId, lines);
         }

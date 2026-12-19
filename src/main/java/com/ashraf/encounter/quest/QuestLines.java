@@ -21,17 +21,18 @@ public final class QuestLines {
 
     /**
      * One quest as shown: {@code state} one of the constants above; {@code note} a short status ("again in 4 min", "stage 2 of 3");
-     * {@code objectives} "label  3/6" lines of the current stage (active) or the first stage (others).
+     * {@code objectives} "label  3/6" lines of the current stage (active) or the first stage (others). {@code canAbandon}: the viewer may
+     * abandon it (their own quest, or a party quest and they lead the party; D121).
      */
     public record Line(String id, String title, boolean party, int state, String note, String description, String stageText,
-                       List<String> objectives, List<Boolean> done, String rewards, boolean canDeliver) {}
+                       List<String> objectives, List<Boolean> done, String rewards, boolean canDeliver, boolean canAbandon) {}
 
     /** The quest log: every active quest of the player, their own and their party's (missing ones last, D124). */
     public static List<Line> log(ServerPlayer p) {
         List<Line> out = new ArrayList<>();
-        addActive(out, Quests.data(p).book(), false, null);
+        addActive(out, Quests.data(p).book(), false, null, true);
         PartyBook.Party pt = Quests.party(p);
-        if (pt != null) addActive(out, PartyQuestData.get(p.getServer()).book(pt.id), true, null);
+        if (pt != null) addActive(out, PartyQuestData.get(p.getServer()).book(pt.id), true, null, pt.leader().equals(p.getUUID()));
         out.sort(Comparator.comparingInt(Line::state).thenComparing(Line::title));
         return out;
     }
@@ -39,9 +40,9 @@ public final class QuestLines {
     /** A board: the player's active quests from this board, then the ones they could take, then repeatable ones on cooldown. */
     public static List<Line> board(ServerPlayer p, String boardId) {
         List<Line> out = new ArrayList<>();
-        addActive(out, Quests.data(p).book(), false, boardId);
+        addActive(out, Quests.data(p).book(), false, boardId, true);
         PartyBook.Party pt = Quests.party(p);
-        if (pt != null) addActive(out, PartyQuestData.get(p.getServer()).book(pt.id), true, boardId);
+        if (pt != null) addActive(out, PartyQuestData.get(p.getServer()).book(pt.id), true, boardId, pt.leader().equals(p.getUUID()));
         long now = System.currentTimeMillis();
         for (Map.Entry<ResourceLocation, QuestDef> e : QuestRegistry.all().entrySet()) {
             QuestDef def = e.getValue();
@@ -50,32 +51,32 @@ public final class QuestLines {
             QuestBook book = Quests.bookFor(p, def);
             if (book != null && book.isActive(key)) continue;   // listed above
             String why = Quests.cannotAccept(p, e.getKey(), def);
-            if (why == null) out.add(line(key, def, AVAILABLE, def.party() ? "party quest" : "", null));
+            if (why == null) out.add(line(key, def, AVAILABLE, def.party() ? "party quest" : "", null, false));
             else if (book != null && def.repeatable() && book.everDone(key) && Quests.requirementsFail(p, def) == null)
-                out.add(line(key, def, LATER, book.cannotTake(key, def, now) == null ? "" : book.cannotTake(key, def, now), null));
+                out.add(line(key, def, LATER, book.cannotTake(key, def, now) == null ? "" : book.cannotTake(key, def, now), null, false));
             else if (def.party() && book == null && Quests.requirementsFail(p, def) == null)
-                out.add(line(key, def, LATER, "needs a party", null));
+                out.add(line(key, def, LATER, "needs a party", null, false));
         }
         out.sort(Comparator.comparingInt(Line::state).thenComparing(Line::title));
         return out;
     }
 
-    private static void addActive(List<Line> out, QuestBook book, boolean party, String boardFilter) {
+    private static void addActive(List<Line> out, QuestBook book, boolean party, String boardFilter, boolean mayAbandon) {
         for (Map.Entry<String, QuestProgress> e : book.active().entrySet()) {
             ResourceLocation id = ResourceLocation.tryParse(e.getKey());
             QuestDef def = id == null ? null : QuestRegistry.get(id).orElse(null);
             if (def == null) {
-                if (boardFilter == null) out.add(new Line(e.getKey(), e.getKey(), party, MISSING, "missing quest file", "", "", List.of(), List.of(), "", false));
+                if (boardFilter == null) out.add(new Line(e.getKey(), e.getKey(), party, MISSING, "missing quest file", "", "", List.of(), List.of(), "", false, mayAbandon));
                 continue;
             }
             if (def.party() != party || boardFilter != null && !def.boards().contains(boardFilter)) continue;
             QuestProgress prog = e.getValue();
             String note = def.stages().size() > 1 && prog.valid(def) ? "stage " + (prog.stage() + 1) + " of " + def.stages().size() : "";
-            out.add(line(e.getKey(), def, ACTIVE, note, prog));
+            out.add(line(e.getKey(), def, ACTIVE, note, prog, mayAbandon));
         }
     }
 
-    private static Line line(String id, QuestDef def, int state, String note, QuestProgress prog) {
+    private static Line line(String id, QuestDef def, int state, String note, QuestProgress prog, boolean mayAbandon) {
         int stage = prog != null && prog.valid(def) ? prog.stage() : 0;
         QuestDef.Stage s = def.stages().get(stage);
         List<String> obj = new ArrayList<>();
@@ -89,7 +90,7 @@ public final class QuestLines {
             done.add(d);
             deliver |= prog != null && !d && o.type().equals("deliver");
         }
-        return new Line(id, def.title(), def.party(), state, note, def.description(), s.text(), obj, done, rewards(def), deliver);
+        return new Line(id, def.title(), def.party(), state, note, def.description(), s.text(), obj, done, rewards(def), deliver, mayAbandon);
     }
 
     /** "100 party XP, 30 XP, +50 Light and Shadow, 1 golden apple, a loot roll". */
