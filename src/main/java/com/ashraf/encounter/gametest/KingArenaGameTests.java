@@ -100,14 +100,24 @@ public final class KingArenaGameTests {
                 JsonParser.parseString("{\"name\":\"t\",\"health\":50,\"phases\":[{\"id\":\"a\"}]}")).getOrThrow(IllegalStateException::new));
         Pig target = h.spawn(EntityType.PIG, new Vec3(4.5, 2, 7.5));
         target.setNoAi(true);
-        Vec3[] mark = new Vec3[1];
+        target.setYRot(-90f);   // looking along +x: "behind" it is 2.5 blocks toward -x, a real jump of about 4 blocks from the boss
+        target.setYHeadRot(-90f);
+        Vec3[] mark = new Vec3[1], last = {null}, landed = {null};
         h.runAfterDelay(2, () -> {
             b.fight().force(tp, target, h.getLevel());
             mark[0] = AbilityType.teleportDestination(new AbilityContext(b, h.getLevel(), tp, b.position(), Vec3.ZERO));
-            h.assertTrue(mark[0] != null && mark[0].distanceTo(target.position()) > 2, "a mark behind the target: " + mark[0]);
+            h.assertTrue(mark[0] != null && mark[0].distanceTo(target.position()) > 2 && mark[0].distanceTo(b.position()) > 2,
+                    "a mark behind the target, away from the boss: " + mark[0]);
+        });
+        // where he is on the tick he jumps (more than a block in one tick): after that he may walk on (C96: 0.28 off, 1 run in 4)
+        h.onEachTick(() -> {
+            Vec3 now = b.position();
+            if (landed[0] == null && last[0] != null && now.distanceTo(last[0]) > 1.0) landed[0] = now;
+            last[0] = now;
         });
         h.runAfterDelay(20, () -> {
-            h.assertTrue(b.position().distanceTo(mark[0]) < 0.1, "landed at " + b.position() + ", the mark was " + mark[0]);
+            h.assertTrue(landed[0] != null, "he never jumped");
+            h.assertTrue(landed[0].distanceTo(mark[0]) < 0.1, "landed at " + landed[0] + ", the mark was " + mark[0]);
             b.discard();
             h.succeed();
         });

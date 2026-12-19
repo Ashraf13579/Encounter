@@ -1213,6 +1213,13 @@ Format of an entry:
   `tools/mp_pair.py` 24/24, each under the client lock. Seen once and not mine: `behemothloadswithitsriganditspartssitonthebody`
   failed one GameTest run ("the front left greave low on the front left leg") and passed every run after.
 
+### C96 (2026-12-19) `theTeleportLandsOnItsMark` was flaky
+- **Files:** `gametest/KingArenaGameTests.java`.
+- **What:** it failed 1 run in 4 (0.28 blocks off). Two faults: it read the boss's position 8 ticks after the jump, when he may have
+  walked; and the pig faced +z, so "behind" it was only 0.5 blocks from the boss (no real jump). Now the pig looks along +x (the mark is
+  about 4 blocks away, asserted), and the test records the position on the tick he jumps (more than a block in one tick).
+- **Verified:** 5 GameTest runs in a row, all 87 pass.
+
 ### C100 (2026-12-19) 0.6 started: the Ironhide Behemoth, on branch `v0.6-beast` (worktree `Encounter-wt/beast`)
 - **Files:** `docs/VERSION_0.6.md` (D80 to D85), `docs/ANIMATION_QUALITY.md` (copied from the main checkout, where it was uncommitted).
 - **What:** the quadruped flagship asked by Ashraf through the coordinator: a siege beast with a ruined watchtower on its back, and
