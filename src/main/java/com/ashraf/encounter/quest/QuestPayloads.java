@@ -32,7 +32,7 @@ public final class QuestPayloads {
 
     /** What the player did. {@code pos} is the board for ACCEPT, DELIVER and OPEN_BOARD; ignored otherwise. */
     public record Action(int kind, String quest, BlockPos pos) implements CustomPacketPayload {
-        public static final int OPEN_LOG = 0, ACCEPT = 1, DELIVER = 2, ABANDON = 3, OPEN_BOARD = 4, CLOSE = 5;
+        public static final int OPEN_LOG = 0, ACCEPT = 1, DELIVER = 2, ABANDON = 3, OPEN_BOARD = 4, CLOSE = 5, TRACK = 6;
         public static final Type<Action> TYPE = new Type<>(Encounter.id("quest_action"));
         public static final StreamCodec<FriendlyByteBuf, Action> CODEC = StreamCodec.of(
                 (buf, a) -> { buf.writeVarInt(a.kind); buf.writeUtf(clamp(a.quest, ID_TEXT), ID_TEXT); buf.writeBlockPos(a.pos); },
@@ -56,24 +56,7 @@ public final class QuestPayloads {
             buf.writeUtf(clamp(v.boardId, ID_TEXT), ID_TEXT);
             List<QuestLines.Line> lines = v.lines.size() > MAX_LINES ? v.lines.subList(0, MAX_LINES) : v.lines;
             buf.writeVarInt(lines.size());
-            for (QuestLines.Line l : lines) {
-                buf.writeUtf(clamp(l.id(), ID_TEXT), ID_TEXT);
-                buf.writeUtf(clamp(l.title(), TITLE_TEXT), TITLE_TEXT);
-                buf.writeBoolean(l.party());
-                buf.writeVarInt(l.state());
-                buf.writeUtf(clamp(l.note(), NOTE_TEXT), NOTE_TEXT);
-                buf.writeUtf(clamp(l.description(), LONG_TEXT), LONG_TEXT);
-                buf.writeUtf(clamp(l.stageText(), LONG_TEXT), LONG_TEXT);
-                int n = Math.min(QuestDef.MAX_OBJECTIVES, Math.min(l.objectives().size(), l.done().size()));
-                buf.writeVarInt(n);
-                for (int k = 0; k < n; k++) {
-                    buf.writeUtf(clamp(l.objectives().get(k), OBJ_TEXT), OBJ_TEXT);
-                    buf.writeBoolean(l.done().get(k));
-                }
-                buf.writeUtf(clamp(l.rewards(), REWARD_TEXT), REWARD_TEXT);
-                buf.writeBoolean(l.canDeliver());
-                buf.writeBoolean(l.canAbandon());
-            }
+            for (QuestLines.Line l : lines) writeLine(buf, l);
         }
 
         private static View read(FriendlyByteBuf buf) {
@@ -83,24 +66,66 @@ public final class QuestPayloads {
             String boardId = buf.readUtf(ID_TEXT);
             int n = count(buf, MAX_LINES);
             List<QuestLines.Line> lines = new ArrayList<>(n);
-            for (int i = 0; i < n; i++) {
-                String id = buf.readUtf(ID_TEXT), title = buf.readUtf(TITLE_TEXT);
-                boolean party = buf.readBoolean();
-                int state = buf.readVarInt();
-                String note = buf.readUtf(NOTE_TEXT), desc = buf.readUtf(LONG_TEXT), stage = buf.readUtf(LONG_TEXT);
-                int m = count(buf, QuestDef.MAX_OBJECTIVES);
-                List<String> obj = new ArrayList<>(m);
-                List<Boolean> done = new ArrayList<>(m);
-                for (int k = 0; k < m; k++) {
-                    obj.add(buf.readUtf(OBJ_TEXT));
-                    done.add(buf.readBoolean());
-                }
-                lines.add(new QuestLines.Line(id, title, party, state, note, desc, stage, obj, done, buf.readUtf(REWARD_TEXT), buf.readBoolean(), buf.readBoolean()));
-            }
+            for (int i = 0; i < n; i++) lines.add(readLine(buf));
             return new View(open, board, pos, boardId, lines);
         }
 
         @Override public Type<View> type() { return TYPE; }
+    }
+
+    private static void writeLine(FriendlyByteBuf buf, QuestLines.Line l) {
+        buf.writeUtf(clamp(l.id(), ID_TEXT), ID_TEXT);
+        buf.writeUtf(clamp(l.title(), TITLE_TEXT), TITLE_TEXT);
+        buf.writeBoolean(l.party());
+        buf.writeVarInt(l.state());
+        buf.writeUtf(clamp(l.note(), NOTE_TEXT), NOTE_TEXT);
+        buf.writeUtf(clamp(l.description(), LONG_TEXT), LONG_TEXT);
+        buf.writeUtf(clamp(l.stageText(), LONG_TEXT), LONG_TEXT);
+        int n = Math.min(QuestDef.MAX_OBJECTIVES, Math.min(l.objectives().size(), l.done().size()));
+        buf.writeVarInt(n);
+        for (int k = 0; k < n; k++) {
+            buf.writeUtf(clamp(l.objectives().get(k), OBJ_TEXT), OBJ_TEXT);
+            buf.writeBoolean(l.done().get(k));
+        }
+        buf.writeUtf(clamp(l.rewards(), REWARD_TEXT), REWARD_TEXT);
+        buf.writeBoolean(l.canDeliver());
+        buf.writeBoolean(l.canAbandon());
+        buf.writeBoolean(l.tracked());
+    }
+
+    private static QuestLines.Line readLine(FriendlyByteBuf buf) {
+        String id = buf.readUtf(ID_TEXT), title = buf.readUtf(TITLE_TEXT);
+        boolean party = buf.readBoolean();
+        int state = buf.readVarInt();
+        String note = buf.readUtf(NOTE_TEXT), desc = buf.readUtf(LONG_TEXT), stage = buf.readUtf(LONG_TEXT);
+        int m = count(buf, QuestDef.MAX_OBJECTIVES);
+        List<String> obj = new ArrayList<>(m);
+        List<Boolean> done = new ArrayList<>(m);
+        for (int k = 0; k < m; k++) {
+            obj.add(buf.readUtf(OBJ_TEXT));
+            done.add(buf.readBoolean());
+        }
+        return new QuestLines.Line(id, title, party, state, note, desc, stage, obj, done, buf.readUtf(REWARD_TEXT), buf.readBoolean(),
+                buf.readBoolean(), buf.readBoolean());
+    }
+
+    /** The tracker's lines (D130, D131): at most {@link PlayerQuests#MAX_TRACKED} quests, sent when they change and at login. */
+    public record Hud(List<QuestLines.Line> lines) implements CustomPacketPayload {
+        public static final Type<Hud> TYPE = new Type<>(Encounter.id("quest_hud"));
+        public static final StreamCodec<FriendlyByteBuf, Hud> CODEC = StreamCodec.of(
+                (buf, h) -> {
+                    List<QuestLines.Line> l = h.lines.size() > PlayerQuests.MAX_TRACKED ? h.lines.subList(0, PlayerQuests.MAX_TRACKED) : h.lines;
+                    buf.writeVarInt(l.size());
+                    for (QuestLines.Line x : l) writeLine(buf, x);
+                },
+                buf -> {
+                    int n = count(buf, PlayerQuests.MAX_TRACKED);
+                    List<QuestLines.Line> l = new ArrayList<>(n);
+                    for (int i = 0; i < n; i++) l.add(readLine(buf));
+                    return new Hud(l);
+                });
+
+        @Override public Type<Hud> type() { return TYPE; }
     }
 
     public record Notice(boolean ok, String text) implements CustomPacketPayload {

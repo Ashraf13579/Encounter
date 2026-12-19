@@ -14,5 +14,7 @@
   "screen.encounter.quest.none_log": "No active quests. Find a quest board.",
   "screen.encounter.quest.none_board": "Nothing on this board for you right now.",
   "screen.encounter.quest.rewards": "Rewards",
-  "screen.encounter.quest.party": "Party quest"
+  "screen.encounter.quest.party": "Party quest",
+  "screen.encounter.quest.track": "Track",
+  "screen.encounter.quest.untrack": "Untrack"
 }

@@ -43,11 +43,21 @@ public final class QuestTriggers {
             if (e.getEntity() instanceof ServerPlayer sp) {
                 Quests.payOwed(sp);
                 recheckSoon(sp);
+                PartyBook.Party pt = Quests.party(sp);
+                QuestNet.refresh(sp.getServer(), sp, pt == null ? null : pt.id);   // the tracker's lines (D131)
             }
         });
         NeoForge.EVENT_BUS.addListener((PartyEvent.Left e) -> {
             MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
-            if (server != null && Parties.book(server).byId(e.getParty()) == null) PartyQuestData.get(server).drop(e.getParty());   // disbanded (D114)
+            if (server == null) return;
+            if (Parties.book(server).byId(e.getParty()) == null) PartyQuestData.get(server).drop(e.getParty());   // disbanded (D114)
+            ServerPlayer sp = Parties.player(server, e.getPlayer());
+            if (sp != null) QuestNet.refresh(server, sp, null);   // the party's quests leave the tracker
+        });
+        NeoForge.EVENT_BUS.addListener((PartyEvent.Joined e) -> {
+            MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+            ServerPlayer sp = server == null ? null : Parties.player(server, e.getPlayer());
+            if (sp != null) QuestNet.refresh(server, sp, null);   // the party's quests join the log and tracker
         });
     }
 

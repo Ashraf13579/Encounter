@@ -169,3 +169,76 @@ above these is an error.
 - `deliver` to an NPC (needs NPCs); `escort` and `defend` objectives; branching quests (via dialogue).
 - Quest board crafting balance and a board texture pass.
 **Why:** the brief: core and a simple GUI now; the full editor later.
+
+---
+
+# 0.8, part 2: the tracker, quest givers and dialogue (D130 to D139)
+
+The coordinator's follow-up brief: the D129 items players notice first. In order: a HUD quest tracker; NPC quest givers with
+dialogue trees, so map makers do not need CustomNPC (Ashraf's original pain point); the Hollow King chain given by an NPC.
+
+## D130. The HUD tracker
+The player's tracked quests (at most 3) are drawn at a screen edge: the title, then the current stage's objectives with counts,
+done ones ticked and dimmed. A newly accepted quest is tracked at once (the oldest tracked one drops off when a fourth comes).
+The log has a Track / Untrack button. The tracked list is saved with the player (server side), so it survives restarts and
+other computers. Client config (`config/encounter-quests-client.toml`; the music has `encounter-client.toml`): `tracker.enabled` (default true), `tracker.position`
+(`top_right` default, `top_left`, `right`, `left`), `tracker.scale` (0.5 to 1.5).
+**Why the server keeps the list:** the server already sends the lines (it alone knows party progress); keeping "which quests"
+next to the books means one message carries everything, and nothing is lost when the player changes machines.
+**Why top right:** the boss bar takes the top centre, chat the bottom left, the hotbar the bottom; top right is free in vanilla.
+
+## D131. How the tracker gets its lines
+A small `Hud` payload (at most 3 quests, 8 lines each) is sent when the player's or their party's quests change and at login.
+No per-tick traffic. The tracker hides while a screen is open or the debug screen is on, as vanilla's own HUD parts do.
+
+## D132. The quest giver: `encounter:quest_giver`
+An NPC that stands where it is put: no movement AI, it turns its head to the nearest player, it cannot be hurt or pushed
+(except by creative players and `/kill`), and it never despawns. Using it opens its dialogue. It looks like either a player-model
+person (`model: "player"` or `"slim"`, with any `skin` texture) or a villager (`model: "villager"`). `ghost: true` draws it see-through
+with a pale tint. Its name shows above it.
+**NPC presets:** `data/<ns>/encounter/npc/<path>.json` (name, model, skin, ghost, dialogue). `/encounter npc spawn <preset>` places
+one where you stand; `/encounter npc set <property> <value>` changes the nearest one. The NPC saves the preset's values, so editing
+the preset later does not change NPCs already placed (`/encounter npc refresh` re-reads them).
+**Why its own entity (not a villager with tags):** a villager trades, panics, sleeps, breeds and can be killed; turning all of that
+off from outside is fragile. A small mob of our own that does nothing but stand, look and talk is simpler and safer.
+
+## D133. Dialogue files: `data/<ns>/encounter/dialogue/<path>.json`
+A dialogue is a set of named nodes and a `start` node. A node has a `speaker` (default the NPC's name), `pages` of text (shown one
+after another with Next), `choices` (shown on the last page) and `redirect` (checked when the node is entered: the first entry
+whose `if` holds jumps to its `goto`, so one NPC greets you differently at each step of a chain). A choice has `text`, an optional
+`if` (hidden when it does not hold), `actions` (run in order), and `goto` (a node, or `end` to close). `{player}` in any text is the
+player's name.
+
+## D134. Conditions (`if`)
+All fields that are set must hold: `flags` (has all), `not_flags` (has none), `quests` (a list of `{id, state}`), `faction`
+(`{id, min, max}` list), `party_level` (at least), `party` (true: in a party; false: not). Quest states: `active`, `done` (finished
+at least once), `not_done`, `available` (could be accepted now, prerequisites and cooldown included), `turn_in` (active, and its
+current stage asks for an item the player carries).
+**Why only "and":** "or" is a second choice or a second redirect entry; trees stay readable without nested logic.
+
+## D135. Actions
+`accept` (a quest, prerequisites checked), `turn_in` (deliver the quest's items, as at a board), `set_flag`, `clear_flag`,
+`command` (run as the server at the player, permission 2, like quest rewards). An action that fails (a refused accept, nothing to
+turn in) stops the choice there: the player stays on the node and sees why, and the `goto` is not followed.
+**Why stop:** "Accept" that silently did nothing would send the player to a "Good luck!" page for a quest they do not have.
+
+## D136. The dialogue is run by the server
+The client shows a page and sends back only "choice N of node X with NPC E". The server keeps each player's open conversation
+(NPC, dialogue, node), checks the player is within 8 blocks of that NPC, re-checks the choice's condition, runs the actions and
+sends the next node. Clamped and rate-limited like the board. Walking away (more than 8 blocks) or the NPC vanishing ends it.
+
+## D137. Talking counts: the `talk` objective
+A new objective type, `talk`: `npc` (a preset id) and optionally `node` (a dialogue node). It is done when the player reaches that
+node (or opens that NPC's dialogue, without `node`). For a party quest any member's talk counts.
+**Why, next to flags:** "go and talk to the herald" is the most common quest step; a flag works but means a second file edit and a
+flag name to invent.
+
+## D138. The worked example: the Hollow Herald
+A ghostly herald (`encounter:hollow_herald`, our own skin, `ghost`) stands at the hall door. His dialogue
+(`encounter:hollow_king/herald`) offers the court, then the audience, then takes the Crown Shard (`turn_in`), and has lore pages and
+a farewell; what he says follows the party's quest states through `redirect`. The chain's quests keep their board too: the board
+and the herald are two doors to the same quests. `/encounter arena throne_hall` does not place him yet (D139).
+
+## D139. Limits and what is still later
+Limits: 64 nodes per dialogue, 8 pages per node, 6 choices per node, 8 actions per choice, 512 characters per page.
+Later: the editor GUI, an NPC placed by the arena structure, NPCs that walk a path, `deliver` objectives aimed at an NPC, voices.

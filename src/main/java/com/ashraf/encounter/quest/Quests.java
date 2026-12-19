@@ -140,6 +140,7 @@ public final class Quests {
         saveBook(p, def, book.with(id.toString(), QuestProgress.start(def)));
         UUID partyId = def.party() ? party(p).id : null;
         for (ServerPlayer sp : audience(p.getServer(), partyId, p)) {
+            setData(sp, data(sp).track(id.toString()));   // tracked at once on the HUD (D130), for every member online
             sp.sendSystemMessage(Component.literal((sp == p ? "Quest accepted: " : p.getName().getString() + " accepted a party quest: ") + def.title())
                     .withStyle(ChatFormatting.GOLD));
             String text = def.stages().get(0).text();
@@ -147,6 +148,7 @@ public final class Quests {
         }
         NeoForge.EVENT_BUS.post(new QuestEvent.Accepted(id, p, partyId));
         QuestTriggers.recheck(p);   // a flag or an item already carried may finish an objective at once
+        QuestNet.refresh(p.getServer(), p, partyId);
         return null;
     }
 
@@ -168,6 +170,7 @@ public final class Quests {
         for (ServerPlayer sp : audience(p.getServer(), party == null ? null : party.id, p))
             sp.sendSystemMessage(Component.literal("Quest abandoned: " + def.title()).withStyle(ChatFormatting.GRAY));
         NeoForge.EVENT_BUS.post(new QuestEvent.Abandoned(id, p, party == null ? null : party.id));
+        QuestNet.refresh(p.getServer(), p, party == null ? null : party.id);
         return null;
     }
 

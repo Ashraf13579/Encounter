@@ -24,7 +24,7 @@ public final class QuestScreen extends Screen {
     private final boolean board;
     private int x0, y0, w, h, listW, bodyTop, bodyBottom, scroll, seenVersion = -1;
     private String selected = "";
-    private Button accept, turnIn, abandon;
+    private Button accept, turnIn, abandon, track;
 
     public QuestScreen(boolean board) {
         super(Component.translatable(board ? "screen.encounter.quest_board" : "screen.encounter.quest_log"));
@@ -37,7 +37,7 @@ public final class QuestScreen extends Screen {
 
     /** The visible Accept, Turn in or Abandon button ({@code "accept"}, {@code "turn_in"}, {@code "abandon"}), else null. */
     Button visibleButton(String which) {
-        Button b = switch (which) { case "accept" -> accept; case "turn_in" -> turnIn; default -> abandon; };
+        Button b = switch (which) { case "accept" -> accept; case "turn_in" -> turnIn; case "track" -> track; default -> abandon; };
         return b != null && b.visible ? b : null;
     }
 
@@ -72,6 +72,7 @@ public final class QuestScreen extends Screen {
         accept = addRenderableWidget(button("screen.encounter.quest.accept", right - 60, by, 60, "Take this quest", () -> act(QuestPayloads.Action.ACCEPT)));
         turnIn = addRenderableWidget(button("screen.encounter.quest.turn_in", right - 60 - 64, by, 60, "Hand over what this quest asks you to bring", () -> act(QuestPayloads.Action.DELIVER)));
         abandon = addRenderableWidget(button("screen.encounter.quest.abandon", right - 60, by, 60, "Give this quest up (a party quest: leader only)", () -> act(QuestPayloads.Action.ABANDON)));
+        track = addRenderableWidget(button("screen.encounter.quest.track", right - 60 - 64, by, 60, "Show this quest on the screen while you play", () -> act(QuestPayloads.Action.TRACK)));
         updateButtons();
     }
 
@@ -102,6 +103,9 @@ public final class QuestScreen extends Screen {
         if (!accept.visible) turnIn.setX(x0 + w - 6 - 60);
         else turnIn.setX(x0 + w - 6 - 60 - 64);
         abandon.visible = !board && l != null && l.canAbandon();   // a party quest: only its leader sees Abandon (the server checks too)
+        track.visible = !board && l != null && l.state() == QuestLines.ACTIVE;
+        if (track.visible) track.setMessage(Component.translatable(l.tracked() ? "screen.encounter.quest.untrack" : "screen.encounter.quest.track"));
+        track.setX(abandon.visible ? x0 + w - 6 - 60 - 64 : x0 + w - 6 - 60);
     }
 
     @Override
@@ -163,7 +167,7 @@ public final class QuestScreen extends Screen {
         drawDetails(g);
         QuestPayloads.Notice n = ClientQuests.notice();
         if (n != null) {
-            int room = w - 12 - (accept.visible || abandon.visible ? 66 : 0) - (turnIn.visible ? 64 : 0);
+            int room = w - 12 - (accept.visible || abandon.visible ? 66 : 0) - (turnIn.visible || track.visible ? 64 : 0);
             List<FormattedCharSequence> parts = font.split(Component.literal(n.text()), Math.max(40, room));
             for (int i = 0; i < parts.size() && i < 2; i++) g.drawString(font, parts.get(i), x0 + 6, y0 + h - 22 + i * LINE, n.ok() ? GREEN : RED);
         }

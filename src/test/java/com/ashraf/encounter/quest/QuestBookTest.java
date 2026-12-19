@@ -61,6 +61,14 @@ class QuestBookTest {
         assertEquals("2 h 5 min", QuestBook.formatWait(7_500_000));
     }
 
+    @Test void theTrackedListKeepsTheNewestThree() {
+        PlayerQuests p = PlayerQuests.EMPTY.track("a").track("b").track("c");
+        assertEquals(java.util.List.of("c", "b", "a"), p.tracked());
+        assertSame(p, p.track("b"));
+        assertEquals(java.util.List.of("d", "c", "b"), p.track("d").tracked());
+        assertEquals(java.util.List.of("c", "a"), p.untrack("b").tracked());
+    }
+
     @Test void flagsAreCleanedAndCapped() {
         assertEquals("minecraft:met_the_smith", PlayerQuests.cleanFlag(" Met_The_Smith "));
         assertEquals("mymap:door/1", PlayerQuests.cleanFlag("mymap:door/1"));

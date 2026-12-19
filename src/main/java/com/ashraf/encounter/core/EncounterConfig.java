@@ -27,11 +27,31 @@ public final class EncounterConfig {
             .define("party.shortCommand", true);
     public static final ModConfigSpec COMMON_SPEC = C.build();
 
+    // CLIENT (config/encounter-quests-client.toml): the quest tracker (0.8, D130). Plain config values, no client classes, so it can live here.
+    private static final ModConfigSpec.Builder CL = new ModConfigSpec.Builder();
+    public static final ModConfigSpec.BooleanValue TRACKER_ENABLED = CL.comment("Show tracked quests on the screen (toggle per quest in the quest log, key J).")
+            .define("tracker.enabled", true);
+    public static final ModConfigSpec.ConfigValue<String> TRACKER_POSITION = CL.comment("Where the tracker sits: top_right, top_left, right or left.")
+            .define("tracker.position", "top_right", o -> o instanceof String s && java.util.List.of("top_right", "top_left", "right", "left").contains(s));
+    public static final ModConfigSpec.DoubleValue TRACKER_SCALE = CL.comment("Tracker text size, 0.5 to 1.5.")
+            .defineInRange("tracker.scale", 1.0, 0.5, 1.5);
+    public static final ModConfigSpec CLIENT_SPEC = CL.build();
+
     private EncounterConfig() {}
+
+    /** A client setting, or its default when the config is not loaded yet. */
+    public static <T> T clientValue(ModConfigSpec.ConfigValue<T> v) {
+        try {
+            return v.get();
+        } catch (IllegalStateException notLoaded) {
+            return v.getDefault();
+        }
+    }
 
     public static void register(ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, SPEC);
         container.registerConfig(ModConfig.Type.COMMON, COMMON_SPEC);
+        container.registerConfig(ModConfig.Type.CLIENT, CLIENT_SPEC, "encounter-quests-client.toml");   // music has encounter-client.toml
     }
 
     /** Safe to call before the config is loaded (early commands, tests): falls back to the default. */

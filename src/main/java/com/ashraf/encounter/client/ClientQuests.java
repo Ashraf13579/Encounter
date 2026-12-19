@@ -26,6 +26,7 @@ public final class ClientQuests {
             "key.categories.encounter");
 
     private static volatile QuestPayloads.View view;
+    private static volatile java.util.List<com.ashraf.encounter.quest.QuestLines.Line> hud = java.util.List.of();
     private static volatile int version;
     private static volatile QuestPayloads.Notice notice;
     private static volatile long noticeAt;
@@ -35,6 +36,7 @@ public final class ClientQuests {
         NeoForge.EVENT_BUS.addListener(ClientQuests::onTick);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             view = null;
+            hud = java.util.List.of();
             notice = null;
             version++;
         });
@@ -43,6 +45,7 @@ public final class ClientQuests {
     static void registerKeys(RegisterKeyMappingsEvent e) { e.register(KEY); }
 
     public static QuestPayloads.View view() { return view; }
+    public static java.util.List<com.ashraf.encounter.quest.QuestLines.Line> hud() { return hud; }
     public static int version() { return version; }
 
     static QuestPayloads.Notice notice() {
@@ -59,6 +62,8 @@ public final class ClientQuests {
             // only an explicit open opens a screen; updates for a screen just closed (CLOSE still on its way) are ignored
             if (v.open() && mc.player != null && !(mc.screen instanceof QuestScreen qs && qs.isBoard() == v.board())
                     && (mc.screen == null || mc.screen instanceof QuestScreen)) mc.setScreen(new QuestScreen(v.board()));
+        } else if (p instanceof QuestPayloads.Hud h) {
+            hud = h.lines();
         } else if (p instanceof QuestPayloads.Notice n) {
             notice = n;
             noticeAt = System.currentTimeMillis();

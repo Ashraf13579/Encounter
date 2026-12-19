@@ -354,6 +354,47 @@ public final class QuestGameTests {
         }
     }
 
+    // ---- the tracker (D130, D131) ----
+
+    @GameTest(template = ARENA)
+    public static void acceptedQuestsAreTrackedAndTheTrackerShowsTheirObjectives(GameTestHelper h) {
+        List<ResourceLocation> ids = new ArrayList<>();
+        for (int i = 0; i < 4; i++)
+            ids.add(put("track" + i, "{ \"title\": \"Track " + i + "\", \"stages\": [ { \"objectives\": [ { \"type\": \"kill\", \"entity\": \"minecraft:zombie\", \"count\": 2 } ] } ] }"));
+        FakePlayer p = player(h, "Tracker", 2.5, 2.5);
+        try {
+            Quests.accept(p, ids.get(0), true);
+            h.assertTrue(Quests.data(p).tracked().equals(List.of(ids.get(0).toString())), "an accepted quest is tracked at once");
+            for (int i = 1; i < 4; i++) Quests.accept(p, ids.get(i), true);
+            h.assertTrue(Quests.data(p).tracked().size() == PlayerQuests.MAX_TRACKED && !Quests.data(p).tracked().contains(ids.get(0).toString()),
+                    "three at most, the oldest drops off: " + Quests.data(p).tracked());
+            kill(h, EntityType.ZOMBIE, p);
+            List<QuestLines.Line> hud = QuestLines.hud(p);
+            h.assertTrue(hud.size() == 3 && hud.get(0).id().equals(ids.get(3).toString()), "newest first: " + hud.stream().map(QuestLines.Line::id).toList());
+            h.assertTrue(hud.get(0).objectives().get(0).endsWith("1/2") && hud.get(0).description().isEmpty(), "counts shown, long texts left out: " + hud.get(0).objectives());
+            QuestNet.onAction(p, new QuestPayloads.Action(QuestPayloads.Action.TRACK, ids.get(3).toString(), BlockPos.ZERO));
+            h.assertTrue(!Quests.data(p).tracked().contains(ids.get(3).toString()), "Untrack from the log");
+            QuestNet.onAction(p, new QuestPayloads.Action(QuestPayloads.Action.TRACK, ids.get(0).toString(), BlockPos.ZERO));
+            h.assertTrue(Quests.data(p).tracked().contains(ids.get(0).toString()), "Track from the log");
+            QuestNet.onAction(p, new QuestPayloads.Action(QuestPayloads.Action.TRACK, "encounter:test/nothing", BlockPos.ZERO));
+            h.assertTrue(!Quests.data(p).tracked().contains("encounter:test/nothing"), "a quest the player does not have cannot be tracked");
+            Quests.forceComplete(p, ids.get(0));
+            h.assertTrue(QuestLines.hud(p).stream().noneMatch(l -> l.id().equals(ids.get(0).toString())), "a finished quest leaves the tracker");
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+            buf.writeVarInt(PlayerQuests.MAX_TRACKED + 1);
+            boolean refused = false;
+            try {
+                QuestPayloads.Hud.CODEC.decode(buf);
+            } catch (RuntimeException e) {
+                refused = true;
+            }
+            h.assertTrue(refused, "a Hud of more than 3 quests is refused");
+            h.succeed();
+        } finally {
+            cleanup(h, null, ids, p);
+        }
+    }
+
     // ---- saving and limits (D124, D123) ----
 
     @GameTest(template = ARENA)
@@ -405,7 +446,7 @@ public final class QuestGameTests {
         QuestPayloads.Action.CODEC.encode(a, new QuestPayloads.Action(1, "x".repeat(5000), BlockPos.ZERO));
         h.assertTrue(QuestPayloads.Action.CODEC.decode(a).quest().length() == QuestPayloads.ID_TEXT, "an action's text is cut to " + QuestPayloads.ID_TEXT);
         List<QuestLines.Line> lines = new ArrayList<>();
-        for (int i = 0; i < 3; i++) lines.add(new QuestLines.Line("q" + i, "T" + i, i == 1, QuestLines.ACTIVE, "n", "d", "s", List.of("o 1/2"), List.of(false), "r", true, i == 2));
+        for (int i = 0; i < 3; i++) lines.add(new QuestLines.Line("q" + i, "T" + i, i == 1, QuestLines.ACTIVE, "n", "d", "s", List.of("o 1/2"), List.of(false), "r", true, i == 2, i == 0));
         FriendlyByteBuf v = new FriendlyByteBuf(Unpooled.buffer());
         QuestPayloads.View.CODEC.encode(v, new QuestPayloads.View(true, true, new BlockPos(1, 2, 3), "a:b", lines));
         h.assertTrue(QuestPayloads.View.CODEC.decode(v).lines().equals(lines), "a view survives the wire");

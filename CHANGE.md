@@ -41,7 +41,7 @@ Format of an entry:
   Tests 164 JUnit, 89 GameTests after the merge of main 0.7 (C133).
 - **Quests (0.8, C200 on, D110 to D129, branch `v0.8-quests`):** quest files (`docs/QUEST_JSON.md`), personal and party quests, six objective
   types, quest board block, quest log (key J), the Hollow King chain, optional `party_range`. Tests 180 JUnit, 97 GameTests;
-  real-client lab `quests` 19/19, two-player rig 29/29 (C201 to C204).
+  real-client lab `quests` 22/22, two-player rig 29/29 (C201 to C205); HUD tracker (C205).
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -732,6 +732,36 @@ Format of an entry:
     - kills by both players complete it;
     - both get +30 Light and Shadow.
 - **Open:** see Open work 13.
+
+### C205 (2026-12-19) 0.8 part 2 design (D130 to D139) and the HUD quest tracker
+- **Files:**
+  - `docs/VERSION_0.8.md` (part 2: tracker, quest givers, dialogue, the herald);
+  - `quest/PlayerQuests` (`tracked`, up to 3), `quest/QuestLines` (`hud`, `tracked` per line), `quest/QuestPayloads` (`Hud`,
+    `TRACK`, shared line writer and reader), `quest/QuestNet` (the tracker sent on every change, TRACK), `quest/Quests` (accept
+    tracks; accept and abandon refresh), `quest/QuestTriggers` (refresh at login and on party join or leave);
+  - `core/EncounterConfig` (CLIENT `encounter-quests-client.toml`: `tracker.enabled`, `tracker.position`, `tracker.scale`);
+  - new `client/QuestTracker` (GUI layer above the boss bar layer), `client/ClientQuests`, `client/QuestScreen` (Track /
+    Untrack), `client/EncounterClient` (one line), lang;
+  - `client/DevQuestLab` (+3 checks), `docs/quests/quest_tracker.png`.
+- **What:**
+  - Tracked quests appear at a screen edge (top right by default): the title, then the current stage's objectives with counts,
+    done ones ticked.
+  - A newly accepted quest is tracked at once by every online member. At most 3 are tracked; the oldest drops off.
+  - The log has Track and Untrack. The list is saved on the player.
+  - The server sends the tracker's lines only when they change and at login; nothing is sent per tick.
+  - The tracker hides while a screen is open, with F1 and with F3.
+- **Found on the way:**
+  - The music already registers a CLIENT config named `encounter-client.toml`; a second one crashed mod loading. The tracker
+    file has its own name.
+  - When the mod fails to load, `runGameTestServer` still ends "BUILD SUCCESSFUL". Always read the "required tests" line.
+- **Verified:**
+  - JUnit 184 and GameTests 100/100. New: `acceptedQuestsAreTrackedAndTheTrackerShowsTheirObjectives` (track on accept, 3 at
+    most, newest first, counts, Track/Untrack actions, untrackable unknown quest, a finished quest leaves, Hud limit).
+  - Real client, `quests`: 22/22. Three new checks:
+    - the accepted quest is on the tracker;
+    - it follows the stage ("Slay court knights 0/4");
+    - Untrack in the log clears it.
+  - Shot: `docs/quests/quest_tracker.png`.
 
 ## 2026-12-19 (0.7, Vaelith the Storm Wyrm: the flyer flagship, C150 to C199; decisions D90 to D99 in `docs/VERSION_0.7.md`)
 

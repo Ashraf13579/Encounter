@@ -25,10 +25,31 @@ public final class QuestLines {
      * abandon it (their own quest, or a party quest and they lead the party; D121).
      */
     public record Line(String id, String title, boolean party, int state, String note, String description, String stageText,
-                       List<String> objectives, List<Boolean> done, String rewards, boolean canDeliver, boolean canAbandon) {}
+                       List<String> objectives, List<Boolean> done, String rewards, boolean canDeliver, boolean canAbandon,
+                       boolean tracked) {}
 
-    /** The quest log: every active quest of the player, their own and their party's (missing ones last, D124). */
+    /** The quest log: every active quest of the player, their own and their party's (missing ones last, D124); tracked ones marked. */
     public static List<Line> log(ServerPlayer p) {
+        List<String> tracked = Quests.data(p).tracked();
+        return raw(p).stream().map(l -> tracked.contains(l.id()) ? withTracked(l) : l).toList();
+    }
+
+    /** The tracker (D130): the player's tracked quests that are active, in tracking order, without the long texts. */
+    public static List<Line> hud(ServerPlayer p) {
+        List<Line> all = raw(p), out = new ArrayList<>();
+        for (String id : Quests.data(p).tracked())
+            for (Line l : all)
+                if (l.id().equals(id) && l.state() == ACTIVE)
+                    out.add(new Line(l.id(), l.title(), l.party(), l.state(), l.note(), "", "", l.objectives(), l.done(), "", false, false, true));
+        return out;
+    }
+
+    private static Line withTracked(Line l) {
+        return new Line(l.id(), l.title(), l.party(), l.state(), l.note(), l.description(), l.stageText(), l.objectives(), l.done(),
+                l.rewards(), l.canDeliver(), l.canAbandon(), true);
+    }
+
+    private static List<Line> raw(ServerPlayer p) {
         List<Line> out = new ArrayList<>();
         addActive(out, Quests.data(p).book(), false, null, true);
         PartyBook.Party pt = Quests.party(p);
@@ -66,7 +87,7 @@ public final class QuestLines {
             ResourceLocation id = ResourceLocation.tryParse(e.getKey());
             QuestDef def = id == null ? null : QuestRegistry.get(id).orElse(null);
             if (def == null) {
-                if (boardFilter == null) out.add(new Line(e.getKey(), e.getKey(), party, MISSING, "missing quest file", "", "", List.of(), List.of(), "", false, mayAbandon));
+                if (boardFilter == null) out.add(new Line(e.getKey(), e.getKey(), party, MISSING, "missing quest file", "", "", List.of(), List.of(), "", false, mayAbandon, false));
                 continue;
             }
             if (def.party() != party || boardFilter != null && !def.boards().contains(boardFilter)) continue;
@@ -90,7 +111,7 @@ public final class QuestLines {
             done.add(d);
             deliver |= prog != null && !d && o.type().equals("deliver");
         }
-        return new Line(id, def.title(), def.party(), state, note, def.description(), s.text(), obj, done, rewards(def), deliver, mayAbandon);
+        return new Line(id, def.title(), def.party(), state, note, def.description(), s.text(), obj, done, rewards(def), deliver, mayAbandon, false);
     }
 
     /** "100 party XP, 30 XP, +50 Light and Shadow, 1 golden apple, a loot roll". */

@@ -32,6 +32,7 @@ public final class EncounterClient {
     @SubscribeEvent
     public static void guiLayers(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
         ClientBossTech.layers(event);
+        QuestTracker.layers(event);   // 0.8: tracked quests at the screen edge (D130)
     }
 
     @SubscribeEvent

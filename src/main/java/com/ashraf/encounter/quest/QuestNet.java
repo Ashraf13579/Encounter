@@ -52,6 +52,7 @@ public final class QuestNet {
             if (ctx.player() instanceof ServerPlayer sp) onAction(sp, p);
         }));
         r.playToClient(QuestPayloads.View.TYPE, QuestPayloads.View.CODEC, (p, ctx) -> ctx.enqueueWork(() -> clientSink.accept(p)));
+        r.playToClient(QuestPayloads.Hud.TYPE, QuestPayloads.Hud.CODEC, (p, ctx) -> ctx.enqueueWork(() -> clientSink.accept(p)));
         r.playToClient(QuestPayloads.Notice.TYPE, QuestPayloads.Notice.CODEC, (p, ctx) -> ctx.enqueueWork(() -> clientSink.accept(p)));
     }
 
@@ -83,17 +84,23 @@ public final class QuestNet {
         PacketDistributor.sendToPlayer(sp, view);
     }
 
-    /** Re-sends open screens of {@code actor} and of their party's online members after a change. */
+    /** Sends the tracker's lines to one player (D131). */
+    public static void sendHud(ServerPlayer sp) {
+        if (talks(sp)) PacketDistributor.sendToPlayer(sp, new QuestPayloads.Hud(QuestLines.hud(sp)));
+    }
+
+    /** After a change: re-sends the tracker of {@code actor} and their party's online members, and their open screens. */
     public static void refresh(MinecraftServer server, ServerPlayer actor, UUID party) {
-        if (VIEWERS.isEmpty() || server == null) return;
+        if (server == null) return;
         Set<UUID> who = new HashSet<>();
         if (actor != null) who.add(actor.getUUID());
         PartyBook.Party p = party == null ? null : Parties.book(server).byId(party);
         if (p != null) who.addAll(p.members());
         for (UUID u : who) {
-            if (!VIEWERS.containsKey(u)) continue;
             ServerPlayer sp = Parties.player(server, u);
-            if (sp != null) send(sp, false);
+            if (sp == null) continue;
+            sendHud(sp);
+            if (VIEWERS.containsKey(u)) send(sp, false);
         }
     }
 
@@ -133,6 +140,14 @@ public final class QuestNet {
                     String line = QuestTriggers.deliver(sp, id);
                     notice(sp, line.startsWith("Handed"), line);
                 }
+            }
+            case QuestPayloads.Action.TRACK -> {   // toggle (D130); only a quest the player has, own or party's
+                PlayerQuests d = Quests.data(sp);
+                String q = id == null ? "" : id.toString();
+                boolean has = QuestLines.log(sp).stream().anyMatch(l -> l.id().equals(q) && l.state() == QuestLines.ACTIVE);
+                if (d.tracked().contains(q)) Quests.setData(sp, d.untrack(q));
+                else if (has) Quests.setData(sp, d.track(q));
+                else notice(sp, false, "You do not have that quest.");
             }
             case QuestPayloads.Action.ABANDON -> {
                 String why = id == null ? "No such quest." : Quests.abandon(sp, id);

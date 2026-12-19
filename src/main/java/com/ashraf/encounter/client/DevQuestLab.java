@@ -119,10 +119,19 @@ final class DevQuestLab {
             level.addFreshEntity(b);
             king = b.getId();
         }));
+        DevShots.at(s + 82, () -> {   // the HUD tracker (D130): the accepted quest is tracked at once
+            List<String> rows = QuestTracker.rows();
+            result("the tracker shows the accepted quest", QuestTracker.showing(mc) && !rows.isEmpty() && rows.get(0).startsWith("The Hollow Court"), "rows " + rows);
+        });
         DevShots.at(s + 130, () -> DevShots.server(mc, (level, p) -> {
             var prog = partyBook(level, p).active().get(COURT);
             result("near the living King: the court moves to stage 2", prog != null && prog.stage() == 1, prog == null ? "not active" : "stage " + prog.stage());
         }));
+        DevShots.at(s + 133, () -> {
+            List<String> rows = QuestTracker.rows();
+            result("the tracker follows the stage: the knights, 0/4", rows.stream().anyMatch(r -> r.contains("Slay court knights") && r.endsWith("0/4")), "rows " + rows);
+            DevShots.shot(mc, "quest_tracker");
+        });
         // 5. four real wither skeletons, killed by the player's attack
         for (int i = 0; i < 4; i++) {
             int k = i;
@@ -203,6 +212,10 @@ final class DevQuestLab {
         DevShots.at(s + 430, () -> { mc.options.guiScale().set(2); mc.resizeDisplay(); });
         DevShots.at(s + 440, () -> { layout(mc, "log, gui scale 2"); DevShots.shot(mc, "quest_log_scale2"); });
         DevShots.at(s + 445, () -> { mc.options.guiScale().set(0); mc.resizeDisplay(); });
+        DevShots.at(s + 447, () -> click(mc, "track"));   // the court is tracked (accepted again above): Untrack
+        DevShots.at(s + 453, () -> result("Untrack in the log takes it off the tracker", QuestTracker.rows().isEmpty()
+                && screen(mc) != null && screen(mc).visibleButton("track") != null
+                && screen(mc).visibleButton("track").getMessage().getString().equals("Track"), "rows " + QuestTracker.rows()));
         DevShots.at(s + 455, () -> click(mc, "abandon"));
         DevShots.at(s + 470, () -> DevShots.server(mc, (level, p) -> {
             result("Abandon (as leader) drops the party quest", !partyBook(level, p).isActive(COURT), "");
