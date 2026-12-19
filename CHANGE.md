@@ -1695,6 +1695,11 @@ Format of an entry:
 - Verified twice on main: `cleanTest test runGameTestServer` 161 JUnit, 87/87 GameTests.
 - Flaky: `theTeleportLandsOnItsMark` (C92) failed once in 4 dragon-branch runs (landed 0.28 blocks off). Open work.
 
+### C100a (2026-12-19) Coordinator: brain map after 0.7
+- `docs/brain_map/index.html` and the artifact (version 1797657468-0a29): versions as built (0.5 the Hollow King, 0.6 the Behemoth plus
+  the template proofs, 0.7 Vaelith, 0.8 quests in progress; PvP moves to 0.9 with the editors); new ideas b16 to b20, q2, q7; open
+  questions are now the King's phase loops and the boss sounds.
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
