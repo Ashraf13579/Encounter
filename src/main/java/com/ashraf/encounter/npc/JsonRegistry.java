@@ -21,7 +21,7 @@ public final class JsonRegistry<T> extends SimpleJsonResourceReloadListener {
     private volatile Map<ResourceLocation, T> values = Map.of();
     private volatile Map<ResourceLocation, String> errors = Map.of();
 
-    JsonRegistry(String folder, Codec<T> codec, String what) {
+    public JsonRegistry(String folder, Codec<T> codec, String what) {
         super(new Gson(), folder);
         this.codec = codec;
         this.what = what;

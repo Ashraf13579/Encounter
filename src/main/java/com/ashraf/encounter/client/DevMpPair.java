@@ -112,6 +112,14 @@ final class DevMpPair {
         } else if (text.startsWith("[rig] herald ")) {
             int id = Integer.parseInt(text.substring("[rig] herald ".length()).trim());
             mc.execute(() -> DevMpHerald.guestTalk(mc, id));   // 0.8: Dev2 talks to the herald on its own client
+        } else if (text.equals("[rig] pvp accept")) {
+            mc.execute(() -> DevMpPvp.guestAccept(mc));   // 0.9: Dev2 accepts the challenge with its own command
+        } else if (text.equals("[rig] pvp watch")) {
+            mc.execute(() -> DevMpPvp.guestWatch(mc));
+        } else if (text.equals("[rig] pvp duel over")) {
+            mc.execute(() -> DevMpPvp.guestDuelOver(mc));
+        } else if (text.equals("[rig] pvp team over")) {
+            mc.execute(() -> DevMpPvp.guestTeamOver(mc));
         } else if (text.equals("[rig] let go")) {
             mc.execute(() -> {
                 at(clock + 1, () -> mc.options.keyShift.setDown(true));
@@ -347,6 +355,7 @@ final class DevMpPair {
         int end = DevMpKing.fight(mc, server, t + 385);   // 0.5: the Hollow King, one on his crown, one on the ground
         end = DevMpQuest.run(mc, server, end);   // 0.8: a party quest at a real board, in both players' logs, done by both
         end = DevMpHerald.run(mc, server, end);   // 0.8: both players talk to the Hollow Herald; the party's state is shared
+        end = DevMpPvp.run(mc, server, end);   // 0.9: a kit duel and a team match with respawns, real challenges and real hits
         at(end, () -> {
             Encounter.LOG.info("[MP] done, quitting");
             mc.stop();

@@ -1,0 +1,13 @@
+{
+  "name": "Party Clash",
+  "type": "team",
+  "team_size": 6,
+  "time_limit": 300,
+  "countdown": 5,
+  "lives": 1,
+  "rewards": [ { "faction": "encounter:light_and_shadow", "win": 10 } ],
+  "moments": {
+    "last_stand": [ { "effect": "minecraft:strength", "seconds": 15 }, { "effect": "minecraft:resistance", "seconds": 15 } ],
+    "overtime": { "seconds": 60, "effects": [ { "effect": "minecraft:glowing", "seconds": 60 } ] }
+  }
+}

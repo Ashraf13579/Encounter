@@ -67,6 +67,8 @@ public final class Parties {
 
     private static void onDamage(LivingIncomingDamageEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer victim) || !(e.getSource().getEntity() instanceof ServerPlayer attacker)) return;
+        // 0.9 (D156): inside a match the match's own friendly-fire rule decides, not the party's
+        if (com.ashraf.encounter.pvp.Matches.of(attacker.getUUID()) != null || com.ashraf.encounter.pvp.Matches.of(victim.getUUID()) != null) return;
         PartyBook book = book(victim.getServer());
         if (book != null && book.blocksDamage(attacker.getUUID(), victim.getUUID())) e.setCanceled(true);
     }

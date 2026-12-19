@@ -24,7 +24,7 @@ MAX_SECONDS = 900
 # in 0.4, its own grip bar while it climbs the boss Dev fights. 0.5 adds 6 host lines: the Hollow King, Dev2 on his crown (DevMpKing).
 # 0.8 adds 4 host lines and 1 guest line: a party quest accepted at a board, in Dev2's own log, done by both (DevMpQuest); and
 # 3 host lines and 1 guest line: both talk to the Hollow Herald, who knows what the party took (DevMpHerald).
-EXPECTED = 33
+EXPECTED = 41  # 0.9 (C252): +8 for the PvP step (a kit duel and a team match; host and guest checks)
 
 
 def say(msg):

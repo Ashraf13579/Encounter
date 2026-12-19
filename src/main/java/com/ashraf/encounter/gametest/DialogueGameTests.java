@@ -150,6 +150,17 @@ public final class DialogueGameTests {
     public static void theThroneHallPlacesTheHeraldOnce(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos corner = h.absolutePos(new BlockPos(0, 100, 0)), turned = corner.offset(60, 0, 0);
+        // C251: the halls reach past the test's own chunks; entities in chunks that are not entity-ticking are invisible to lookups,
+        // so the test loads them itself (and releases only the chunks it forced, C208)
+        List<net.minecraft.world.level.ChunkPos> forced = new java.util.ArrayList<>();
+        for (int cx = (corner.getX() - 8) >> 4; cx <= (corner.getX() + 110) >> 4; cx++)
+            for (int cz = (corner.getZ() - 8) >> 4; cz <= (corner.getZ() + 50) >> 4; cz++)
+                if (!level.getForcedChunks().contains(net.minecraft.world.level.ChunkPos.asLong(cx, cz)) && level.setChunkForced(cx, cz, true))
+                    forced.add(new net.minecraft.world.level.ChunkPos(cx, cz));
+        h.runAfterDelay(5, () -> hallTwice(h, level, corner, turned, forced));
+    }
+
+    private static void hallTwice(GameTestHelper h, ServerLevel level, BlockPos corner, BlockPos turned, List<net.minecraft.world.level.ChunkPos> forced) {
         List<Arenas.Placed> all = new java.util.ArrayList<>();
         try {
             Arenas.Placed a = Arenas.place(level, Encounter.id("throne_hall"), corner, Rotation.NONE);
@@ -175,6 +186,7 @@ public final class DialogueGameTests {
                 level.getEntitiesOfClass(BossEntity.class, AABB.of(p.box()).inflate(2)).forEach(Entity::discard);
                 level.getEntitiesOfClass(QuestGiverEntity.class, AABB.of(p.box()).inflate(2)).forEach(Entity::discard);
             }
+            for (net.minecraft.world.level.ChunkPos c : forced) level.setChunkForced(c.x, c.z, false);
         }
     }
 

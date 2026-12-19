@@ -44,6 +44,10 @@ Format of an entry:
   real-client lab `quests` 22/22, two-player rig 29/29 (C201 to C205); HUD tracker (C205); quest givers and dialogue, the Hollow Herald (C206, C207; herald lab 21/21);
   the throne hall places the herald (C208); **mod_version 0.8.0** (C210). Now 194 JUnit, 103 GameTests, rig 33/33, labs quests 22/22,
   herald 21/21, king 29/29, behemoth 17/17.
+- **PvP (0.9, C250 on, D150 to D162, branch `v0.9-pvp`):** matches (duel, team, boss_assisted) in arenas or a field dome,
+  elimination instead of death, snapshot and restore, `/pvp` challenge and queue, fight HUD, moments (last stand, overtime, first
+  blood), Light and Shadow for wins. 208 JUnit, 107 GameTests, two-player rig 41/41 (a real duel and a team match, C252).
+  mod_version still 0.8.0 (C253). Guide `docs/PVP_JSON.md`.
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -603,6 +607,111 @@ Format of an entry:
   grip only reaches it if the knight stands still; 2.5 leaves room. The save format is unchanged (same `Broken` and `PartHp` keys).
 - **Verified:** 130 JUnit, 53 GameTests; `-DencounterScenes=all` 51/51 (grips at 1.89 and 1.98 from the hands when use was pressed);
   `mp_pair.py` 18/18.
+
+## 2026-12-19 (0.9, PvP matches, C250 on; decisions D150 to D162 in `docs/VERSION_0.9.md`; branch `v0.9-pvp`)
+
+### C250 (2026-12-19) 0.9 design: PvP matches (D150 to D162)
+- **Files:** new `docs/VERSION_0.9.md`.
+- **What:** the design for PvP matches. Arenas and modes as data (D150, D151), with a field dome when no arena is built. Three
+  types: duel, team (parties as teams), boss_assisted (D152). Elimination instead of death (D153). Snapshot and restore, so nothing
+  is lost (D154). `/pvp` commands (D155). Match flow and rules (D156). The boss boon (D157). Rewards and stats (D158). Fight
+  moments: last stand, overtime with a closing dome, first blood (D159). HUD (D160). Shipped modes (D161). Limits (D162).
+- **Why:** the coordinator's 0.9 brief (Ashraf's ask: "making pvp fights new and different, epic fights and better fight intent").
+  Where the design differs from the coordinator's steer, the reasons are in the decisions:
+  - a field dome instead of arena-only, so PvP works on any server with no building;
+  - "no item loss" by never dying, plus a snapshot, instead of keep-inventory rules.
+- **Verified:** design only; sent to the coordinator.
+- **Open:** none for the design.
+
+### C251 (2026-12-19) The PvP core: matches, arenas, modes, commands, HUD
+- **Files:**
+  - new `pvp/`:
+    - pure, JUnit-tested: `Bounds`, `MatchState`;
+    - codecs: `ModeDef`, `ArenaDef`;
+    - runtime: `Snapshot`, `Match`, `Matches`;
+    - entry and support: `Pvp` (registration, attachments, registries, `problems()`), `PvpRewards`, `PvpNet` (the HUD payload,
+      clamped both ways), `PvpCommands`.
+  - new `client/PvpHud.java`;
+  - mode files in `data/encounter/encounter/pvp/mode/`: `duel`, `duel_kit`, `team`, `team_deathmatch`, `boss_brawl`;
+  - tests: `src/test/.../pvp/BoundsTest` (5), `MatchStateTest` (9); `gametest/PvpGameTests` (4).
+  - Changed:
+    - `Encounter.java`: one register line. The garbled 0.8 comment on the Quests and Npcs lines is fixed.
+    - `npc/JsonRegistry`: constructor public, so `pvp` reuses it.
+    - `command/EncounterCommands`: `/encounter errors` includes PvP problems.
+    - `core/EncounterConfig`: `pvp.shortCommand`, default true.
+    - `party/Parties.onDamage`: no say when either player is in a match; the mode's friendly fire decides.
+    - `boss/BossEntity`: `matchBoss()`. A match boss has no participants (no points, party XP or quest credit) and drops no
+      loot or XP.
+    - `client/EncounterClient`: the HUD setup and layer.
+- **What:**
+  - **Lethal hit:** in `LivingDamageEvent.Pre`, a hit that would kill a match player is set to 0 and becomes an elimination
+    (spectator until respawn or the end). There is no death, no totem and no drops. `LivingDeathEvent` is a fallback cancel.
+  - **Snapshot and restore:** the snapshot is stored on the player (an attachment), so a logout or a crash is restored at the
+    next login.
+  - **Sealed matches:**
+    - match players are clamped inside the bounds; others are pushed out;
+    - nobody outside can deal or take damage across the edge;
+    - pets count as their owner;
+    - containers, item drops and block breaking are blocked.
+  - **Match flow:**
+    - countdown with a freeze;
+    - fight, then overtime when level (the dome closes to half);
+    - ends by last standing or score;
+    - after time: score, then players standing, then lives; damage dealt only after overtime.
+  - **Rewards:** the mode's faction points and per-type stats. A match boss fights everyone; its boon goes to the last hit or the
+    most damage.
+  - **Commands:** challenge, accept, decline with clickable buttons; queue by mode and size; leave, list, stats; ops start and stop.
+  - **Bounds in particles:** a ground ring and a half-height ring for a dome; a box's floor edges. They turn red in overtime.
+  - **Kits:** armour and a shield are worn.
+- **Why:** D150 to D162.
+- **Verified:**
+  - JUnit: the 14 new tests pass (see C253 for the full suite).
+  - GameTests:
+    - shipped modes load and bad files are refused;
+    - a kit duel saves everyone and gives everything back (inventory, faction points, stats);
+    - matches are sealed, and the last player makes a stand;
+    - the boss gives its boon to the last hit and drops nothing.
+- **Open:** see Open work 14.
+
+### C252 (2026-12-19) The two-player rig fights a duel and a team match; the herald test loads its own chunks
+- **Files:**
+  - new `client/DevMpPvp.java`;
+  - `client/DevMpPair.java` (the step, and four guest messages);
+  - `tools/mp_pair.py` (EXPECTED 33 to 41);
+  - `gametest/DialogueGameTests.theThroneHallPlacesTheHeraldOnce`.
+- **What:**
+  - **The PvP rig step:** Dev challenges Dev2 with `/pvp challenge Dev2 encounter:duel_kit`, and Dev2 accepts with its own
+    `/pvp accept`. After the countdown, Dev knocks Dev2 out with real sword attacks from its own client. Then Dev leaves the
+    party, and a team match (score 2, unlimited lives, respawn 2 s) runs Dev against "Dev2's party". The checks run on the server
+    and on each client.
+  - **The herald test:** the thrones it places reach past the test's own chunks. The test now forces those chunks itself and
+    releases only the ones it forced (as C208 did for the King test).
+- **Why:**
+  - The rig is the coordinator's ask: real damage between real players.
+  - The herald test failed 2 of 4 runs on this branch ("placing again keeps the one herald: 0"). The entity lookup is empty in
+    chunks that are not entity-ticking, and with 4 more PvP tests the layout moved the hall onto unloaded chunks.
+- **Verified:**
+  - **Rig:** 41/41 ALL PASS, run 2. Run 1 was 40/41: the score was read only while the match ran, so the winning point was
+    missed. Fixed in the rig.
+  - **Duel:** Dev2's death count stayed the same and Dev2 never saw a death screen. Both got their own items and game mode back;
+    Dev got +10 Light and Shadow (130 to 140) and 1 duel win.
+  - **Team match:** Dev2 was seen as a spectator and respawned; the second knock-out won at 2; both were restored.
+  - **HUD on the guest's own client:** countdown, fight, the other side's score, gone after the match.
+  - **Shots:** `encounter_mp_host_pvp_fight.png` and `encounter_mp_guest_pvp_hud.png` (scratchpad `mp_pvp2`).
+  - **GameTests:** 107/107 in 2 runs after the herald fix.
+- **Open:** Open work 14.
+
+### C253 (2026-12-19) PvP docs, schemas, changelog; version kept at 0.8.0
+- **Files:**
+  - new `docs/PVP_JSON.md`, `docs/pvp_mode.schema.json`, `docs/pvp_arena.schema.json`;
+  - `CHANGELOG.md` (0.9.0, in progress);
+  - this file.
+- **What:** the map maker's guide (commands, mode and arena keys, an example of each, shipped modes) and JSON schemas; the
+  changelog in player words.
+- **Why:** CLAUDE.md asks for data docs and a player changelog.
+- **Decision:** `mod_version` stays 0.8.0 until 0.9 is finished and landed by the coordinator (0.9 is a core, not a release).
+- **Verified:** both schemas parse as JSON. Full run after all of the above: see the commit message (JUnit count and GameTests).
+- **Open:** Open work 14.
 
 ## 2026-12-19 (0.8, the quest core, C200 to C249; decisions D110 to D129 in `docs/VERSION_0.8.md`; branch `v0.8-quests`)
 
@@ -2056,3 +2165,11 @@ Format of an entry:
     - Not tested: a dedicated server; 3+ real players; `party_range` with real players (GameTest only).
     - Lab `king`: one aiming flake in 4 runs (the crosshair picked another part, C209).
     - main has the `KingArenaGameTests` chunk bug fixed here in C208 until 0.8 lands.
+14. PvP (0.9, C250 to C253), still open:
+    - Not built: arena files are hand-written (no in-game wand or editor); no shipped arena (the field dome covers it); ranked
+      queues and seasons; spectating with a free camera (the eliminated use vanilla spectator mode inside the bounds); kit
+      selection screens.
+    - Not tested: a dedicated server; 3+ real players; boss_brawl with real players (GameTest only); `/pvp queue` with real
+      players (GameTest of the pairing only via commands' test hooks); a box arena in the real client; login restore after a
+      real crash (the attachment path is the same as logout, which the GameTest covers through `Snapshot.restore`).
+    - The HUD has not been checked at GUI scale 4 or with the boss bar and the quest tracker all showing at once.

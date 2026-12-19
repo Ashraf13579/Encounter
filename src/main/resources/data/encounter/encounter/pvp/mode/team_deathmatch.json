@@ -1,0 +1,16 @@
+{
+  "name": "Team Deathmatch",
+  "type": "team",
+  "team_size": 6,
+  "time_limit": 300,
+  "countdown": 5,
+  "lives": 0,
+  "respawn_seconds": 3,
+  "win": "score",
+  "score_to_win": 10,
+  "rewards": [ { "faction": "encounter:light_and_shadow", "win": 10 } ],
+  "moments": {
+    "first_blood": [ { "effect": "minecraft:speed", "seconds": 10 } ],
+    "overtime": { "seconds": 60, "effects": [ { "effect": "minecraft:glowing", "seconds": 60 } ] }
+  }
+}

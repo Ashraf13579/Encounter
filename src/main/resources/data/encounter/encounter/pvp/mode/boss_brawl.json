@@ -1,0 +1,21 @@
+{
+  "name": "Boss Brawl",
+  "type": "boss_assisted",
+  "team_size": 6,
+  "time_limit": 420,
+  "countdown": 5,
+  "lives": 3,
+  "respawn_seconds": 5,
+  "field_radius": 24,
+  "boss": {
+    "id": "encounter:ash_warg",
+    "boon_by": "last_hit",
+    "boon": [ { "effect": "minecraft:strength", "seconds": 30 }, { "effect": "minecraft:speed", "seconds": 30 }, { "effect": "minecraft:regeneration", "seconds": 10 } ],
+    "respawn": 120
+  },
+  "rewards": [ { "faction": "encounter:light_and_shadow", "win": 10 } ],
+  "moments": {
+    "last_stand": [ { "effect": "minecraft:strength", "seconds": 15 }, { "effect": "minecraft:resistance", "seconds": 15 } ],
+    "overtime": { "seconds": 60, "effects": [ { "effect": "minecraft:glowing", "seconds": 60 } ] }
+  }
+}

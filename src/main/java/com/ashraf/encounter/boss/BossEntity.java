@@ -389,6 +389,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
      * within 128 blocks. Used for {@code per_player} loot and the Defeated event.
      */
     public java.util.Set<UUID> participants(ServerLevel level) {
+        if (matchBoss()) return java.util.Set.of();   // 0.9 (D157): a match's boss gives no loot, points, party XP or quest credit
         java.util.Set<UUID> out = new java.util.LinkedHashSet<>(damageBy.keySet());
         var book = com.ashraf.encounter.party.Parties.book(level.getServer());
         if (book != null) {
@@ -422,6 +423,15 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     }
 
     // ---- death and loot ----
+
+    /** A boss spawned for a PvP match (D157). */
+    public boolean matchBoss() { return getTags().contains(com.ashraf.encounter.pvp.Pvp.MATCH_BOSS_TAG); }
+
+    @Override
+    protected boolean shouldDropLoot() { return !matchBoss() && super.shouldDropLoot(); }
+
+    @Override
+    public boolean shouldDropExperience() { return !matchBoss() && super.shouldDropExperience(); }
 
     @Override
     public void die(DamageSource source) {

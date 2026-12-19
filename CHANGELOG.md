@@ -104,3 +104,36 @@
 **Fixed**
 - In singleplayer, a hit on a boss's weak point could count as a hit on the part next to it (the crown as the head), so parts
   did not break when they should. A boss and its parts now always agree on which part is which.
+
+## 0.9.0 (in progress): PvP matches
+
+**Fight anyone, anywhere, and lose nothing**
+- `/pvp challenge <player>` sends a challenge with [Accept] and [Decline]. On Accept, a dome of light rises between you (or the
+  match goes to a built arena), a countdown runs, and the fight is on.
+- Nobody dies in a match. A blow that would kill you knocks you out instead: you watch as a spectator until you come back (if you
+  have lives left) or until the match ends. No death screen, nothing dropped, no totem used.
+- At the end everyone gets back exactly what they brought, and returns to where they stood: arrows shot, potions drunk, golden
+  apples eaten and armour worn down all come back. Nothing won in a match is kept either, so a match never costs or pays items.
+- A panel at the top left shows the time, both sides and how many are still standing (or the score), and your lives.
+
+**Ways to play**
+- **Duel**: one against one, with your own gear, or **Iron Duel** with the same iron kit for both.
+- **Party Clash**: your party against another. When a team is down to its last fighter, that player makes a **last stand**
+  (Strength and Resistance for 15 s) and everyone hears about it.
+- **Team Deathmatch**: respawns, first to 10 knock-outs; first blood gives a burst of speed.
+- **Boss Brawl**: two parties and the Ash Warg in the middle, fighting everyone. Whoever lands its last hit wins a boon (Strength,
+  Speed and Regeneration) for their whole team, and it comes back two minutes later. Hit the other team, or the boss, or wait to
+  steal the kill?
+- At the time limit a level match goes to **overtime**: everyone glows, and the dome closes in.
+- `/pvp queue` finds you an opponent of the same size. `/pvp leave` gives up. `/pvp stats` shows your wins and losses.
+- A win gives +10 Light and Shadow: a fair fight won is honourable, and losing one costs nothing.
+
+**For map makers and server owners**
+- Arenas and match rules are datapack files: arenas (a dome or a box, spawn points per team, a boss point) and modes (team size, time
+  limit, lives, score, kit, friendly fire, rewards, fight moments, the boss and its boon). See `docs/PVP_JSON.md`; JSON schemas are
+  included.
+- Players in a match stay inside it, others are kept out, and nobody outside can hurt them or be hurt by them. Containers and
+  dropping items are blocked in a match. A player who logs out is out of the match and gets their things back on their return,
+  even after a crash.
+- `/encounter pvp start <mode> <arena|field> <players> vs <players>` and `/encounter pvp stop <match>` for operators. `/pvp` can be
+  turned off in the common config if another mod uses it (`/encounter pvp` always works).

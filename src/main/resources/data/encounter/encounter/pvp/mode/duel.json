@@ -1,0 +1,11 @@
+{
+  "name": "Duel",
+  "type": "duel",
+  "time_limit": 180,
+  "countdown": 5,
+  "lives": 1,
+  "rewards": [ { "faction": "encounter:light_and_shadow", "win": 10 } ],
+  "moments": {
+    "overtime": { "seconds": 60, "effects": [ { "effect": "minecraft:glowing", "seconds": 60 } ] }
+  }
+}

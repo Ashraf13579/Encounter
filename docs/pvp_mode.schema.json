@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Encounter PvP mode (data/<ns>/encounter/pvp/mode/<path>.json)",
+  "description": "See docs/PVP_JSON.md and docs/VERSION_0.9.md (D150 to D162).",
+  "type": "object",
+  "required": ["name", "type"],
+  "additionalProperties": false,
+  "$defs": {
+    "effect": {
+      "type": "object", "required": ["effect"], "additionalProperties": false,
+      "properties": {
+        "effect": { "type": "string", "description": "An effect id, e.g. minecraft:strength" },
+        "amplifier": { "type": "integer", "minimum": 0, "maximum": 9, "default": 0 },
+        "seconds": { "type": "integer", "minimum": 1, "maximum": 3600, "default": 10 }
+      }
+    },
+    "effects": { "type": "array", "items": { "$ref": "#/$defs/effect" }, "maxItems": 8 }
+  },
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "maxLength": 48 },
+    "type": { "enum": ["duel", "team", "boss_assisted"] },
+    "team_size": { "type": "integer", "minimum": 1, "maximum": 16, "default": 1 },
+    "time_limit": { "type": "integer", "minimum": 30, "maximum": 3600, "default": 300 },
+    "countdown": { "type": "integer", "minimum": 0, "maximum": 30, "default": 5 },
+    "lives": { "type": "integer", "minimum": 0, "maximum": 99, "default": 1, "description": "0 = unlimited (needs win: score)" },
+    "respawn_seconds": { "type": "integer", "minimum": 0, "maximum": 60, "default": 3 },
+    "win": { "enum": ["last_standing", "score"], "default": "last_standing" },
+    "score_to_win": { "type": "integer", "minimum": 0, "maximum": 1000, "default": 0 },
+    "friendly_fire": { "type": "boolean", "default": false },
+    "kit": {
+      "type": "array", "maxItems": 41,
+      "items": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "count": { "type": "integer", "minimum": 1, "maximum": 99 } } }
+    },
+    "field_radius": { "type": "integer", "minimum": 4, "maximum": 64, "default": 16 },
+    "rewards": {
+      "type": "array", "maxItems": 8,
+      "items": {
+        "type": "object", "required": ["faction"], "additionalProperties": false,
+        "properties": {
+          "faction": { "type": "string" },
+          "win": { "type": "integer", "minimum": -1000, "maximum": 1000 },
+          "loss": { "type": "integer", "minimum": -1000, "maximum": 1000 },
+          "draw": { "type": "integer", "minimum": -1000, "maximum": 1000 }
+        }
+      }
+    },
+    "moments": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "last_stand": { "$ref": "#/$defs/effects" },
+        "first_blood": { "$ref": "#/$defs/effects" },
+        "overtime": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "seconds": { "type": "integer", "minimum": 0, "maximum": 600 }, "effects": { "$ref": "#/$defs/effects" } }
+        }
+      }
+    },
+    "boss": {
+      "type": "object", "required": ["id"], "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "description": "An Encounter boss id" },
+        "boon_by": { "enum": ["last_hit", "most_damage"], "default": "last_hit" },
+        "boon": { "$ref": "#/$defs/effects" },
+        "respawn": { "type": "integer", "minimum": 0, "maximum": 3600, "default": 0 }
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Encounter PvP arena (data/<ns>/encounter/pvp/arena/<path>.json)",
+  "description": "See docs/PVP_JSON.md and docs/VERSION_0.9.md (D151).",
+  "type": "object",
+  "required": ["name", "shape", "spawns"],
+  "additionalProperties": false,
+  "$defs": { "xyz": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 } },
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "maxLength": 48 },
+    "dimension": { "type": "string", "default": "minecraft:overworld" },
+    "shape": {
+      "type": "object", "required": ["type"], "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["dome", "box"] },
+        "center": { "$ref": "#/$defs/xyz" },
+        "radius": { "type": "number", "minimum": 4, "maximum": 128, "default": 16 },
+        "min": { "$ref": "#/$defs/xyz" },
+        "max": { "$ref": "#/$defs/xyz" }
+      }
+    },
+    "spawns": {
+      "type": "array", "minItems": 2, "maxItems": 32,
+      "items": {
+        "type": "object", "required": ["team", "pos"], "additionalProperties": false,
+        "properties": { "team": { "enum": [0, 1] }, "pos": { "$ref": "#/$defs/xyz" }, "yaw": { "type": "number" } }
+      }
+    },
+    "boss": { "$ref": "#/$defs/xyz" },
+    "modes": { "type": "array", "items": { "type": "string" } }
+  }
+}

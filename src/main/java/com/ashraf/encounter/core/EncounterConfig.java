@@ -25,6 +25,8 @@ public final class EncounterConfig {
     private static final ModConfigSpec.Builder C = new ModConfigSpec.Builder();
     public static final ModConfigSpec.BooleanValue PARTY_SHORT_COMMAND = C.comment("Also register /party as a short form of /encounter party. Turn off if another mod uses /party.")
             .define("party.shortCommand", true);
+    public static final ModConfigSpec.BooleanValue PVP_SHORT_COMMAND = C.comment("Also register /pvp as a short form of /encounter pvp (0.9, D155). Turn off if another mod uses /pvp.")
+            .define("pvp.shortCommand", true);
     public static final ModConfigSpec COMMON_SPEC = C.build();
 
     // CLIENT (config/encounter-quests-client.toml): the quest tracker (0.8, D130). Plain config values, no client classes, so it can live here.
@@ -76,6 +78,14 @@ public final class EncounterConfig {
             return PARTY_SHORT_COMMAND.get();
         } catch (IllegalStateException notLoaded) {
             return PARTY_SHORT_COMMAND.getDefault();
+        }
+    }
+
+    public static boolean pvpShortCommand() {
+        try {
+            return PVP_SHORT_COMMAND.get();
+        } catch (IllegalStateException notLoaded) {
+            return PVP_SHORT_COMMAND.getDefault();
         }
     }
 }
