@@ -20,7 +20,9 @@ captioned MP4, a contact sheet and per-tick frame strips of every attack (C75, C
    `./gradlew runClient -I tools/blender/ingame_reel/reel.init.gradle` (quick-play into the world, 1280x720).
 5. After "reel camera ready" in the log, bring the window to the front (a covered window captures black) and record:
    `ffmpeg -f gdigrab -framerate 20 -t 335 -i "title=Minecraft NeoForge* 1.21.1 - Singleplayer" -c:v libx264 -crf 14 rec.mp4`
-   (once, the capture ran past `-t` to 641 s: watch it and stop it at 335 s). Stop the client, remove the 4 files and the world,
+   (once, the capture ran past `-t` to 641 s: watch it and stop it at 335 s). gdigrab picks the window by title, and every dev
+   client has the same title: if another client starts during the slot, it can be captured instead. Check the frames for the
+   King (`process.py` fails if the loop length does not match), or capture by window handle. Stop the client, remove the 4 files and the world,
    release the client lock (`docs/ANIMATION_QUALITY.md`).
 6. Frames: `ffmpeg -i rec.mp4 -vf fps=20 frames/%05d.png`; then `python process.py frames <out>/reel.json <final> <ffmpeg.exe>`
    finds the marker, checks the loop length against `reel.json`, crops around the King, burns the captions, adds a title card
