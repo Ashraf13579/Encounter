@@ -726,6 +726,29 @@ Format of an entry:
   `hide_bone`; torso [0,0.89,0] size [1.5,1.4]; sword `right_item` [0,0,1.55]; grips torso [0,0.375,-0.6] and [0,1.3,-0.6], pauldron
   tops [-+0.28,0.25,-0.4], crown [0,0.2,-0.6]); use the clip mapping in C72; then a king lab run to judge motion.
 
+### C75 (2026-12-19) Every clip of the King, played in the real client: a captioned video and a contact sheet
+- **Files:** `docs/models/hollow_king/hollow_king_clips_ingame.mp4` (104.7 s, 1280x720, 20 fps, 15.5 MB) and
+  `hollow_king_clips_contact_sheet.jpg` (one key pose per clip); new `tools/blender/ingame_reel/` (`build_reel.py`, `process.py`,
+  `reel.init.gradle`, the camera datapack, README with the steps). No Java changed.
+- **What:** all 39 clip names in fight order (idle, walk x2, hit; duel enter, cleave, lunge, slam, guard; court enter, `phase_enter`,
+  summon, beam, shake; hollow enter, `idle_hollow`, `walk_hollow` x2, `hit_hollow`, the five `*_hollow` pairs, teleport, kingsfall;
+  death). Each has a 1 s title card (name, phase, length), and every frame has the clip name and time burned in. A windup runs straight
+  into its release, as in the fight. Every frame comes from the real game: GeckoLib playing a one-loop "reel" model installed in
+  `encounter_models` over `encounter:hollow_king`, in a quick-play flat world. The view is three-quarter front by day, with the
+  player as a spectator, and is cut by a marker (1 s with the King hidden) found in the recording. The measured loop was 73.55 s
+  against 73.50 s in the file, so the in-game timing matches the clips.
+- **How it went:**
+  - The first recordings failed: his random-stroll goal walked him out of frame. NoAI froze him, because the server then sends no
+    base loop. A covered window captured black.
+  - The boss file had meanwhile moved to `encounter:hollow_king` (C87), so the first install over `knight` showed the release idle
+    (period 3.2 s).
+  - The fix: movement speed 0, pinned each tick, the reel installed as `hollow_king`, and the window brought to the front.
+  - Two other clients (scenes=all, 01:16 and 01:21) started while the reel model was installed over `knight` and may show it; the
+    coordinator was told. Files were removed after each try. `encounter_models` now holds only `pack.mcmeta`, and the temporary world
+    is deleted.
+- **Not shown:** the clips under the fight's own control (blended into each other by the animator, sped up to a telegraph); effects
+  and sounds; night; the server-driven chest state.
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
