@@ -47,12 +47,14 @@ public final class EncounterCommands {
                     var errs = BossRegistry.errors();
                     var ferrs = com.ashraf.encounter.faction.FactionRegistry.errors();
                     var perrs = com.ashraf.encounter.party.ProgressionRegistry.errors();
-                    if (errs.isEmpty() && ferrs.isEmpty() && perrs.isEmpty())
-                        c.getSource().sendSuccess(() -> Component.literal("No boss, faction or party progression file failed to load in the last reload."), false);
+                    var merrs = com.ashraf.encounter.music.BossMusicRegistry.errors();   // C97: music too (was only /encounter music errors, D57)
+                    if (errs.isEmpty() && ferrs.isEmpty() && perrs.isEmpty() && merrs.isEmpty())
+                        c.getSource().sendSuccess(() -> Component.literal("No boss, boss music, faction or party progression file has a problem."), false);
                     errs.forEach((id, why) -> c.getSource().sendFailure(Component.literal("boss " + id + ": " + why)));
+                    merrs.forEach((id, why) -> c.getSource().sendFailure(Component.literal("boss music " + id + ": " + why)));
                     ferrs.forEach((id, why) -> c.getSource().sendFailure(Component.literal("faction " + id + ": " + why)));
                     perrs.forEach((id, why) -> c.getSource().sendFailure(Component.literal("party progression " + id + ": " + why)));
-                    return errs.size() + ferrs.size() + perrs.size();
+                    return errs.size() + merrs.size() + ferrs.size() + perrs.size();
                 }))
                 .then(op("spawn").then(Commands.argument("boss", StringArgumentType.string()).suggests(BOSS_IDS).executes(c -> {
                     ResourceLocation id = bossId(c);

@@ -47,7 +47,7 @@ File: `data/<namespace>/encounter/boss_music/<boss path>.json`, the **same id as
 - The server repeats the current phase every 10 s, so a client that missed something catches up; with no word from the server for 30 s the
   music fades out by itself.
 - Vanilla music is held off while a boss track plays. Boss music plays on the **Music** volume slider.
-- **Mistakes:** `/encounter music errors` (op) lists files that failed to load (bad JSON, a sound id that is not one, no track at all) and files whose
+- **Mistakes:** `/encounter errors` (op; music problems are listed with the boss, faction and party files since 0.7) or `/encounter music errors` (music only) lists files that failed to load (bad JSON, a sound id that is not one, no track at all) and files whose
   boss or phase ids do not exist. `/encounter music list` lists the loaded files. A sound id missing from every resource pack shows as a warning in the
   client log (`Boss music: sound '...' is in no resource pack`), and that track is silence.
 - **Players** can turn it off in `config/encounter-client.toml`: `music.bossMusic = false`.

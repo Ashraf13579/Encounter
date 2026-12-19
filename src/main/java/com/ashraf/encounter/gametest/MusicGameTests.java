@@ -241,4 +241,26 @@ public final class MusicGameTests {
         h.assertTrue(EncounterEntities.BOSS.get().is(bosses), "Encounter's boss is in #c:bosses");
         h.succeed();
     }
+
+    /** C97: {@code /encounter errors} lists boss music problems too (they were only in {@code /encounter music errors}, D57). */
+    @GameTest(template = ARENA)
+    public static void encounterErrorsListsMusicProblemsToo(GameTestHelper h) {
+        var server = h.getLevel().getServer();
+        var source = server.createCommandSourceStack().withPermission(4).withSuppressedOutput();
+        ResourceLocation orphan = Encounter.id("no_such_boss_c97");
+        BossMusicDef any = BossMusicRegistry.get(Encounter.id("test_warden")).orElseThrow();
+        try {
+            int before = server.getCommands().getDispatcher().execute("encounter errors", source);
+            BossMusicRegistry.putForTest(orphan, any);   // a music file for a boss that does not exist
+            int after = server.getCommands().getDispatcher().execute("encounter errors", source);
+            int musicOnly = server.getCommands().getDispatcher().execute("encounter music errors", source);
+            h.assertTrue(after == before + 1, "/encounter errors counted " + before + " then " + after);
+            h.assertTrue(musicOnly >= 1, "/encounter music errors still works: " + musicOnly);
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            throw new IllegalStateException(e);
+        } finally {
+            BossMusicRegistry.putForTest(orphan, null);
+        }
+        h.succeed();
+    }
 }

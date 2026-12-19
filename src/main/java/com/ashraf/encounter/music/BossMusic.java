@@ -36,7 +36,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 /**
  * Boss music (0.4, D39, D50 to D59): built-in tracks per boss and phase, and the optional Music Triggers bridge. One registration call
  * from {@code Encounter}. Driven only by the fight, party and alignment events, so it never edits the boss classes.
- * Commands: {@code /encounter music errors | list} (op).
+ * Commands: {@code /encounter music errors | list} (op); {@code /encounter errors} lists the music errors too (C97).
  */
 public final class BossMusic {
     private BossMusic() {}
