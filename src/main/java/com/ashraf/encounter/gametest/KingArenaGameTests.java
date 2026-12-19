@@ -79,7 +79,7 @@ public final class KingArenaGameTests {
         BossEntity b = h.getLevel().getEntitiesOfClass(BossEntity.class, AABB.of(placed.box())).get(0);
         // C99: the hall reaches 30 blocks past the test's own plot, into chunks that only tick when a neighbouring test happens to load
         // them; there the King never ticked (tickCount 0) and never engaged, 2 runs in 6. In play the player's own chunks keep it ticking.
-        forceLoad(h, placed.box(), true);
+        java.util.List<net.minecraft.world.level.ChunkPos> forced = forceLoad(h, placed.box());
         ServerPlayer[] p = new ServerPlayer[1];
         int[] at = {-1}, came = {-1}, ticks = {-1};
         // registered here: onEachTick inside a delayed callback crashes vanilla's test loop (C88)
@@ -102,15 +102,31 @@ public final class KingArenaGameTests {
             h.getLevel().getServer().getPlayerList().remove(p[0]);
             BossSpawners.get(h.getLevel().getServer()).remove(sp);
             b.discard();
-            forceLoad(h, placed.box(), false);
+            unforce(h, forced);
             h.assertTrue(at[0] >= 0 && after <= 1, "engaged " + (at[0] < 0 ? "never" + why : after + " ticks after the player came in"));
             h.succeed();
         });
     }
 
-    private static void forceLoad(GameTestHelper h, net.minecraft.world.level.levelgen.structure.BoundingBox box, boolean on) {
+    /**
+     * Forces the box's chunks that are not forced yet, and returns those. C208: the hall reaches over neighbouring tests' plots, whose
+     * chunks the GameTest framework forces; un-forcing those too stopped a neighbour's mobs ticking (a flyer never landed, 3 runs in 3
+     * once 0.8's tests moved the layout). So only the chunks forced here are let go.
+     */
+    private static java.util.List<net.minecraft.world.level.ChunkPos> forceLoad(GameTestHelper h, net.minecraft.world.level.levelgen.structure.BoundingBox box) {
+        java.util.List<net.minecraft.world.level.ChunkPos> mine = new java.util.ArrayList<>();
+        var already = h.getLevel().getForcedChunks();
         for (int cx = box.minX() >> 4; cx <= box.maxX() >> 4; cx++)
-            for (int cz = box.minZ() >> 4; cz <= box.maxZ() >> 4; cz++) h.getLevel().setChunkForced(cx, cz, on);
+            for (int cz = box.minZ() >> 4; cz <= box.maxZ() >> 4; cz++) {
+                if (already.contains(net.minecraft.world.level.ChunkPos.asLong(cx, cz))) continue;
+                h.getLevel().setChunkForced(cx, cz, true);
+                mine.add(new net.minecraft.world.level.ChunkPos(cx, cz));
+            }
+        return mine;
+    }
+
+    private static void unforce(GameTestHelper h, java.util.List<net.minecraft.world.level.ChunkPos> mine) {
+        for (net.minecraft.world.level.ChunkPos c : mine) h.getLevel().setChunkForced(c.x, c.z, false);
     }
 
     /** D101: the mark drawn during the warning is where he lands. */

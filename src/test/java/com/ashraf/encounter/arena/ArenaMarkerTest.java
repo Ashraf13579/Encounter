@@ -12,6 +12,13 @@ class ArenaMarkerTest {
         assertEquals("mypack:bosses/dragon", ArenaMarker.bossOf("  encounter:boss   mypack:bosses/dragon "));
     }
 
+    @Test void readsAnNpcMarker() {
+        assertEquals("encounter:hollow_herald", ArenaMarker.npcOf("encounter:npc encounter:hollow_herald"));
+        assertNull(ArenaMarker.npcOf("encounter:boss encounter:hollow_king"), "a boss marker is not an NPC marker");
+        assertNull(ArenaMarker.bossOf("encounter:npc encounter:hollow_herald"), "and the other way round");
+        assertNull(ArenaMarker.npcOf("encounter:npc herald"), "an id needs its namespace");
+    }
+
     @Test void leavesOtherMarkersAlone() {
         assertNull(ArenaMarker.bossOf(null));
         assertNull(ArenaMarker.bossOf(""));

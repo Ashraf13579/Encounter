@@ -73,7 +73,8 @@ A newly accepted quest shows at the top right of the screen with its current obj
 
 ## Quest givers
 Besides quest boards, an NPC can give quests through dialogue: `accept`, `turn_in` and quest-state conditions. The Hollow Herald
-(`/encounter npc spawn encounter:hollow_herald`) gives the Hollow King chain this way. See [DIALOGUE_JSON.md](DIALOGUE_JSON.md).
+(at the door of the throne hall placed by `/encounter arena`, or `/encounter npc spawn encounter:hollow_herald`) gives the Hollow
+King chain this way. See [DIALOGUE_JSON.md](DIALOGUE_JSON.md).
 
 ## Commands
 - Everyone: `/encounter quest list`, `/encounter quest log` (the log screen; key **J**), `/encounter quest abandon <quest>`.

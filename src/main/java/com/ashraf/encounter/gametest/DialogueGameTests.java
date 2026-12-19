@@ -1,6 +1,14 @@
 package com.ashraf.encounter.gametest;
 
 import com.ashraf.encounter.Encounter;
+import com.ashraf.encounter.arena.Arenas;
+import com.ashraf.encounter.boss.BossEntity;
+import com.ashraf.encounter.boss.BossSpawners;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.phys.AABB;
 import com.ashraf.encounter.dialogue.DialogueDef;
 import com.ashraf.encounter.dialogue.DialoguePayloads;
 import com.ashraf.encounter.dialogue.DialogueServer;
@@ -134,6 +142,39 @@ public final class DialogueGameTests {
                 Parties.removeTestPlayer(f);
             }
             n.discard();
+        }
+    }
+
+    /** D138: the throne hall places the herald by its door, once, however often it is placed, and facing as the hall is turned. */
+    @GameTest(template = ARENA)
+    public static void theThroneHallPlacesTheHeraldOnce(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos corner = h.absolutePos(new BlockPos(0, 100, 0)), turned = corner.offset(60, 0, 0);
+        List<Arenas.Placed> all = new java.util.ArrayList<>();
+        try {
+            Arenas.Placed a = Arenas.place(level, Encounter.id("throne_hall"), corner, Rotation.NONE);
+            all.add(a);
+            h.assertTrue(a.npcs().size() == 1 && a.unknownNpcs().isEmpty(), "one herald placed: " + a.npcs() + " " + a.unknownNpcs());
+            QuestGiverEntity n = a.npcs().get(0);
+            h.assertTrue(n.preset().equals("encounter:hollow_herald") && n.ghost() && n.dialogue().equals("encounter:hollow_king/herald"), "it is the herald");
+            h.assertTrue(n.blockPosition().equals(corner.offset(18, 1, 37)), "by the door: " + n.blockPosition().subtract(corner));
+            h.assertTrue(Math.abs(n.getYRot()) < 1, "facing the door (south): " + n.getYRot());
+            h.assertTrue(level.getBlockState(n.blockPosition()).isAir(), "its marker block is gone");
+            Arenas.Placed b = Arenas.place(level, Encounter.id("throne_hall"), corner, Rotation.NONE);
+            all.add(b);
+            List<QuestGiverEntity> there = level.getEntitiesOfClass(QuestGiverEntity.class, AABB.of(a.box()).inflate(2));
+            h.assertTrue(there.size() == 1 && b.npcs().size() == 1 && b.npcs().get(0) == n, "placing again keeps the one herald: " + there.size());
+            Arenas.Placed c = Arenas.place(level, Encounter.id("throne_hall"), turned, Rotation.CLOCKWISE_90);
+            all.add(c);
+            float yaw = c.npcs().get(0).getYRot();
+            h.assertTrue(Math.abs(yaw - 90f) < 1, "a turned hall turns its herald (west, 90): " + yaw);
+            h.succeed();
+        } finally {
+            for (Arenas.Placed p : all) {
+                for (BossSpawners.Spawner sp : p.bosses()) BossSpawners.get(level.getServer()).remove(sp);
+                level.getEntitiesOfClass(BossEntity.class, AABB.of(p.box()).inflate(2)).forEach(Entity::discard);
+                level.getEntitiesOfClass(QuestGiverEntity.class, AABB.of(p.box()).inflate(2)).forEach(Entity::discard);
+            }
         }
     }
 

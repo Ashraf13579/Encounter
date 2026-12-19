@@ -170,6 +170,9 @@ public final class EncounterCommands {
         for (var sp : placed.bosses())
             c.getSource().sendSuccess(() -> Component.literal("Boss " + sp.boss + " placed at " + sp.pos.toShortString() + " (spawner " + sp.shortId() + ")."), true);
         for (String bad : placed.unknownBosses()) c.getSource().sendFailure(Component.literal("Marker names unknown boss " + bad + "; no boss placed there."));
+        for (var n : placed.npcs())
+            c.getSource().sendSuccess(() -> Component.literal(n.displayName() + " stands at " + n.blockPosition().toShortString() + "."), true);
+        for (String bad : placed.unknownNpcs()) c.getSource().sendFailure(Component.literal("Marker names unknown NPC preset " + bad + "; nobody placed there."));
         return 1 + placed.bosses().size();
     }
 

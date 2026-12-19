@@ -237,8 +237,15 @@ flag name to invent.
 A ghostly herald (`encounter:hollow_herald`, our own skin, `ghost`) stands at the hall door. His dialogue
 (`encounter:hollow_king/herald`) offers the court, then the audience, then takes the Crown Shard (`turn_in`), and has lore pages and
 a farewell; what he says follows the party's quest states through `redirect`. The chain's quests keep their board too: the board
-and the herald are two doors to the same quests. `/encounter arena throne_hall` does not place him yet (D139).
+and the herald are two doors to the same quests. `/encounter arena throne_hall` places him at the door (D140).
 
 ## D139. Limits and what is still later
 Limits: 64 nodes per dialogue, 8 pages per node, 6 choices per node, 8 actions per choice, 512 characters per page.
-Later: the editor GUI, an NPC placed by the arena structure, NPCs that walk a path, `deliver` objectives aimed at an NPC, voices.
+Later: the editor GUI, NPCs that walk a path, `deliver` objectives aimed at an NPC, voices.
+
+## D140. Arena structures can place NPCs (C208)
+A structure block in DATA mode with the metadata `encounter:npc <preset>` places that NPC preset where it stands, facing the
+structure's south turned by the placement's rotation, the same way `encounter:boss <id>` places a boss spawner. The throne hall has
+one at the door (the Hollow Herald). **Placing the same arena again does not add a second herald:** an NPC with the same preset
+within 2 blocks of the marker is kept. An unknown preset is reported by `/encounter arena` and skipped.
+**Why:** the chain should work the moment the hall is placed, and map makers place a hall many times while building.

@@ -22,6 +22,11 @@ JSON. You do not need another NPC mod. Decisions are D132 to D139 in [VERSION_0.
 
 The NPC never moves, despawns or takes damage (only creative players and `/kill` remove it); it turns its head to nearby players.
 It keeps the preset's values from when it was placed; after editing the preset, `/encounter npc refresh` near it re-reads them.
+
+An arena structure can place an NPC too: a structure block in DATA mode with the metadata `encounter:npc <preset>` (for example
+`encounter:npc encounter:hollow_herald`) becomes that NPC, facing the structure's south (turned with the placement). Placing the
+arena again keeps the NPC that is already there (same preset within 2 blocks) instead of adding another. The throne hall
+(`/encounter arena encounter:throne_hall`) places the Hollow Herald at its door this way.
 `/encounter npc set name|model|skin|ghost|dialogue <value>` changes the nearest one (within 8 blocks) directly.
 
 ## A dialogue: `data/<ns>/encounter/dialogue/<path>.json`

@@ -65,22 +65,42 @@
 - `/encounter errors` now also lists boss music files with problems.
 - A boss's climbing grips can be grabbed from 2.5 blocks by default (was 2), as on every boss so far.
 
-## 0.8 (quests; in progress on branch v0.8-quests)
-- Quests, written as datapack files (`docs/QUEST_JSON.md`). A quest has stages in order; each stage has objectives you can do in
-  any order. Objectives: slay mobs (by type or tag), defeat a boss, carry items, bring items to a board, reach a place or find a
-  boss, or a flag set by a map's command block.
-- Party quests: any member takes one for the whole party, everyone's kills count, and everyone is paid, even members who were
-  offline at the time (they are paid when they log in).
-- Requirements: earlier quests, faction standing, party level, flags. Rewards: items, experience, party XP, faction points, a loot
-  roll, commands. Quests can repeat, with a cooldown.
-- The Quest Board: craft it from planks, sticks and a book and quill; right-click it to see its quests, accept them and turn items
-  in. Map makers can give boards their own lists (`/encounter quest board <pos> <id>`).
-- The quest log on **J** (or `/encounter quest log`): your quests and your party's, with each objective ticked off as you go.
-- A first chain for the Hollow King: The Hollow Court, An Audience with the King, The Shattered Crown.
-- A quest tracker at the top right of the screen: the quests you track and what is left to do. New quests are tracked at once;
-  Track / Untrack in the log. Position, size and on/off in `config/encounter-quests-client.toml`.
-- Quest givers: NPCs that stand still, look at you, cannot be hurt, and talk (`docs/DIALOGUE_JSON.md`). Look like a player (any
-  skin, wide or slim arms) or a villager, or a see-through ghost. Place one with `/encounter npc spawn <preset>`.
-- Dialogue in datapack files: pages, choices, conditions (flags, quest progress, alignment, party level) and actions (accept a
-  quest, hand items in, set a flag, run a command). A new objective, "talk to", for quests.
-- The Hollow Herald, a ghost at the King's hall door, gives the Hollow King chain and takes the Crown Shard.
+## 0.8.0: Quests
+**Take on quests alone or with your party.**
+- Quests come in stages. Each stage asks for a few things you can do in any order: slay certain mobs, defeat a boss, carry some
+  items, bring items in, find a place or a boss, or talk to someone.
+- Party quests belong to the whole party. Anyone in it can take one, every member's kills and finds count, and everyone is paid at
+  the end. Members who were offline are paid when they next log in.
+- Rewards can be items, experience, party XP, standing with a faction, or a loot roll. Some quests need an earlier quest finished,
+  a party of a certain level, or the right standing first. Some can be done again after a wait.
+
+**Where quests come from**
+- The **Quest Board**: craft one from planks, sticks and a book and quill. Right-click it to see its quests, take them, and hand
+  in what they ask for.
+- **Quest givers**: characters who stand in the world, look at you and talk. Right-click one to talk. They can give you quests,
+  take what you bring them, and tell you about the world. Some are ghosts.
+- **The Hollow Herald** waits just inside the Hollow King's hall. He gives the Hollow King quests one by one: The Hollow Court, An
+  Audience with the King, The Shattered Crown. Bring him a shard of the King's crown at the end.
+
+**Keeping track**
+- Press **J** for your quest log: your quests and your party's, what to do now, and what each one pays.
+- The quests you are on show at the top right of the screen, with what is left to do. New quests show there at once; choose which
+  with Track and Untrack in the log. Move, resize or hide it in `config/encounter-quests-client.toml`.
+
+**For map makers and server owners**
+- Quests, quest givers and their dialogue are datapack files, so you need no other NPC mod. See `docs/QUEST_JSON.md` and
+  `docs/DIALOGUE_JSON.md`; JSON schemas are included for editors.
+- Dialogue has pages, choices, choices that show only for some players (by flags, quest progress, faction standing or party
+  level), and actions: give a quest, take items, set a flag, run a command.
+- Commands: `/encounter npc spawn <preset>` to place a quest giver; `/encounter quest board <pos> <id>` to give a board its own
+  quests; `/encounter quest give|complete|reset` and `/encounter flag set|clear` to steer players; `/encounter errors` lists
+  quest, dialogue and NPC files with problems.
+- `/encounter arena encounter:throne_hall` now also places the Hollow Herald at the door (only once, however often you place
+  the hall).
+- Optional `party_range` (on a quest or in the server config) so only members nearby share a party quest's reward, against AFK
+  farming. Off by default.
+- Other mods can listen for quests being taken, progressed, finished and given up.
+
+**Fixed**
+- In singleplayer, a hit on a boss's weak point could count as a hit on the part next to it (the crown as the head), so parts
+  did not break when they should. A boss and its parts now always agree on which part is which.

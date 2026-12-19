@@ -5,8 +5,9 @@
 
 This script is the source of the hall: edit it and run it again (it is deterministic: same seed, same hall). The .nbt it writes is a
 normal Minecraft 1.21.1 structure, so it also loads in a structure block (load "encounter:throne_hall", edit by hand, save) and with
-`/place template encounter:throne_hall`. In game use `/encounter arena encounter:throne_hall`: it places the hall and turns the data
-marker on the throne into a placed boss (a spawner that follows the boss's respawn rules).
+`/place template encounter:throne_hall`. In game use `/encounter arena encounter:throne_hall`: it places the hall, turns the data
+marker on the throne into a placed boss (a spawner that follows the boss's respawn rules) and the one by the door into the Hollow
+Herald (0.8).
 
 Layout (x across, 31 wide; z along, 40 long; y up, 14 high; the throne is at the north end, z = 0):
   floor y 0; walls 11 to 12 high, broken in places; a south doorway; a raised dais (top y 2) with a throne; two rows of broken
@@ -25,6 +26,8 @@ W, H, L = 31, 14, 40  # x, y, z
 CX = 15  # the nave's centre column
 THRONE = (CX, 3, 5)  # the boss stands here (feet), on the dais top (dais blocks at y 1 and 2)
 BOSS_MARKER = "encounter:boss encounter:hollow_king"
+HERALD = (CX + 3, 1, L - 3)  # the Hollow Herald (0.8, D138) stands just inside the door, beside the aisle, facing it
+HERALD_MARKER = "encounter:npc encounter:hollow_herald"
 SEED = 1979
 
 # ---------------------------------------------------------------- NBT writer (only what a structure needs)
@@ -247,11 +250,16 @@ def build():
     for x, z in ((1, 1), (W - 2, 1), (1, L - 2), (W - 2, L - 2), (2, 1), (W - 3, 1)):
         h.set(x, 11, z, "cobweb")
     # the boss: a data marker on the throne (a structure block in DATA mode); /encounter arena turns it into a placed boss
-    h.set(*THRONE, "structure_block", {"mode": "data"},
-          {"id": Str("minecraft:structure_block"), "mode": Str("DATA"), "metadata": Str(BOSS_MARKER), "name": Str(""),
-           "author": Str("encounter"), "rotation": Str("NONE"), "mirror": Str("NONE"), "posX": Int(0), "posY": Int(1),
-           "posZ": Int(0), "sizeX": Int(0), "sizeY": Int(0), "sizeZ": Int(0), "showboundingbox": Int(0)})
+    h.set(*THRONE, "structure_block", {"mode": "data"}, data_marker(BOSS_MARKER))
+    # the herald: an NPC marker by the door (after every random draw, so the rest of the hall is unchanged)
+    h.set(*HERALD, "structure_block", {"mode": "data"}, data_marker(HERALD_MARKER))
     return h, braziers
+
+
+def data_marker(text):
+    return {"id": Str("minecraft:structure_block"), "mode": Str("DATA"), "metadata": Str(text), "name": Str(""),
+            "author": Str("encounter"), "rotation": Str("NONE"), "mirror": Str("NONE"), "posX": Int(0), "posY": Int(1),
+            "posZ": Int(0), "sizeX": Int(0), "sizeY": Int(0), "sizeZ": Int(0), "showboundingbox": Int(0)}
 
 
 def h_clear_box(h, x0, y0, z0, x1, y1, z1):
@@ -291,6 +299,8 @@ def top_view(h):
             top = names[0] if names else None
             if (x, 3, z) == THRONE:
                 row += "K"
+            elif (x, 1, z) == HERALD:
+                row += "H"
             elif h.get(x, 2, z) == "minecraft:soul_campfire":
                 row += "b"
             elif not roof_open(x, z) and h.get(x, 12, z):
@@ -313,6 +323,6 @@ if __name__ == "__main__":
     root = to_nbt(hall)
     write_nbt(os.path.normpath(a.out), root)
     print("wrote", os.path.normpath(a.out), "palette", len(root["palette"]), "blocks", len(root["blocks"]),
-          "solid", len(hall.cells), "braziers", len(braziers), "throne", THRONE)
+          "solid", len(hall.cells), "braziers", len(braziers), "throne", THRONE, "herald", HERALD)
     if a.map:
         print(top_view(hall))

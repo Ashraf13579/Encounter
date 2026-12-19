@@ -41,7 +41,9 @@ Format of an entry:
   Tests 164 JUnit, 89 GameTests after the merge of main 0.7 (C133).
 - **Quests (0.8, C200 on, D110 to D129, branch `v0.8-quests`):** quest files (`docs/QUEST_JSON.md`), personal and party quests, six objective
   types, quest board block, quest log (key J), the Hollow King chain, optional `party_range`. Tests 180 JUnit, 97 GameTests;
-  real-client lab `quests` 22/22, two-player rig 29/29 (C201 to C205); HUD tracker (C205); quest givers and dialogue, the Hollow Herald (C206, C207; herald lab 21/21).
+  real-client lab `quests` 22/22, two-player rig 29/29 (C201 to C205); HUD tracker (C205); quest givers and dialogue, the Hollow Herald (C206, C207; herald lab 21/21);
+  the throne hall places the herald (C208); **mod_version 0.8.0** (C210). Now 194 JUnit, 103 GameTests, rig 33/33, labs quests 22/22,
+  herald 21/21, king 29/29, behemoth 17/17.
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -799,8 +801,8 @@ Format of an entry:
   - Real client, `quests`: 22/22 again, after these changes.
   - Shots: `docs/quests/herald_npc.png`, `docs/quests/herald_dialogue.png`.
 - **Open:**
-  - The arena structure does not place the herald yet (`/encounter npc spawn encounter:hollow_herald` at the door; D139).
-  - Not run in the two-player rig: a second member talking to the herald while the first does.
+  - (done in C208) The arena structure does not place the herald yet.
+  - (done in C210) Not run in the two-player rig: a second member talking to the herald while the first does.
 
 ### C205 (2026-12-19) 0.8 part 2 design (D130 to D139) and the HUD quest tracker
 - **Files:**
@@ -831,6 +833,54 @@ Format of an entry:
     - it follows the stage ("Slay court knights 0/4");
     - Untrack in the log clears it.
   - Shot: `docs/quests/quest_tracker.png`.
+
+### C208 (2026-12-19) Merge of main df45117; the throne hall places the Hollow Herald (D140)
+- **Files:** merge commit 6dc6473 (main df45117 into `v0.8-quests`, no conflicts); `tools/structures/throne_hall.py`,
+  `data/encounter/structure/throne_hall.nbt`; `arena/ArenaMarker` (`encounter:npc <preset>`), `arena/Arenas` (NPC markers,
+  `Placed.npcs` and `unknownNpcs`), `command/EncounterCommands` (`/encounter arena` reports NPCs); `ArenaMarkerTest`
+  (`readsAnNpcMarker`); `gametest/DialogueGameTests` (`theThroneHallPlacesTheHeraldOnce`); `gametest/KingArenaGameTests`;
+  `docs/VERSION_0.8.md` (D138, D139, new D140), `docs/DIALOGUE_JSON.md`, `docs/QUEST_JSON.md`.
+- **What:**
+  - A DATA structure block with `encounter:npc <preset>` places that NPC, facing the structure's south turned by the placement.
+    An NPC with the same preset within 2 blocks is kept, so placing the hall again does not add a second herald.
+  - The throne hall has the herald's marker at the door, cell (18, 1, 37). It is set after all random draws, so the rest of
+    the hall is unchanged: only that cell differs in the .nbt, and the old script still rebuilds the old file byte for byte.
+- **Found on the way (a test bug on main too):** after the merge, `flyingBossHoversAndLandsInItsLandPhase` failed every time.
+  main alone passed 90/90; the bare merge failed. The cause was `KingArenaGameTests`, which un-forced every chunk under the
+  hall when done, including chunks the GameTest framework had forced for neighbouring tests. With the new tests the layout
+  shifted, a neighbour's boss stopped ticking (debug: `ticking false, tickCount 73`). `forceLoad` now forces only chunks not
+  already forced and `unforce` releases only those. main has the same latent bug; it shows when the test layout shifts.
+- **Verified:** `cleanTest test runGameTestServer` "All 103 required tests passed" three times, 194 JUnit, 0 failures. The new
+  GameTest places the hall twice (one herald, the same entity, at corner + (18, 1, 37), yaw 0) and once turned 90 degrees
+  (yaw 90).
+
+### C209 (2026-12-19) Boss parts take their ids in one block (a real-client bug the herald exposed)
+- **Files:** `boss/BossEntity` (constructor, one line).
+- **What:** the boss reserves its id and its parts' ids in one atomic step (`ENTITY_COUNTER.getAndAdd(MAX_PARTS + 1)`), as
+  vanilla's Ender Dragon does. Before, the boss took an id and its 12 parts took theirs one by one.
+- **Why:** in singleplayer the client and the server share the entity id counter. Lab `king` on this branch failed 3 checks
+  (a real hit on the crown, the pauldron, the heart) in 4 of 4 runs; main passed 3 of 3. Logging showed the server made the
+  King as 133, the client made its copy of the newly placed herald as 134 at that moment, and the server's parts became
+  135 to 146 while the client put them at 134 to 145. Every real hit then landed on the next part (crown on head, pauldron on
+  hips, heart on torso). Any entity the client makes at that instant could do this; the herald made it happen every time.
+- **Verified:** lab `king` 29/29 in 3 of 4 runs after the fix; the other run missed one aim (the crosshair picked another part
+  before attacking, a different, aiming flake; the hit itself counted right). Lab `behemoth` 17/17 twice. GameTests 103/103,
+  194 JUnit.
+- **Open:** no automated test; the race needs a second thread inside the boss constructor. The King lab covers it.
+
+### C210 (2026-12-19) 0.8.0: the herald in the two-player rig, version and changelog
+- **Files:** new `client/DevMpHerald`, `client/DevMpPair` (a guest trigger and one step), `tools/mp_pair.py` (33 expected),
+  `gradle.properties` (`mod_version=0.8.0`), `CHANGELOG.md` ("0.8.0: Quests", in player words, and the C209 fix),
+  `docs/quests/herald_guest_two_players.png` (Dev2 is shown the waiting node).
+- **What:** the rig's new step: Dev and Dev2 in one party stand by the herald. Dev talks, reads, picks "We are ready", and the
+  audience is active for the party. Dev2 then talks to him and is shown the waiting node, because the party's state is shared.
+- **Verified:**
+  - Two-player rig: 33/33 PASS (the first run failed 4 checks: the herald stood beyond use reach; Dev2 now stands beside Dev
+    and the herald 2.5 blocks ahead).
+  - Real client under the lock, after C208 and C209: `quests` 22/22, `herald` 21/21, `king` 29/29 (3 of 4 runs, see C209),
+    `behemoth` 17/17.
+  - `cleanTest test runGameTestServer`: All 103 required tests passed; 194 JUnit, 0 failures.
+
 
 ## 2026-12-19 (0.7, Vaelith the Storm Wyrm: the flyer flagship, C150 to C199; decisions D90 to D99 in `docs/VERSION_0.7.md`)
 
@@ -2001,7 +2051,8 @@ Format of an entry:
     ground-penetration check of C157 (now a scratch script); a perch arena (a high perch she lands on, not flat ground); two real
     players on her; her body at night is dark between its lights (by design; judge it).
 13. Quests (0.8, C200 to C204), still open:
-    - D129 items: the full editor GUI, dialogue, NPC quest givers, a HUD tracker, escort and defend objectives, branching, item
-      icons in the screens.
-    - Not tested: a dedicated server; 3+ real players; `party_range` with real players (GameTest only); the merge of main once
-      the King's test fixes land.
+    - D129 items still later: the full editor GUI, escort and defend objectives, branching, item icons in the screens; NPCs
+      that walk a path; voices. (Built: dialogue, NPC quest givers, the HUD tracker, the herald in the throne hall, C205 to C208.)
+    - Not tested: a dedicated server; 3+ real players; `party_range` with real players (GameTest only).
+    - Lab `king`: one aiming flake in 4 runs (the crosshair picked another part, C209).
+    - main has the `KingArenaGameTests` chunk bug fixed here in C208 until 0.8 lands.

@@ -88,6 +88,10 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
 
     public BossEntity(EntityType<? extends BossEntity> type, Level level) {
         super(type, level);
+        // C209: the boss and its parts take one block of ids in a single step, as vanilla's dragon does. Made one by one, an id the
+        // other thread took in between (singleplayer: the client and the server share the counter) shifted every part by one on
+        // the server only, and a real hit on the crown landed on the head.
+        setId(ENTITY_COUNTER.getAndAdd(BossDefinition.MAX_PARTS + 1) + 1);
         this.groundMove = this.moveControl;
         this.flyMove = new net.minecraft.world.entity.ai.control.FlyingMoveControl(this, 10, true);
     }
