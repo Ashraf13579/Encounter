@@ -58,6 +58,8 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     /** 0.4: the action clip the server plays ({@link AnimClock#encode}), the base loop names and walk speed, the body size. */
     private static final EntityDataAccessor<String> ACTION = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> ANIM_BASE = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.STRING);
+    /** Bones hidden because their part is broken (D77), comma-separated. */
+    private static final EntityDataAccessor<String> HIDDEN_BONES = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Float> BODY_W = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> BODY_H = SynchedEntityData.defineId(BossEntity.class, EntityDataSerializers.FLOAT);
 
@@ -112,6 +114,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         builder.define(BODY_PICKABLE, true);
         builder.define(ACTION, "");
         builder.define(ANIM_BASE, "idle|walk|0");
+        builder.define(HIDDEN_BONES, "");
         builder.define(BODY_W, 0F);
         builder.define(BODY_H, 0F);
     }
@@ -135,7 +138,9 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0, false));
-        goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.8));
+        goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.8) {   // "wander": false keeps it where it was placed
+            @Override public boolean canUse() { return definition().movement().wander() && super.canUse(); }
+        });
         goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 16.0F));
         goalSelector.addGoal(7, new RandomLookAroundGoal(this));
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
@@ -158,7 +163,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         entityData.set(MODEL_ID, d.model().id());
         entityData.set(PARTS, PartLayout.format(d.parts()));
         entityData.set(BODY_PICKABLE, d.bodyHittable());
-        entityData.set(ANIM_BASE, d.animations().idle() + "|" + d.animations().walk() + "|" + d.animations().walkSpeed());
+        refreshAnimBase();
         entityData.set(BODY_W, d.body().set() ? d.body().width() : 0F);
         entityData.set(BODY_H, d.body().set() ? d.body().height() : 0F);
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(d.health());
@@ -193,7 +198,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     public BossFlight flight() { return flight; }
 
     /** The synced base loop names and walk speed: {@code idle|walk|walk_speed}. */
-    String animBase() { return entityData.get(ANIM_BASE); }
+    public String animBase() { return entityData.get(ANIM_BASE); }
 
     /** Server: the new action string for clients. */
     void syncAction(String encoded) { entityData.set(ACTION, encoded); }
@@ -237,7 +242,41 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
     public String modelType() { return entityData.get(MODEL_TYPE); }
     public String modelId() { return entityData.get(MODEL_ID); }
     public int phaseIndex() { return entityData.get(PHASE); }
-    public void setPhase(int phase) { entityData.set(PHASE, phase); }
+    public void setPhase(int phase) {
+        entityData.set(PHASE, phase);
+        refreshAnimBase();
+    }
+
+    private PhaseAnimations phaseAnimations() {
+        BossDefinition d = definition();
+        return d == null || d.phases().isEmpty() ? PhaseAnimations.NONE : d.phases().get(Math.min(phaseIndex(), d.phases().size() - 1)).animations();
+    }
+
+    /** The base loops now: the phase's own (D77) or the boss's. */
+    String idleClip() { return PhaseAnimations.or(phaseAnimations().idle(), definition().animations().idle()); }
+    String walkClip() { return PhaseAnimations.or(phaseAnimations().walk(), definition().animations().walk()); }
+    String hitClip() { return PhaseAnimations.or(phaseAnimations().hit(), definition().animations().hit()); }
+
+    private void refreshAnimBase() {
+        BossDefinition d = definition();
+        if (d == null || level().isClientSide) return;
+        entityData.set(ANIM_BASE, idleClip() + "|" + walkClip() + "|" + d.animations().walkSpeed());
+    }
+
+    /** Server: the bones of broken parts with {@code hide_bone}, for every client (D77). */
+    void syncHiddenBones() {
+        BossDefinition d = definition();
+        if (d == null || level().isClientSide) return;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < d.parts().size(); i++) {
+            String bone = d.parts().get(i).hideBone();
+            if (!bone.isEmpty() && parts.broken(i)) sb.append(sb.isEmpty() ? "" : ",").append(bone);
+        }
+        entityData.set(HIDDEN_BONES, sb.toString());
+    }
+
+    /** The bones to hide now (both sides), comma-separated. */
+    public String hiddenBones() { return entityData.get(HIDDEN_BONES); }
 
     public String phaseId() {
         BossDefinition d = definition();

@@ -42,7 +42,8 @@
         "takeoff_ticks": { "type": "integer", "minimum": 0, "maximum": 200, "default": 0, "description": "0.7 (D94): above 0, taking off is a move: it crouches on the ground for the first third (the takeoff clip), then launches. 0 = instant." },
         "landing_ticks": { "type": "integer", "minimum": 0, "maximum": 200, "default": 0, "description": "0.7: above 0, landing is a move: it glides down to touch the ground a third of the way in (the land clip's impact), then absorbs it on the ground. 0 = instant." },
         "takeoff_blast": { "type": "number", "minimum": 0, "maximum": 32, "default": 0, "description": "0.7: the launch's first wingbeat throws back everything within this many blocks (no damage)." },
-        "perch": { "type": "boolean", "default": false, "description": "0.7: rest on the ground until a fight starts (and after one is lost) instead of circling over home." }
+        "perch": { "type": "boolean", "default": false, "description": "0.7: rest on the ground until a fight starts (and after one is lost) instead of circling over home." },
+        "wander": { "type": "boolean", "default": true, "description": "0.5: false keeps the boss standing where it was placed (a king on his throne) until a fight starts; true strolls about when it has no target." }
       }
     },
     "climb": {
@@ -97,7 +98,8 @@
           "on_break_message": { "type": "string" },
           "break_slow": { "type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "Fraction of walking speed lost when the part breaks." },
           "bone": { "type": "string", "default": "", "description": "0.4: the part follows this bone of the rig as the boss animates; offset is then from the bone's pivot (rest pose) and turns with the bone." },
-          "climb_only": { "type": "boolean", "default": false, "description": "0.4: only a player climbing this boss can damage the part. Needs climb points." }
+          "climb_only": { "type": "boolean", "default": false, "description": "0.4: only a player climbing this boss can damage the part. Needs climb points." },
+          "hide_bone": { "type": "string", "description": "0.5: a model bone hidden on every client while this part is broken (a pauldron falls off); shown again on reset. GeckoLib models only." }
         }
       }
     },
@@ -187,7 +189,12 @@
             }
           },
           "enter_animation": { "type": "string", "default": "", "description": "0.4: clip played when this phase starts. Empty: the boss's animations.phase_enter (the first phase plays none)." },
-          "enter_invulnerable": { "type": "integer", "minimum": 0, "maximum": 600, "default": 0, "description": "0.4: ticks after the phase starts in which the boss takes no damage and starts no ability." }
+          "enter_invulnerable": { "type": "integer", "minimum": 0, "maximum": 600, "default": 0, "description": "0.4: ticks after the phase starts in which the boss takes no damage and starts no ability." },
+          "animations": {
+            "type": "object", "additionalProperties": false,
+            "description": "0.5: this phase's own base clips (missing = the boss's animations ones), e.g. a last phase with the chest open.",
+            "properties": { "idle": { "type": "string" }, "walk": { "type": "string" }, "hit": { "type": "string" } }
+          }
         }
       }
     }

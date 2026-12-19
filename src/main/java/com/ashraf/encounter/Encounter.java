@@ -24,6 +24,7 @@ public final class Encounter {
         com.ashraf.encounter.core.EncounterConfig.register(container);
         EncounterEntities.register(modBus);
         com.ashraf.encounter.core.EncounterItems.register(modBus);   // trophies (0.5, D64)
+        com.ashraf.encounter.core.HealthCap.raise();   // bosses above 1024 health (C85)
         BossRegistry.register();
         com.ashraf.encounter.boss.anim.RigRegistry.register();   // server copies of boss rigs (0.4, D41)
         com.ashraf.encounter.boss.BossNet.register(modBus);   // boss poses, climb HUD and grab (0.4)

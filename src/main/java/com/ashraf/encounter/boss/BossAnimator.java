@@ -96,11 +96,11 @@ public final class BossAnimator {
     /** The hit flinch: only when nothing else plays, at most once per its own length. */
     public void hit() {
         BossDefinition d = boss.definition();
-        if (d == null || d.animations().hit().isEmpty()) return;
+        if (d == null || boss.hitClip().isEmpty()) return;
         long n = now();
         if (clock.actionActive(n) || n - lastHit < 10) return;
         lastHit = n;
-        play(d.animations().hit(), 0, false);
+        play(boss.hitClip(), 0, false);
     }
 
     public void death() {
@@ -127,7 +127,7 @@ public final class BossAnimator {
         }
         boolean moving = groundSpeed > 0.4;   // blocks per second
         double speed = moving && a.walkSpeed() > 0 ? Math.max(0.25, Math.min(3.0, groundSpeed / a.walkSpeed())) : 1.0;
-        clock.setBase(moving ? a.walk() : a.idle(), now(), speed);
+        clock.setBase(moving ? boss.walkClip() : boss.idleClip(), now(), speed);   // a phase may have its own (D77)
         pose(d);
     }
 

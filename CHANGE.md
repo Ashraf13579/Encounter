@@ -10,17 +10,21 @@ Format of an entry:
 
 ## State at a glance (update this block whenever it changes)
 
-- **Version:** 0.3.0 COMPLETE (C27 to C29): party screen (key O, `/party`), party XP and levels 1 to 10, data-driven perks (`data/encounter/encounter/party/progression.json`). 0.2 complete (C26), 0.1 complete (C1 to C21). 0.4 in progress (`docs/VERSION_0.4.md`, decisions from D30): boss music (C60 to C64) and boss tech (C43 to C55) built; mod_version 0.4.0.
+- **Version:** 0.5.0 (the Hollow King, C70 to C88; mod_version 0.5.0). Before: 0.3.0 COMPLETE (C27 to C29): party screen (key O, `/party`), party XP and levels 1 to 10, data-driven perks (`data/encounter/encounter/party/progression.json`). 0.2 complete (C26), 0.1 complete (C1 to C21). 0.4 in progress (`docs/VERSION_0.4.md`, decisions from D30): boss music (C60 to C64) and boss tech (C43 to C55) built; mod_version 0.4.0.
 - **GitHub:** https://github.com/Ashraf13579/Encounter (branch `main`, first push `af280b4`, C16).
 - **Project path:** `C:\Users\Ashraf\Desktop\Encounter` (moved from `C:\Users\Ashraf\Encounter` on 2026-12-18).
-- **Tests:** 87 JUnit tests, 36 GameTests, all passing (C29). Two-player rig: 13/13 PASS (C29). Real-client labs (`-DencounterScenes=all`, C29): abilities 13/13, aim 3/3, models 1/1, alignment 2/2, party 15/15 PASS (34 RESULT lines), bosses shots taken, 0 errors in the log. Client harness runs completed without crashes (C11, C13).
+- **Tests (now, C89):** 147 JUnit, 66 GameTests, all passing; real-client `all` 79/79, two-player rig 24/24. **At 0.3 (C29):** 87 JUnit tests, 36 GameTests, all passing. Two-player rig: 13/13 PASS (C29). Real-client labs (`-DencounterScenes=all`, C29): abilities 13/13, aim 3/3, models 1/1, alignment 2/2, party 15/15 PASS (34 RESULT lines), bosses shots taken, 0 errors in the log. Client harness runs completed without crashes (C11, C13).
 - **Boss music (0.4, C60 to C64, `docs/MUSIC.md`):** built-in tracks per boss and phase plus the Music Triggers bridge; +21 JUnit, +5 GameTests (108 / 41 with them, C61); seen in the real client with and without Music Triggers (C62, C64).
 - **Seen working in the real client (C13, C15):** boss bar colours per phase, hitbox parts, phase messages, vanilla scaled model, GeckoLib model, and all 13 abilities (warning, effect, aftermath; contact sheet `docs/ability_lab_contact_sheet.png`). Aiming with a real crosshair and a real attack (C17) and model hot reload (C18) also confirmed. **Seen since (C42):** a Blender-made GeckoLib boss (the biped template) walking, and all its other clips through the showcase loop (idle only as its start). **Not yet seen:** a real in-game editor (not built).
 - **Boss tech (0.4, C43 to C55, D40 to D49):** clips driven by the fight, hitbox parts and grips on animated bones (server rig copy),
   climbing with stamina and shake_off, flying, body size, glowmask; sample `test_knight`. Tests now 130 JUnit, 53 GameTests; real-client
   lab `bosstech` 17/17; two-player rig 18/18 (C55).
-- **Hollow King model (0.5, C70 to C74):** `encounter:hollow_king` shipped (26 bones, 158 cubes, 41 clips, all gates pass),
-  judged in the real client over the knight id; the fight file does not use it yet.
+- **Hollow King model (0.5, C70 to C74):** `encounter:hollow_king` shipped (26 bones, 158 cubes, 41 clips, all gates pass);
+  the fight uses it since C87.
+- **The Hollow King fight (0.5, C80 to C88, D75 to D79):** mod_version 0.5.0. Three phases on his own model, throne hall and
+  `/encounter arena`, Crown Shard, per-player loot, +150 Light and Shadow; boss-maker features cleave, combos (`then`), `on_reset`,
+  beam `at_target`, phase base clips, `hide_bone`, `movement.wander`, health past 1024. Tests 147 JUnit, 66 GameTests; King lab
+  28/28, all scenes 79/79, two-player rig 24/24 (C89, on the 260-cube model).
 - **Vaelith, the Storm Wyrm (0.7, C150 to C159, branch `v0.7-dragon`):** the winged template and the first flyer flagship
   (`encounter:storm_wyrm`, 34 clips, all gates pass), flight as moves (take-off, landing, dive, crash, perch), sky abilities (dive,
   gust, tail_strike, lightning), `when` air/ground. Seen in the real client: every clip (reel, C157) and the fight (lab `wyrm` 19/19,
@@ -778,6 +782,36 @@ Format of an entry:
 - `./gradlew test`: 147 JUnit (130 before; +5 Arc, +2 marker, +9 King data and format, +1 schema `$ref`), all pass.
 - `./gradlew runGameTestServer`: 61 GameTests (53 before; +8 in `gametest/KingGameTests`), all pass.
 
+### C84 (2026-12-19) The King in the real client: `-DencounterScenes=king`, and what it changed
+- **Files:** new `client/DevKingLab.java`, `client/DevKingClimb.java` (scene `king`, in `all`); `client/DevShots.java` (one line);
+  `tools/shots.init.gradle` (comment); `boss/ability/AbilityType.java` (shockwave reach ring in flame); `hollow_king.json`
+  (plain swing 12 -> 8); `HollowKingDataTest` (swing at most 8).
+- **What the scene does:** places the hall with `Arenas.place` (as `/encounter arena`), shots by day outside, inside and at the throne;
+  walks the player in (the King engages, ten braziers light), lets him fight on his own for 8 s (four shots); then calms his own
+  abilities and forces each real one with shots at the warning and the hit: cleave stood in (hit) and walked out of with the back key
+  0.25 s after the warning shows (not hit); lunge; slam; guard; a real climb (jump + use, forward hops) to the crown and a crown hit with
+  the real attack key (17.5 = 7 x 2.5); sneak lets go; the court (phase clip, window without damage, summon of two wither skeletons,
+  beam in the open (hit) and behind a full-height pillar (not hit), a pauldron broken by a real hit from his side: slowed 15 %); the
+  hollow (haste, a real torso hit 5.7 against a real heart hit 19.7); night shots in the hall; both combos; Kingsfall stood in (hit)
+  and jumped with the jump key (not hit); the kill (Crown Shard in the inventory, +150 Light and Shadow, the spawner waits).
+- **Result:** 28/28 RESULT PASS (second run). The first run found two lab timing/placement faults (the slam is checked before he lands;
+  from the front his forearm box covers the pauldron, so a hit from 3 blocks in front picks the arm) and three things to change in
+  the fight, judged from the shots:
+  1. **The plain swing was too strong:** 12 damage landed six times in 8 s of the live duel and has no warning. Now 8 (D78).
+  2. **Kingsfall's reach was hard to see:** the still ring used crit particles, which vanish against the floor and at night. It is
+     now flame (the same cue as leap and cleave; this changes every shockwave, a readability fix for all bosses).
+  3. **Pauldrons:** reachable from his side and back, not from straight in front (the forearm box is nearer). Kept on purpose and
+     written in D78; players learn "flank him to break the armour".
+- **Judged from the screenshots (honest):** good: the cleave's flame arc and the sword raised read clearly by day and night, and
+  walking out of it is easy with 0.9 s; the beam warning (particles along the line) plus pillars as cover works and reads; the court's
+  message and phase clip read; the heart is a clear cyan square on the chest; the hall reads as a ruined throne room (pillars, lit
+  braziers, roof hole, banners) and stays readable at night because the soul fire lights the nave. Weak: the slam's flame ring at
+  your spot is partly hidden by rubble and pillars in some angles; the teleport has no warning at the place he lands (the cleave
+  that follows it does); in third person close to him the camera goes inside his body (vanilla, Open work 9); first-person climbing
+  shots show little of him (you see sky and his crown). The model in the second run's shots is not the template: the model session
+  put its new King model in the hot-reload folder `runs/client/encounter_models` (it overrides `knight` for every dev client, so
+  the bosstech scene and the two-player run show it too); nothing is installed in `assets/` yet. The template shots are the first run's.
+
 ## 2026-12-19 (0.5, the Hollow King: the model session, C70 to C75; decisions D70 to D74 in `docs/VERSION_0.5.md`)
 
 ### C70 (2026-12-19) Pipeline additions for a flagship model: texture painters, `--ship`, the pose solver
@@ -877,6 +911,195 @@ Format of an entry:
 - **Not shown:** the clips under the fight's own control (blended into each other by the animator, sped up to a telegraph); effects
   and sounds; night; the server-driven chest state.
 
+### C76 (2026-12-19) The King to the animation quality bar: a richer model, every clip reworked, judged in game
+- **Why:** Ashraf looks at the small details, such as the knees dropping before the dash. The bar is `docs/ANIMATION_QUALITY.md`.
+- **Files:**
+  - `tools/blender/hollow_king.py`: model and clips.
+  - `tools/blender/encounter_kit.py`: `Model(tex_scale=)`, `Style(steps=)`, and an `hd` attribute on overlays.
+  - `tools/blender/gates.py`:
+    - A PNG may be an integer multiple of the geo's texture size; its density counts that.
+    - Walk stride is measured from the foot bones' lowest cube, child bones included.
+    - The biped template still builds byte-identical with all gates passing.
+  - Shipped:
+    - `assets/encounter/{geo,animations,textures}/entity/hollow_king.*`
+    - `data/encounter/encounter/rig/hollow_king.*`
+  - Docs (`docs/models/hollow_king/`): geo, anim, png, gates, preview and silhouette files, plus the new `ANIMATION_REVIEW.md`.
+  - `docs/sounds/hollow_king_SOUNDS.md` (new).
+  - No Java changed, and `hollow_king.json` is unchanged.
+- **Model:**
+  - **Size:** 158 to 260 cubes, 23 to 32 bones.
+  - **New bones:**
+    - `right_foot` and `left_foot`: sabatons on their own bones, keeping their soles flat (toe roll, heel strike).
+    - `tabard` and `belt_chain` on the hips.
+    - `right_pendant` and `left_pendant` on the crown.
+    - Every old bone name and pivot is kept, so the parts and hitboxes (`hide_bone` pauldrons included) still match.
+  - **New detail:**
+    - Layered faulds, a rear fauld, a buckle and studs.
+    - Knee cops with fans, and calf plates.
+    - Chest doors with rounded tops, rims, a centre ridge, a dent and hinge rivets.
+    - The heart as lobes and flame licks.
+    - Raised cape folds, a cape hem in strips with loose threads.
+    - The helm with brow, chin, cheek guards, neck lames and hinge bosses.
+    - Crown band lip, inner cap and velvet top.
+    - Pauldron crown ridge, studs and a lower lame.
+    - Vambrace ridge, couter wings.
+    - Gauntlet knuckle spikes, thumb and fingers.
+    - Sword grip ring and curled quillons.
+  - **Texture:** twice the resolution (21.3 texels per block in game), with painters redone for it:
+    - Plate gets a lit bevel, a dark lip, brushing and scratches.
+    - Gilt shows wear.
+    - Robe folds get a frayed hem.
+    - Mail is ringed.
+    - The blade gets a fuller and honed edges.
+    - Two-step palette blending.
+- **Clips (all 41, same names):**
+  - **Lengths:** windups are now the telegraph's length (cleave 0.9, lunge 0.8, slam 1.2, guard 0.5, summon 1.5, beam 1.3,
+    shake 1.5, teleport 0.8, kingsfall 1.3; hollow: cleave 0.75, lunge 0.7, beam 1.1, shake 1.2). Releases are 0.8 to 1.7 s; the
+    slam release is 1.7 s, because he lands at about 1.0 s.
+  - **Contact frames:** for damage that lands on the release's first frame, the windup ends at the contact.
+  - **Anticipation dips:** the knees bend 2x as far as in C72 (`DIP_GAIN`), because the short legs hid the C72 dips. The hips
+    drop 1.8 to 5.6 units before every attack.
+  - **Overlap:**
+    - Pendulum simulations for the tabard, the belt chain and the crown pendants. The tabard is held off the thighs.
+    - Head lag (0.09 s, half strength), carried across the windup→release seam.
+  - **Walk:** heel strike and toe-off; the stride matches `walk_speed` 2.74 within 3%.
+  - **Idle:** two breaths, a weight shift with the unloaded knee softening, a glance.
+  - **Hollow:** a tremble, snapping twitches, a hitch at 52% of every windup (the motion catches and slips back), a limp, a ragged
+    breath. Every loop closes, including the tremble.
+- **Judged in the real client.** Two recordings, each run under the client lock. Problems found in the first and fixed for the
+  second:
+  - **Lunge:** the windup hid the sword behind his back, and the release turned his body in one tick. Fixed with a chambered
+    windup and a two-frame push-off.
+  - **Slam:** the downswing landed 0.2 s before touch-down. The impact is now at f19, with the landing.
+  - **Beam:** the recoil was invisible; it now kicks back.
+  - **Teleport:** the wind stiffened the cape into a plank; the wind is halved.
+  - **Hollow idle:** the lurch was too subtle; it is 1.5x stronger.
+
+  The frame-by-frame review of every clip is in `ANIMATION_REVIEW.md`.
+
+### C77 (2026-12-19) The in-game reel, version 2
+- **Files:**
+  - `docs/models/hollow_king/hollow_king_clips_ingame.mp4`: 334.9 s, 1280x720, 20 fps, 21 MB. It replaces C75's.
+  - `hollow_king_clips_contact_sheet.jpg`: replaced.
+  - `strips/*.jpg`: new, 28 files.
+  - `tools/blender/ingame_reel/`: `build_reel.py`, `process.py`, the datapack and the README.
+- **What:**
+  - A three-quarter side view from his right.
+  - Every clip played twice (walks for 4 cycles).
+  - Every attack again at quarter speed, with a card.
+  - Strips of each attack, one tile per game tick, taken from the slow pass.
+  - The King spawns 11 s after the camera is set, so the recording holds the loop's first marker.
+  - The measured loop was 304.45 s against 304.40 s in the file.
+- **How it went:**
+  - Both slots waited for the lock (held by the fight session, then the dragon session).
+  - The second capture ran past its `-t` (641 s), so that slot lasted about 11.5 minutes, over the 10-minute guideline. The README
+    now says to watch for this.
+  - `encounter_models` holds only `pack.mcmeta` again, and the temporary world is deleted.
+- **Stills replaced:** the six `ingame_*.jpg` stills (C73, old model) are replaced by six cut from this recording: `ingame_idle`,
+  `ingame_duel`, `ingame_hollow_enter`, `ingame_kingsfall`, `ingame_slam` and `ingame_death`. The night and far stills are
+  gone; a night pass needs another client slot.
+- **Lock incident:** a Behemoth client ran 02:48:50 to 02:49:20 during this slot. Every frame of that window (video 275 to
+  335 s) shows this world and the King, and the loop length matches, so nothing was re-recorded.
+- **Next recording:** the camera is closer to front-on than a true side view, so knee bends and arcs are foreshortened (the
+  lunge's blade points at the camera). Add a pure side pass for the attacks.
+
+### C85 (2026-12-19) Health past vanilla's cap, phase base clips, `hide_bone`, the King in the two-player rig
+- **Files:** new `core/HealthCap.java` (one line in `Encounter.java`); new `boss/PhaseAnimations.java`; `boss/PhaseDef.java`
+  (`animations`), `boss/PartDef.java` (`hide_bone`), `boss/BossEntity.java` (synced `HIDDEN_BONES`, `idleClip/walkClip/hitClip`,
+  `refreshAnimBase`, `syncHiddenBones`), `boss/BossAnimator.java`, `boss/BossParts.java` (break, reset and load resync),
+  `client/GeoBossRenderer.java` (hides the listed bones each frame; the baked model is shared, so every shown bone is set back);
+  new `client/DevMpKing.java`, `client/DevMpPair.java` (helpers package-visible, `[rig] up` / `[rig] hit crown`), `tools/mp_pair.py`
+  (EXPECTED 24); `docs/boss.schema.json`, `docs/BOSS_JSON.md`, `docs/AI_BOSS_PROMPT.md`, `docs/VERSION_0.5.md` (D77, D78);
+  `gametest/KingGameTests.java` (+2 tests).
+- **What:** (1) vanilla clamps `generic.max_health` to 1024, so the King (1200, 1800 for two players) was silently capped. `HealthCap`
+  raises the attribute's ceiling to 1,000,000 once at startup (reflection on `RangedAttribute.maxValue`; a warning, not a crash, if
+  that fails). (2) Phase `"animations": {"idle","walk","hit"}` replaces the base clips while that phase runs (the King's chest stays
+  open in the hollow). (3) Part `"hide_bone"` hides a bone on every client once that part breaks; synced, saved, shown again on reset.
+  Both requested by the model session as general features (D77). (4) Two-player King fight: Dev2 climbs his back to the crown grip and
+  hits the crown while Dev hits the torso from the ground.
+- **Verified:** GameTests `theKingHasHisFullHealthPastVanillasCapAndScales` (1200, then 1800 with 2 players) and
+  `aPhaseCanHaveItsOwnBaseClips`; the pauldron test checks `hiddenBones()` is set on break and empty after reset. Two-player rig: first
+  run 20 PASS / 4 FAIL (max health 1024 = the cap; an ability already warning moved him after the rig placed him, so the climb found no
+  grip); after the fixes 24/24 PASS (King max health 1800, Dev2 crown hit 17.5, Dev torso hit 7, the crown refuses a ground hit).
+
+### C86 (2026-12-19) Independent review of the diff, and the fixes
+- **Files:** `boss/BossFight.java` (`followUp`, `chainDelay`), `gametest/KingGameTests.java`, `client/DevKingClimb.java` (comment).
+- **What:** a review agent given only the diff found: (1) a combo step after a lunge or leap began while he still slid, so a
+  shockwave was centred where the lunge started; now the next step waits for the dash or landing to finish. (2) a follow-up's own
+  cooldown (default 60) replaced the head's, so `then` changed the pacing of the whole fight; now the head's delay applies after the
+  last step. (3) `aPhaseChangeCutsACombo` could not fail (the target was lost and nothing was queued); rewritten with two follow-ups,
+  a held target and asserts that neither runs. (4) a wrong comment about the order of the part multiplier. (5) braziers stay lit after
+  a kill: there is no `on_death` hook; left open (Open work).
+- **Verified:** new GameTests `theCombosOwnCooldownComesAfterItsLastStep`, `aFollowUpAfterALungeStartsWhereTheLungeEnds`; each new or
+  rewritten test was run against the code without its fix and failed ("the follow-up started while the lunge still slid", "1 in 42
+  ticks", "[head, later]"), then passed with it. 65 GameTests pass.
+
+### C87 (2026-12-19) The King on his own model (`encounter:hollow_king`)
+- **Files:** `data/encounter/encounter/boss/hollow_king.json`, `client/DevKingLab.java`, `client/DevKingClimb.java`.
+- **What:** model `encounter:hollow_king` (scale 1.5), body height 5.6, walk speed 2.74; parts and grips moved to the new bones from
+  C74's numbers: crown on `crown`, pauldrons on `right_pauldron` / `left_pauldron` with the same `hide_bone`, shoulder grips on the
+  pauldrons, crown grip on `crown`. Clips: cleave `cleave` (hollow `cleave_hollow`), dash `lunge` (hollow `lunge_hollow`), leap `slam`,
+  shield `guard`, summon `summon`, beam `beam` / `beam_hollow`, shake_off `shake` / `shake_hollow`, teleport `teleport`, Kingsfall
+  `kingsfall`; court and hollow `enter_animation`; hollow base clips `idle_hollow` / `walk_hollow` / `hit_hollow`. The heart box
+  moved forward to 0.5 (at 0.3 it sat inside the torso box and a real hit picked the torso). The lab: the pauldron shot stands one
+  step further out (from 0.9 blocks his forearm covered the pauldron), and he is put back on his mark once a leap he started on his
+  own has landed (two runs had him mid-air when cleave and lunge were forced, so they missed).
+- **Verified:** king scene 28/28 PASS on the real model (runs: 26/2, 25/3, 28/0). Shots judged: the silhouette reads by day and at
+  night; the cleave windup (sword back, body turned) plus the flame arc gives a clear warning, and walking out of it works; the
+  guard and summon poses read; the court enter (sword to the sky) and hollow enter (doors burst open in soul fire) are the strongest
+  images; in the hollow the chest stays open and the heart glows, readable from the front at night; the broken right pauldron is gone
+  on screen and the left stays (`hide_bone` works). Weak: the lunge and slam stills catch him mid-motion with the sword across the
+  body, fine but not striking; in third person the camera still enters him when close; close-up climbing shots are coarse (158 cubes);
+  the teleport still has no warning where he lands.
+
+### C88 (2026-12-19) Reruns with other sessions' clients: what was flaky, and the fixes
+- **Files:** `boss/MovementDef.java` (`wander`), `boss/BossEntity.java` (the stroll goal asks it), `hollow_king.json` (`"movement":
+  {"wander": false}`, cleave telegraph 20 in the duel and 18 in the court), `client/DevKingLab.java`, `client/DevKingClimb.java`,
+  `BossTechDefinitionTest`, `HollowKingDataTest`, `docs/boss.schema.json`, `docs/BOSS_JSON.md`, `docs/AI_BOSS_PROMPT.md`, D78.
+- **What:** repeated king runs showed four checks that pass or fail by chance. (1) He strolled off his throne before anyone came in
+  (vanilla's random stroll): new `movement` `"wander": false` keeps a placed boss at its spot until a fight starts (general; default
+  true as before). (2) The cleave walked out of from melee range at 0.9 s was dodged in only 5 of 7 runs: the duel's warning is now
+  1.0 s and the court's 0.9 s (the hollow keeps 0.75 s). (3) Lab only: his plain swing landed on top of forced abilities (the forced
+  steps stand inside his reach), so the lab sets his swing damage to 0 while it drives him. (4) Lab only: a held guard or a turn moved
+  the back grip off the spot the climb jumps from, so the lab squares him up first; and before the pauldron hit he turned to face the
+  player at his side (then his forearm covers the pauldron), so the lab holds his facing for that second. In a real fight this means
+  the pauldrons are a partner's or a climber's target (D78). Also lab only: the walk-in check waits 3 s (vanilla's
+  target check is random and needs line of sight). Earlier `all` runs overlapped the model session's clients (log-file locks, its reel
+  model over `knight` and `hollow_king`), so their knight results were not counted; from now on clients take the machine-wide lock
+  (`docs/ANIMATION_QUALITY.md`).
+- **GameTest server crash (mine, from C86):** about one full run in three died with an NPE inside vanilla's delayed-task map
+  (`GameTestInfo.tickInternal`). Cause: `aPhaseChangeCutsACombo` called `h.onEachTick` inside a `runAfterDelay` callback, and
+  `onEachTick` adds one delayed task per remaining tick, so the map grew while vanilla walked it (whether it crashed depended on hash
+  order). Now registered at the test's start with a tick guard; 5 of 5 full runs clean after, 1 of 3 crashed before.
+- **Verified (final):** `./gradlew cleanTest test runGameTestServer`: 147 JUnit, 0 failures; all 65 GameTests pass. King scene 28/28 in
+  4 runs in a row (runs 11 to 13 and the `all` run); `-DencounterScenes=all` 79/79 (King 28, Tech 17, Party 15, Abilities 13, Aim 3,
+  Align 2, Models 1) under the client lock with no other client; `python tools/mp_pair.py` 24/24 (on a clean model folder).
+- **Not done:** a GameTest for `wander` (the 2-block-wide King finds no stroll target in the small `test_arena`, so the test passed
+  with the fix removed and was dropped); covered by the data tests and the real-client throne check instead. One client run crashed
+  at start in NeoForge's early window (`FileSystemNotFoundException`), before the mod loaded; not reproduced.
+
+### C89 (2026-12-19) The rebuilt King model (82aeec1) in the fight, and the slam's timing
+- **Files:** `boss/BossFight.java` (`leaping()`), `gametest/KingGameTests.java` (+1 test).
+- **What:** the model session's rebuilt King (260 cubes, same bones and clip names) needed no change in `hollow_king.json`. Its slam
+  release is 1.7 s with the impact at 0.97 s; the slam's damage comes when the leap lands, so the new GameTest
+  `theKingsSlamLandsOnTheClipsImpactFrame` measures the time from the release starting to the landing: 19 ticks (0.95 s), within one
+  tick of the clip's impact. No timing change needed.
+- **Verified:** 147 JUnit, 66 GameTests pass; on the rebuilt model the King scene 28/28, `-DencounterScenes=all` 79/79 and
+  `tools/mp_pair.py` 24/24, each under the client lock. Shots: more detail in the armour and crown, the open chest and heart read at
+  night, the broken pauldron is gone on screen.
+
+### C90 (2026-12-19) Coordinator: animation quality bar, client lock, first Hollow King music
+- `docs/ANIMATION_QUALITY.md`: the bar every flagship clip must pass (Ashraf: he watches small details such as the knees dropping
+  before a jump). Anticipation, weight, overlap, arcs, settle, idle life, readable telegraphs, timing equal to the JSON windups; how a
+  session proves it (in-game reel, slow-motion pass, `ANIMATION_REVIEW.md`); a sound list per boss (`docs/sounds/<boss>_SOUNDS.md`,
+  no sounds generated); and the machine-wide one-client lock (`mkdir C:\Users\Ashraf\Desktop\.encounter_client_lock`).
+  Why: two sessions' clients overlapped three times on 19 Dec (shared `runs/client/encounter_models`, shared window titles).
+- `docs/music/HOLLOW_KING_PROMPTS.md`: one shared D-minor motif, prompts for 7 pieces. `docs/music/incoming/`: the 4 short pieces
+  made with ElevenLabs Music v2.5 (intro 12 s, court and hollow stingers 8 s, victory 20 s; 720 credits; `manifest.md`). The three
+  phase loops come from Ashraf (Google's music tool). Not wired in yet: open item 10 (d).
+- `.gitignore`: `__pycache__/`.
+- Verified 0.5 on main at 6a30765: `cleanTest test runGameTestServer` 147 JUnit, 66/66 GameTests.
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
@@ -891,15 +1114,19 @@ Format of an entry:
 5. Later versions (designed, not built): alignment/faction points (kill entities to gain or lose points), parties, quests and quest boards, GUI editors, in-game model and animation editor, the 20 to 25 Blender-made bosses (scripted Blender pipeline, same as WMD and Fantasia).
 6. Keep the brain map (`docs/brain_map/index.html` and the artifact) in step with what is built.
 7. Boss pipeline (C40 to C42): the code it needed is built (C43 to C55: glow layer, clips, walk speed, night shots). The first
-   flagship is built and shipped (the Hollow King, C70 to C74; `make_boss.py --ship` copies the server rig, D41). Next: the fight file
-   on `encounter:hollow_king` with parts, grips and clips retuned (C74 Open), then a lab run judging motion; more sculpting (cubes)
-   and texel density if close-up climbing shots stay coarse.
+   flagship is built and shipped (the Hollow King, C70 to C74; `make_boss.py --ship` copies the server rig, D41); the fight uses it
+   (C87). Still open: motion judged from stills only; more sculpting (cubes) and texel density, close-up climbing shots are coarse.
 9. Boss tech (C43 to C56): (parts logic moved out in C56.) A flying boss in the real client (needs a flyer model). Logout while climbing with a real disconnect. Grip reach
    from a standing jump is tight with the default 2.0 (the knight uses 2.5, C56); consider a larger default.
    Vanilla's third-person camera can still enter a huge boss when the player stands against it (vanilla ignores entities).
 8. Boss music (C60 to C64, `docs/MUSIC.md`): merge `/encounter music errors` into `/encounter errors` (one line in `EncounterCommands`);
    dedicated server and two real players; the flagship's own tracks (0.5).
-10. Vaelith (0.7, C150 to C159): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); a longer walk stride and a
+10. Hollow King (C80 to C88), open: (a) no `on_death` hook, so the braziers stay lit after a kill (they go out on reset); a general
+    `on_death` command list would fix it. (b) The teleport has no warning where he lands (the follow-up cleave has its own). (c) In
+    places the hall's rubble hides part of the slam and Kingsfall rings. (d) His real music (D65; placeholder vanilla tracks now).
+    (e) The live AI engages a player by vanilla's random, sight-needing target check: up to a few seconds after you walk in.
+    (f) Not tested: a dedicated server, 3+ players, the hall rotated by `/encounter arena`.
+11. Vaelith (0.7, C150 to C159): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); a longer walk stride and a
     walk_speed near 1.5; a livelier idle; a smaller hit_air flinch; the 264-degree dive_release rotation warning; a gate for the
     ground-penetration check of C157 (now a scratch script); a perch arena (a high perch she lands on, not flat ground); two real
     players on her; the grab works only near the top of a standing jump (reach 2.5 vs back grip 2.45 up): consider a low tail or leg grip.

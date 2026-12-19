@@ -28,11 +28,14 @@ A phase can set `bar_color` to change colour when it starts.
 - The first has `hp_below` 100, then falling values. A phase starts when health reaches its percent; a boss never goes back a phase.
 - `message` shows on the action bar of players within 64 blocks when the phase starts (not phase 0).
 - `on_enter`: a list of commands (no leading slash) run as the boss when the phase starts (for the first phase, when the fight starts): a sound, a particle burst, a title, a summon.
+- `animations` (0.5): `{ "idle": "idle_hollow", "walk": "walk_hollow", "hit": "hit_hollow" }` replaces the boss's base clips while the phase lasts (any left out stay the boss's).
 - `enter_animation` (0.4) plays when the phase starts (default: the boss's `phase_enter` clip; not for the first phase) and `enter_invulnerable` (ticks, 0 to 600) blocks damage meanwhile (not `/kill`); abilities wait until it ends.
 - `ability_delay` is the pause between abilities. An ability's own `cooldown` also applies; the longer one wins. The same ability type never runs twice in a row when there is another choice. `weight` = pick chance.
 
-## Abilities (18)
+## Abilities (19)
 Every ability has `type`, `telegraph` (warning ticks), `cooldown`, `weight`, and optionally `max_uses` (above 0: at most that many times per fight; 1 = once; a lost fight resets the count).
+Combos (0.5): `"then": [ {ability}, ... ]` (up to 6) run right after the ability, in order, each with its own warning, at the same target; a follow-up has no `then` of its own, and a phase change cancels the rest.
+Example: `{ "type": "teleport", "telegraph": 16, "then": [ { "type": "cleave", "radius": 5, "telegraph": 16, "damage": 12 }, { "type": "shockwave", "radius": 7, "telegraph": 26, "damage": 14 } ] }`.
 Damage reaches **players only** unless `"targets": "all"`, and never the boss, its parts or anything it summoned.
 Animation (0.4, GeckoLib bosses): `"animation": "slam"` plays the clip `slam_windup` for the telegraph ticks, then `slam_release`; or name them yourself with `windup` and `release`. A missing clip is skipped. `"land": true` makes a flying boss land for the ability: chosen in the air, it lands first and then warns and strikes on the ground (0.7).
 `"when"` (0.7): `any` (default), `air` (only picked while a flyer flies) or `ground` (only while it stands). A flyer starts nothing while it takes off, lands or dives.
@@ -40,9 +43,10 @@ Animation (0.4, GeckoLib bosses): `"animation": "slam"` plays the clip `slam_win
 | type | fields used | what it does |
 |---|---|---|
 | `aoe_circle` | radius, damage, at_target | ring warning, then damage in the circle (around the boss, or the target's spot, locked when the warning starts) |
-| `shockwave` | radius, damage, speed | hurts and knocks back players standing on the ground; jump it |
+| `cleave` (0.5) | radius, angle, damage | an arc in front of the boss: hits everyone within `radius` and within `angle` degrees (default 120, 360 = all round) of the direction locked when the warning starts; the boss stands still facing it while a flame outline shows the edge |
+| `shockwave` | radius, damage, speed | hurts and knocks back players standing on the ground; jump it (a flame ring shows its reach, a smoke ring closes in and reaches the boss when it lands) |
 | `projectile` | count, speed, damage, `projectile` | shots toward the target, spread if count > 1 |
-| `beam` | radius (length), damage | instant line of damage along the locked direction; stops at walls |
+| `beam` | radius (length), damage, at_target | instant line of damage along the locked direction; stops at walls. `at_target` (0.5) aims at the target's spot 1 block up, for a tall boss whose level beam would pass over players |
 | `pull` | radius, speed, damage | drags players toward the boss |
 | `dash` | speed, damage | lunge along the locked line, holding its speed for 10 ticks (covers about speed x 10 blocks), hurts the first player it touches |
 | `leap` | radius, damage, speed, at_target | jumps to the locked spot and slams on landing |
@@ -72,10 +76,12 @@ from the boss's feet to the centre of the box, in world blocks (so it does not s
 - A sword's sweep attack also hits the main body for 1.0 whatever the parts say (vanilla behaviour, same for the Ender Dragon).
 - `bone` (0.4, GeckoLib bosses): the part follows that bone of the model as it animates, computed on the server; `offset` is then from the bone's pivot, in the bone's own frame, in world blocks. The rig must also be in the data (see Animations below). Without `bone` the fixed offset stays.
 - `climb_only` (0.4): only a player climbing this boss can hurt the part (a crystal on its back). Needs climb points.
+- `hide_bone` (0.5, GeckoLib bosses): a bone of the model that every player stops seeing while the part is broken (a pauldron falls off); a reset shows it again.
 
 ## Wipe and reset
 Once the boss has a target, if no living player is within `reset.radius` of its home for `grace_ticks` (everyone died or ran), or the boss is pulled 1.5 x that far from home,
 it resets: heals (if `heal`), phase 0, parts repaired, back home, summons removed. `/encounter reset` does it by hand.
+`on_reset` (0.5, top level): commands run as the boss when it resets, at home, before its summons go: undo what `on_enter` changed (put out braziers, remove a speed modifier).
 
 ## Respawn
 Only for bosses made with `/encounter place <boss>` (a spawner, saved with the world). When it dies the clock starts; it returns when `cooldown_seconds` have passed
@@ -125,5 +131,9 @@ back everything that close at the launch (no damage); `perch` keeps it on the gr
 `takeoff`, `land`; an air clip is looked up as `<clip>_air` first (`bite` → `bite_air`). Parts: `exposed_in` may list `@grounded` or
 `@airborne` (open while it stands / flies). Example: `data/encounter/encounter/boss/storm_wyrm.json` (Vaelith, the Storm Wyrm).
 
+`"movement": {"wander": false}` (0.5) keeps a boss standing where it was placed until a fight starts (the Hollow King on his throne);
+by default a boss with no target strolls about like a vanilla mob.
+
 ## Commands (operators)
 `/encounter list`, `errors` (boss files that failed to load and why), `spawn <boss>` (one-off), `place <boss>` (comes back by its respawn rules), `spawners`, `respawn <spawner>`, `unplace <spawner>`, `reset`, `kill` (removes bosses, no loot).
+`/encounter arena <structure> [corner] [rotation]` (0.5) places a structure file (e.g. `encounter:throne_hall`, the Hollow King's hall) with its smallest corner at `corner` (default: where you stand) and turns every boss marker in it into a placed spawner. A boss marker is a structure block in DATA mode whose metadata is `encounter:boss <boss id>` (e.g. `encounter:boss encounter:hollow_king`): put one in your own build, save it with a structure block, and `/encounter arena` gives it its boss.

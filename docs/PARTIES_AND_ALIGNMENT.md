@@ -126,6 +126,7 @@ A faction file, `data/<namespace>/encounter/faction/<name>.json`, defines a side
     { "kill": "minecraft:villager", "points": -25 },
     { "kill_tag": "minecraft:raiders", "points": 10 },
     { "kill_boss": "encounter:test_warden", "points": 100 },
+    { "kill_boss": "encounter:hollow_king", "points": 150 },
     { "kill_player": true, "victim_min": 50, "points": -60 },
     { "kill_player": true, "victim_max": -300, "points": 40 }
   ]

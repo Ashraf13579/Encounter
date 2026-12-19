@@ -101,7 +101,7 @@ public enum AbilityType {
     /** A blast that only hurts players who are standing on the ground (jump it) and knocks them back. radius, damage, speed. */
     SHOCKWAVE("shockwave") {
         @Override public void telegraph(AbilityContext c, int ticksLeft) {
-            ring(c, c.anchor(), c.def().radius(), ParticleTypes.CRIT);
+            ring(c, c.anchor(), c.def().radius(), ParticleTypes.FLAME);   // 0.5: flame marks the reach, as for leap and cleave (crit was hard to see, C84)
             // 0.5: a ring closing in from the edge reaches the boss when it lands: the cue to jump (it was a still ring only)
             ring(c, c.anchor(), c.def().radius() * ticksLeft / Math.max(1, c.def().telegraph()), ParticleTypes.SMOKE);
         }

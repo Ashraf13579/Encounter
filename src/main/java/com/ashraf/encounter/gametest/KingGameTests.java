@@ -126,15 +126,62 @@ public final class KingGameTests {
         BossEntity b = spawn(h, Encounter.id("combo_cut_test"), parse("{\"name\":\"c\",\"health\":200,\"phases\":[{\"id\":\"a\"},{\"id\":\"b\",\"hp_below\":50}]}"));
         Pig target = pig(h, 4.5, 8.0);
         AbilityDef combo = ability("{\"type\":\"command\",\"command\":\"tag @s add head\",\"telegraph\":1,\"then\":["
-                + "{\"type\":\"command\",\"command\":\"tag @s add late\",\"telegraph\":30}]}");
+                + "{\"type\":\"command\",\"command\":\"tag @s add late\",\"telegraph\":30},"
+                + "{\"type\":\"command\",\"command\":\"tag @s add later\",\"telegraph\":1}]}");   // a step still queued when the cut comes (review C86)
         h.runAfterDelay(3, () -> b.fight().force(combo, target, h.getLevel()));
+        // keep the target, so only the cut can end the combo. Registered here, not inside a delayed callback: onEachTick adds one
+        // delayed task per tick, and adding while vanilla walks that map crashed the test server now and then (C88)
+        h.onEachTick(() -> { if (h.getTick() >= 4) b.setTarget(target); });
         h.runAfterDelay(12, () -> {
-            h.assertTrue(b.getTags().contains("head") && b.fight().activeAbility() != null, "the follow-up is winding up");
+            h.assertTrue(b.getTags().contains("head") && b.fight().activeAbility() != null && b.fight().inCombo(), "the first follow-up is winding up, one more queued");
             b.setHealth(b.getMaxHealth() * 0.4F);
         });
         h.runAfterDelay(60, () -> {
             h.assertTrue(b.phaseIndex() == 1, "phase b");
-            h.assertTrue(!b.getTags().contains("late") && !b.fight().inCombo(), "the phase change cut the follow-up: " + b.getTags());
+            h.assertTrue(!b.getTags().contains("late") && !b.getTags().contains("later") && !b.fight().inCombo(), "the phase change cut the combo: " + b.getTags());
+            h.succeed();
+        });
+    }
+
+    /** Review C86: the pause after a combo is the head's cooldown, not the last follow-up's default 60. */
+    @GameTest(template = ARENA, timeoutTicks = 80)
+    public static void theCombosOwnCooldownComesAfterItsLastStep(GameTestHelper h) {
+        String combo = "{\"type\":\"command\",\"command\":\"summon minecraft:marker ~ ~ ~ {Tags:[\\\"combo_head\\\"]}\",\"telegraph\":1,\"cooldown\":5,"
+                + "\"then\":[{\"type\":\"command\",\"command\":\"tag @s add step\",\"telegraph\":1}]}";
+        BossDefinition d = parse("{\"name\":\"k\",\"health\":200,\"phases\":[{\"id\":\"a\",\"ability_delay\":0,\"abilities\":[" + combo + "]}]}");
+        BossEntity b = spawn(h, Encounter.id("combo_cooldown_test"), d);
+        Pig target = pig(h, 4.5, 8.0);
+        h.runAfterDelay(3, () -> b.fight().force(d.phases().get(0).abilities().get(0), target, h.getLevel()));
+        h.runAfterDelay(45, () -> {
+            int heads = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.Marker.class, b.getBoundingBox().inflate(8), m -> m.getTags().contains("combo_head")).size();
+            h.assertTrue(heads >= 3, "the combo came back after its own 5-tick cooldown: " + heads + " in 42 ticks");
+            b.discard();
+            h.succeed();
+        });
+    }
+
+    /** Review C86: a lunge's follow-up locks its spot where the lunge ends, not where it began. */
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void aFollowUpAfterALungeStartsWhereTheLungeEnds(GameTestHelper h) {
+        BossEntity b = spawn(h, Encounter.id("combo_dash_test"), parse("{\"name\":\"d\",\"health\":200,\"phases\":[{\"id\":\"a\"}]}"));
+        Pig target = pig(h, 4.5, 8.5);
+        AbilityDef combo = ability("{\"type\":\"dash\",\"speed\":0.4,\"damage\":1,\"telegraph\":1,"
+                + "\"then\":[{\"type\":\"shockwave\",\"radius\":3,\"damage\":1,\"telegraph\":20}]}");
+        double[] start = new double[1];
+        boolean[] early = new boolean[1];
+        h.onEachTick(() -> {   // the follow-up's anchor is locked when it starts: it must not start while he still slides
+            var act = b.fight().activeAbility();
+            if (act != null && act.type().equals("shockwave") && b.fight().dashing()) early[0] = true;
+        });
+        h.runAfterDelay(3, () -> {
+            start[0] = b.getZ();
+            b.fight().force(combo, target, h.getLevel());
+        });
+        h.runAfterDelay(25, () -> {
+            h.assertTrue(b.fight().activeAbility() != null && b.fight().activeAbility().type().equals("shockwave"), "the shockwave is warning");
+            h.assertTrue(b.getZ() - start[0] > 1.0, "the lunge moved him: " + (b.getZ() - start[0]));
+            h.assertTrue(!early[0], "the follow-up started while the lunge still slid");
+            b.discard();
             h.succeed();
         });
     }
@@ -193,11 +240,13 @@ public final class KingGameTests {
             h.assertTrue(b.partBroken(right), "95 damage breaks the right pauldron (hp 90)");
             double one = b.getAttribute(Attributes.MOVEMENT_SPEED).getValue();
             h.assertTrue(Math.abs(one / base - 0.85) < 0.01, "one broken: 15% slower, got x" + one / base);
+            h.assertTrue(b.hiddenBones().equals("right_pauldron"), "the broken pauldron's bone is hidden for clients (D77): " + b.hiddenBones());
             hitPart(h, b, left, 95);
             double two = b.getAttribute(Attributes.MOVEMENT_SPEED).getValue();
             h.assertTrue(b.partBroken(left) && Math.abs(two / base - 0.70) < 0.01, "both broken: 30% slower, got x" + two / base);
             b.fight().resetFight(d, h.getLevel());
             h.assertTrue(!b.partBroken(right) && Math.abs(b.getAttribute(Attributes.MOVEMENT_SPEED).getValue() - base) < 1e-6, "a lost fight repairs them");
+            h.assertTrue(b.hiddenBones().isEmpty(), "and shows the bones again: " + b.hiddenBones());
             h.succeed();
         });
     }
@@ -249,6 +298,58 @@ public final class KingGameTests {
             h.assertTrue(campfires(h, placed, false) == 10, "on_reset put them out again: " + campfires(h, placed, false));
             BossSpawners.get(h.getLevel().getServer()).remove(sp);
             king.discard();
+            h.succeed();
+        });
+    }
+
+    /** D77: a phase's own idle, walk and hit replace the boss's while it lasts, and go back after a reset. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void aPhaseCanHaveItsOwnBaseClips(GameTestHelper h) {
+        BossDefinition d = parse("""
+                { "name": "T", "health": 100, "animations": { "idle": "idle", "walk": "walk", "hit": "hit" },
+                  "phases": [ { "id": "a", "hp_below": 100 },
+                              { "id": "b", "hp_below": 50, "animations": { "idle": "idle_b", "hit": "hit_b" } } ] }""");
+        BossEntity b = spawn(h, Encounter.id("phase_clips_test"), d);
+        h.assertTrue(b.animBase().startsWith("idle|walk|"), "phase a: " + b.animBase());
+        b.setPhase(1);
+        h.assertTrue(b.animBase().startsWith("idle_b|walk|"), "phase b: its own idle, the boss's walk: " + b.animBase());
+        b.fight().resetFight(d, h.getLevel());
+        h.assertTrue(b.animBase().startsWith("idle|walk|"), "after a reset: " + b.animBase());
+        b.discard();
+        h.succeed();
+    }
+
+    /** Vanilla caps max health at 1024; the King has 1200 and grows for a party (C85, {@code core/HealthCap}). */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void theKingHasHisFullHealthPastVanillasCapAndScales(GameTestHelper h) {
+        BossEntity b = spawn(h, KING, BossRegistry.get(KING).orElseThrow());
+        h.assertTrue(b.getMaxHealth() == 1200F && b.getHealth() == 1200F, "max " + b.getMaxHealth() + ", health " + b.getHealth());
+        b.applyScaling(2);
+        h.assertTrue(b.getMaxHealth() == 1800F && b.getHealth() == 1800F, "for two: max " + b.getMaxHealth() + ", health " + b.getHealth());
+        b.discard();
+        h.succeed();
+    }
+
+    /** The slam's release clip hits the ground at 0.97 s (C77): the leap's landing, where the damage is, must come then (19 or 20 ticks). */
+    @GameTest(template = ARENA, timeoutTicks = 80)
+    public static void theKingsSlamLandsOnTheClipsImpactFrame(GameTestHelper h) {
+        BossDefinition d = BossRegistry.get(KING).orElseThrow();
+        AbilityDef leap = d.phases().get(0).abilities().stream().filter(a -> a.type().equals("leap")).findFirst().orElseThrow();
+        BossEntity b = spawn(h, KING, d);
+        Pig target = pig(h, 4.5, 8.0);
+        int[] up = {-1}, down = {-1};
+        h.runAfterDelay(3, () -> b.fight().force(leap, target, h.getLevel()));
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            if (up[0] < 0 && b.fight().leaping()) up[0] = t;
+            if (up[0] >= 0 && down[0] < 0 && !b.fight().leaping()) down[0] = t;
+        });
+        h.runAfterDelay(70, () -> {
+            int air = down[0] - up[0];
+            Encounter.LOG.info("[KingTest] leap: released at {}, landed at {}, {} ticks in the air", up[0], down[0], air);
+            h.assertTrue(up[0] >= 0 && down[0] > up[0], "the leap never landed: up " + up[0] + ", down " + down[0]);
+            h.assertTrue(Math.abs(air - 19.4) <= 2, "the slam lands " + air + " ticks after its release starts; the clip's impact is at 19.4");
+            b.discard();
             h.succeed();
         });
     }

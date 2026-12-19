@@ -7,3 +7,4 @@ run
 runs
 run-data
 repo
+__pycache__/
