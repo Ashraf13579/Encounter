@@ -28,6 +28,9 @@ Format of an entry:
 - **Ironhide Behemoth (0.6, C100 to C114, D80 to D89; merged with 0.5 in C114):** `encounter:ironhide_behemoth` shipped (39 bones, 372 cubes,
   22 clips, quadruped kit and template); fight file with 3 phases, 12 parts, 13 grips; run base loop (D80). Tests are 151 JUnit and
   71 GameTests after the merge. In-game reel, review and fight video (lab `behemoth` 17/17, C113) in `docs/models/ironhide_behemoth/`.
+- **Templates (0.6, C115, C116, D86):** `docs/TEMPLATES.md`, the map maker's guide to the biped, quadruped and winged (stub)
+  templates. The quadruped template is proved by a second beast, `encounter:ash_warg`: a wolf mini-boss built in about 40
+  minutes, with reel, tests and sounds list. Tests 153 JUnit, 73 GameTests.
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -1175,6 +1178,54 @@ Format of an entry:
   - real client, Behemoth lab: 17/17 (lock 04:05:23 to 04:07:05);
   - real client, King lab: 28/28 (lock 04:07:08 to 04:09:04).
 
+### C115 (2026-12-19) `docs/TEMPLATES.md`: a new boss from a template (biped, quadruped, winged)
+- **Files:** `docs/TEMPLATES.md` (new).
+- **What:**
+  - The steps all three bodies share: copy a script, change it, gates and strips, `--install` for hot reload, `--ship`,
+    the boss JSON, tests, the in-game reel, the sounds list.
+  - Per template: what to change (proportions, armour, colours, gait and ability timing, size) and where.
+  - Worked examples: the Ash Warg and the Ironhide Behemoth for the quadruped, the Hollow King for the biped. An honest
+    note: the King follows the biped contract but does not import shared clip builders.
+  - A stub section for the winged template, which the dragon session fills in.
+  - How long the Warg took.
+- **Why:** the coordinator's task. The templates are what map makers get, so they must be documented as templates.
+
+### C116 (2026-12-19) The Ash Warg: the quadruped template's second beast (D86)
+- **Files:**
+  - `tools/blender/ash_warg.py` (new: model, styles, `Params`, pounce and howl, `REEL`);
+  - the shipped model files `assets/encounter/{geo,animations,textures}/entity/ash_warg*` and
+    `data/encounter/encounter/rig/ash_warg.*`;
+  - `data/encounter/encounter/boss/ash_warg.json`;
+  - `src/test/.../boss/WargDataTest.java`;
+  - `src/main/.../gametest/WargGameTests.java`;
+  - `docs/models/ash_warg/` (gates, silhouette, preview, strips, in-game reel, contact sheet, still, `ANIMATION_REVIEW.md`);
+  - `docs/sounds/ash_warg_SOUNDS.md`.
+
+  Template and tools:
+  - `tools/blender/quadruped_template.py`: `Params.size`;
+  - `tools/blender/ingame_reel/build_reel_quad.py`: takes the model as an argument and reads its `REEL`; the default crop is
+    the one the last Behemoth reel used;
+  - `tools/blender/README.md`;
+  - `tools/blender/rig_contract.py` (status line).
+- **What:**
+  - 24 bones and 83 cubes; 2.9 blocks tall to the ear tips; walk 2.05 and run 8.36 blocks/s; all gates pass.
+  - Clips: idle, walk, run, hit and death from the template; pounce and howl pairs of its own; `phase_enter` is the howl.
+  - Fight: hunt (pounce: `leap` at the target, telegraph 16; howl: slowness) and frenzy at 40 % (30 % faster; the howl
+    summons 2 wolves, at most twice). `on_reset` removes the speed modifier.
+- **Review:** two rounds, in `docs/models/ash_warg/ANIMATION_REVIEW.md`.
+  - Palette raised.
+  - The death gap fixed through the template (`Params.size`) and a waist cube.
+  - The launch flattened.
+  - The crouch deepened after the first in-game take.
+- **Verified:**
+  - gates pass for the Warg, the Behemoth and the template. The Behemoth's export is byte-identical to the shipped files after
+    the template change, and the reel builder reproduces its `reel.json` segments;
+  - `cleanTest test runGameTestServer` green: 153 JUnit, 73/73 GameTests;
+  - in-game reel recorded twice under the client lock (04:30:15 to 04:33:46 and 04:41:14 to 04:44:35); the loop measured
+    66.75 s against 66.75 s;
+  - `ash_warg_clips_ingame.mp4`, 82.5 s.
+- **Time:** about 40 minutes (04:10 to 04:48), including 6 minutes waiting for the lock. See `docs/TEMPLATES.md`.
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
@@ -1197,6 +1248,10 @@ Format of an entry:
 11. Ironhide Behemoth (0.6): the sound events in `docs/sounds/ironhide_behemoth_SOUNDS.md` are listed only, not made; `hit` is a
    small flinch; the ember anchor seats are quiet at night at fight distance (a bigger seat or a pulse; coordinator: fine for now);
    a following camera for the charge in the lab.
+12. Ash Warg (C116): sounds listed only; the howl's neck reads a little stiff; the ruff's side slabs look boxy from the front
+   three-quarter view; its cinders have not been checked at night in game. Templates: the winged section of
+   `docs/TEMPLATES.md` waits for the dragon session; the biped has no shared clip builders (the King follows the contract
+   with its own code).
 8. Boss music (C60 to C64, `docs/MUSIC.md`): merge `/encounter music errors` into `/encounter errors` (one line in `EncounterCommands`);
    dedicated server and two real players; the flagship's own tracks (0.5).
 10. Hollow King (C80 to C88), open: (a) no `on_death` hook, so the braziers stay lit after a kill (they go out on reset); a general
