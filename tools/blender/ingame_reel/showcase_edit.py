@@ -134,7 +134,7 @@ for i, step in enumerate(PLAN):
     if step[0] == "card":
         _, name, title, sub, secs = step
         png = card(name, title, sub)
-        vf = "fade=in:st=0:d=0.4,fade=out:st=%.2f:d=0.4,format=yuv420p" % (secs - 0.4)
+        vf = "format=yuv420p"   # hard cuts, as in the reel: a fade to black read as a dropped frame (C137)
         subprocess.run([FF, "-y", "-v", "error", "-loop", "1", "-framerate", str(FPS), "-t", str(secs), "-i", png, "-vf", vf,
                         "-c:v", "libx264", "-crf", "18", "-r", str(FPS), out], check=True)
         starts[name] = t

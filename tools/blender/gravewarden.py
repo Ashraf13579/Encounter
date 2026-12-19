@@ -22,7 +22,7 @@ import biped_template as T  # noqa: E402
 from hollow_king import blotch, grid  # noqa: E402  (shared painter noise)
 
 # ================================================================ 1. what it is
-META = {"body": "biped", "scale": 1.0, "id": "gravewarden", "glow_bones": ["head", "core"]}
+META = {"body": "biped", "scale": 1.0, "id": "gravewarden", "glow_bones": ["head", "core", "cape", "right_item"]}
 
 # ================================================================ 2. look
 def bone_paint(w, h, face, rng):
@@ -103,6 +103,7 @@ def build_model():
     cloak = M.bone("cape", "torso", (0, 50, 3))                                  # the grave-cloak: tattered, on a spring
     cloak.box("rag", (0, 39, 3.5), (13, 22, 1), paint={"south": [cloak_tears]}, face_style={"north": "dark"})
     cloak.box("rag", (0, 50, 2.5), (14, 2, 3))                                   # its gathered top on the shoulders
+    cloak.box("soul", (0, 27.5, 3.5), (13, 1, 1))                                # C138: a soul-lit hem, so the cloak reads at night
     core = M.bone("core", "torso", (0, 44, 0))
     core.box("soul", (0, 44, 0), (4, 5, 3))                                      # the soul-fire: the weak point
 
@@ -143,6 +144,8 @@ def build_model():
     item.box("edge", (-7, 27, -41), (1, 2, 6))                                   # a long spear point
     item.box("iron", (-7, 27, -27.5), (2, 2, 1))                                 # binding below the head
     item.box("iron", (-7, 27, -36.5), (3, 3, 3))                                 # the socket
+    item.box("soul", (-7, 27, 8.5), (3, 3, 1))                                   # C138: soul-lit bands at both ends of the shaft,
+    item.box("soul", (-7, 27, -26), (3, 3, 1))                                   # so its length reads at night
     return M
 
 

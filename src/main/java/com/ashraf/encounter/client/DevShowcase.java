@@ -235,7 +235,7 @@ final class DevShowcase {
             cue("warden_intro");
         });
         int a = force(mc, w + 118, WARDEN, 0, x -> x.type().equals("cleave"), 50, "warden_sweep",
-                (u, b) -> new Vec3[] {new Vec3(ox + 6.0 - u, g + 1.4, 6.0), new Vec3(ox + 0.5, g + 2.3, 11.0)});
+                (u, b) -> new Vec3[] {new Vec3(ox - 6.5 + u, g + 1.2, 6.0), new Vec3(ox + 0.5, g + 2.3, 11.0)});   // C137: the far side; beside the player the sweep's particles filled the lens
         DevShots.at(a, () -> boss(mc, (b, p) -> calmHere(b, ox + 0.5, 12.5, 180f)));
         a = force(mc, a + 2, WARDEN, 0, x -> x.type().equals("shockwave"), 60, "warden_chop",
                 (u, b) -> new Vec3[] {new Vec3(ox - 7.5, g + 1.2, 10.0 + 0.6 * u), new Vec3(ox + 0.5, g + 2.0, 10.5)});

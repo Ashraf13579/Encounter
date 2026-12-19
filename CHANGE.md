@@ -1643,6 +1643,29 @@ Format of an entry:
   (blue) read strongly, most of all on the phase change. The bone body stays readable; the dark cloak and the halberd shaft
   are lost against the sky.
 
+### C137 (2026-12-19) Showcase review: the hearts, the white blob and the black frames (coordinator)
+- **Hearts above the bosses:** not shipped code. The dev labs' `DevBossTechLab.calm()` replaced every phase's abilities with a
+  dummy `heal` of 0, and after a phase change the boss picks it; the heal telegraph sends `ParticleTypes.HEART`. It is now an
+  empty `command` ability, whose telegraph shows nothing. No shipped boss has a `heal` ability. Vanilla `DAMAGE_INDICATOR`
+  hearts still show where the player really strikes (the King's heart, Vaelith's core): that is vanilla's melee feedback.
+- **The white blob (about 1:10):** it is the Gravewarden's sweep, not the Warg. The cleave ability's vanilla `SWEEP_ATTACK`
+  particles land on the player, and the camera stood right beside the player with a long lens. The camera now films from the
+  far side (`DevShowcase`).
+- **The black frames (one before "Perched" and around every card):** not a cut gap. Every title card faded in from black
+  and out to black over 0.4 s. The cards are now hard cuts, as in the reel (`showcase_edit.py`). After the fix, no frame of
+  the video has a mean luma under 3.
+- **Verified:** take 3 under the lock (about 06:10 to 06:13:36), with all `[Show] RESULT` lines passing; the re-cut video's
+  contact sheet shows no hearts at any phase change. `test` 164 JUnit, 0 failures.
+
+### C138 (2026-12-19) Night boost: the Warg's ember seams and eyes, the Gravewarden's hem and shaft bands
+- **Files:** `tools/blender/ash_warg.py`, `tools/blender/gravewarden.py` (`glow_bones` adds `cape` and `right_item`); the
+  shipped geo, rig, texture and glowmask files of both (`make_boss.py --ship`, all gates pass); the animations are unchanged.
+- **What:** the Warg gets a cinder seam along each flank (chest 12 long, loins 16 long), and its eyes are 2 wide and sit
+  out of the brow's shade. The Gravewarden gets a soul-lit hem under the cloak and soul bands at both ends of the halberd
+  shaft (by the butt cap and below the head).
+- **Verified:** in the showcase take 3 (`docs/showcase/night_*.jpg`) both seams read as lit lines on the Warg's flanks at
+  night, and the shaft bands and hem show where the dark wood and cloth used to vanish.
+
 ### C95 (2026-12-19) Coordinator: 0.7 lands on main with the Warg and the templates guide
 - main fast-forwarded to `v0.7-dragon` (386522a, which already held main b709138), then `v0.6-warg` (4d6bff6) merged in. The only
   conflict was CHANGE.md's state block; both lines are kept.
@@ -1678,10 +1701,9 @@ Format of an entry:
 11. Ironhide Behemoth (0.6): the sound events in `docs/sounds/ironhide_behemoth_SOUNDS.md` are listed only, not made; `hit` is a
    small flinch; the ember anchor seats are quiet at night at fight distance (a bigger seat or a pulse; coordinator: fine for now);
    a following camera for the charge in the lab.
-12. Ash Warg (C116, C131): sounds listed only. Night checked in game (C136): the cinders read, but the body has no glow of
-   its own and disappears at night at default brightness; an emissive ember seam or brighter eyes would fix it. Gravewarden
-   (C132): sounds listed only. Night checked (C136): the eye and chest soul-glow and the soul-fire read well; the cloak and
-   the halberd shaft are lost against the sky.
+12. Ash Warg (C116, C131): sounds listed only. Night checked (C136); ember seams and brighter eyes added (C138). Gravewarden
+   (C132): sounds listed only. Night checked (C136); a soul-lit hem and shaft bands added (C138). Both night-boost changes
+   were seen at "Bright" in the showcase only, not at default brightness.
 8. Boss music (C60 to C64, `docs/MUSIC.md`): `/encounter errors` lists music problems since C97. Open: a dedicated server and two real
    players; the flagship's own tracks (0.5).
 10. Hollow King (C80 to C94): (a) `on_death` (C91), (b) the teleport's landing mark (C92), (c) warnings on top of rubble (C93) and

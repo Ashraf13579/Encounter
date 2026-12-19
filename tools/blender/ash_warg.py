@@ -88,6 +88,9 @@ def build_model():
     b.box("fur", (0, 29, 20), (14, 12, 6))                                      # haunches
     for k, z in enumerate((-12, -6, 0, 6, 12)):                                 # the ember spine: cinders down the back
         (c if z < 0 else b).box("cinder", (0, (38.6 if z < 0 else 36.6) + 0.2 * (k % 2), z), (2, 1, 3))
+    for sx in (-1, 1):                                                          # C138: ember seams along both flanks, so the body
+        c.box("cinder", (sx * 7.5, 31, -10), (1, 1, 12))                        # reads at night (it vanished against the sky)
+        b.box("cinder", (sx * 6.5, 31.5, 10), (1, 1, 16))
     # ---- the ruff: a mane of shaggy fur round the neck and shoulders, cinders glowing in it
     n.box("fur", (0, 33, -17), (12, 12, 10))
     n.box("fur", (0, 32, -13), (15, 15, 6))                                     # ruff core
@@ -110,7 +113,7 @@ def build_model():
     hd.box("nose", (0, 35, -41.6), (3, 2, 1))
     hd.box("saddle", (0, 38.5, -33.5), (6, 2, 3))                               # brow ridge
     for sx in (-1, 1):
-        hd.box("eye", (sx * 3.6, 37.5, -33.2), (1, 1, 1))                      # ember eyes under the brow
+        hd.box("eye", (sx * 3.5, 37, -33.7), (2, 1, 1))                        # ember eyes under the brow (C138: 2 wide, out of its shade)
         hd.box("fur", (sx * 5.5, 33.5, -27), (2, 6, 7), tone=-0.05)             # cheek fur
         hd.box("teeth", (sx * 2.5, 31, -40), (1, 2, 1))                         # upper fangs
     jw.box("fur", (0, 30, -36), (6, 3, 9))
