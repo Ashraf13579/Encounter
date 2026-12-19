@@ -783,6 +783,93 @@ Format of an entry:
 - **Not shown:** the clips under the fight's own control (blended into each other by the animator, sped up to a telegraph); effects
   and sounds; night; the server-driven chest state.
 
+### C76 (2026-12-19) The King to the animation quality bar: a richer model, every clip reworked, judged in game
+- **Why:** Ashraf looks at the small details, such as the knees dropping before the dash. The bar is `docs/ANIMATION_QUALITY.md`.
+- **Files:**
+  - `tools/blender/hollow_king.py`: model and clips.
+  - `tools/blender/encounter_kit.py`: `Model(tex_scale=)`, `Style(steps=)`, and an `hd` attribute on overlays.
+  - `tools/blender/gates.py`:
+    - A PNG may be an integer multiple of the geo's texture size; its density counts that.
+    - Walk stride is measured from the foot bones' lowest cube, child bones included.
+    - The biped template still builds byte-identical with all gates passing.
+  - Shipped:
+    - `assets/encounter/{geo,animations,textures}/entity/hollow_king.*`
+    - `data/encounter/encounter/rig/hollow_king.*`
+  - Docs (`docs/models/hollow_king/`): geo, anim, png, gates, preview and silhouette files, plus the new `ANIMATION_REVIEW.md`.
+  - `docs/sounds/hollow_king_SOUNDS.md` (new).
+  - No Java changed, and `hollow_king.json` is unchanged.
+- **Model:**
+  - **Size:** 158 to 260 cubes, 23 to 32 bones.
+  - **New bones:**
+    - `right_foot` and `left_foot`: sabatons on their own bones, keeping their soles flat (toe roll, heel strike).
+    - `tabard` and `belt_chain` on the hips.
+    - `right_pendant` and `left_pendant` on the crown.
+    - Every old bone name and pivot is kept, so the parts and hitboxes (`hide_bone` pauldrons included) still match.
+  - **New detail:**
+    - Layered faulds, a rear fauld, a buckle and studs.
+    - Knee cops with fans, and calf plates.
+    - Chest doors with rounded tops, rims, a centre ridge, a dent and hinge rivets.
+    - The heart as lobes and flame licks.
+    - Raised cape folds, a cape hem in strips with loose threads.
+    - The helm with brow, chin, cheek guards, neck lames and hinge bosses.
+    - Crown band lip, inner cap and velvet top.
+    - Pauldron crown ridge, studs and a lower lame.
+    - Vambrace ridge, couter wings.
+    - Gauntlet knuckle spikes, thumb and fingers.
+    - Sword grip ring and curled quillons.
+  - **Texture:** twice the resolution (21.3 texels per block in game), with painters redone for it:
+    - Plate gets a lit bevel, a dark lip, brushing and scratches.
+    - Gilt shows wear.
+    - Robe folds get a frayed hem.
+    - Mail is ringed.
+    - The blade gets a fuller and honed edges.
+    - Two-step palette blending.
+- **Clips (all 41, same names):**
+  - **Lengths:** windups are now the telegraph's length (cleave 0.9, lunge 0.8, slam 1.2, guard 0.5, summon 1.5, beam 1.3,
+    shake 1.5, teleport 0.8, kingsfall 1.3; hollow: cleave 0.75, lunge 0.7, beam 1.1, shake 1.2). Releases are 0.8 to 1.7 s; the
+    slam release is 1.7 s, because he lands at about 1.0 s.
+  - **Contact frames:** for damage that lands on the release's first frame, the windup ends at the contact.
+  - **Anticipation dips:** the knees bend 2x as far as in C72 (`DIP_GAIN`), because the short legs hid the C72 dips. The hips
+    drop 1.8 to 5.6 units before every attack.
+  - **Overlap:**
+    - Pendulum simulations for the tabard, the belt chain and the crown pendants. The tabard is held off the thighs.
+    - Head lag (0.09 s, half strength), carried across the windup→release seam.
+  - **Walk:** heel strike and toe-off; the stride matches `walk_speed` 2.74 within 3%.
+  - **Idle:** two breaths, a weight shift with the unloaded knee softening, a glance.
+  - **Hollow:** a tremble, snapping twitches, a hitch at 52% of every windup (the motion catches and slips back), a limp, a ragged
+    breath. Every loop closes, including the tremble.
+- **Judged in the real client.** Two recordings, each run under the client lock. Problems found in the first and fixed for the
+  second:
+  - **Lunge:** the windup hid the sword behind his back, and the release turned his body in one tick. Fixed with a chambered
+    windup and a two-frame push-off.
+  - **Slam:** the downswing landed 0.2 s before touch-down. The impact is now at f19, with the landing.
+  - **Beam:** the recoil was invisible; it now kicks back.
+  - **Teleport:** the wind stiffened the cape into a plank; the wind is halved.
+  - **Hollow idle:** the lurch was too subtle; it is 1.5x stronger.
+
+  The frame-by-frame review of every clip is in `ANIMATION_REVIEW.md`.
+
+### C77 (2026-12-19) The in-game reel, version 2
+- **Files:**
+  - `docs/models/hollow_king/hollow_king_clips_ingame.mp4`: 334.9 s, 1280x720, 20 fps, 21 MB. It replaces C75's.
+  - `hollow_king_clips_contact_sheet.jpg`: replaced.
+  - `strips/*.jpg`: new, 28 files.
+  - `tools/blender/ingame_reel/`: `build_reel.py`, `process.py`, the datapack and the README.
+- **What:**
+  - A three-quarter side view from his right.
+  - Every clip played twice (walks for 4 cycles).
+  - Every attack again at quarter speed, with a card.
+  - Strips of each attack, one tile per game tick, taken from the slow pass.
+  - The King spawns 11 s after the camera is set, so the recording holds the loop's first marker.
+  - The measured loop was 304.45 s against 304.40 s in the file.
+- **How it went:**
+  - Both slots waited for the lock (held by the fight session, then the dragon session).
+  - The second capture ran past its `-t` (641 s), so that slot lasted about 11.5 minutes, over the 10-minute guideline. The README
+    now says to watch for this.
+  - `encounter_models` holds only `pack.mcmeta` again, and the temporary world is deleted.
+- **Outdated:** the six `ingame_*.jpg` stills in `docs/models/hollow_king/` (C73) show the C71 model. The video, the sheet and the
+  strips show this one.
+
 ### C85 (2026-12-19) Health past vanilla's cap, phase base clips, `hide_bone`, the King in the two-player rig
 - **Files:** new `core/HealthCap.java` (one line in `Encounter.java`); new `boss/PhaseAnimations.java`; `boss/PhaseDef.java`
   (`animations`), `boss/PartDef.java` (`hide_bone`), `boss/BossEntity.java` (synced `HIDDEN_BONES`, `idleClip/walkClip/hitClip`,

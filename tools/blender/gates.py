@@ -89,9 +89,16 @@ def run(folder, fid, body="biped", scale=1.0, glow_bones=()):
     # ---- texture
     tw, th = geo["description"]["texture_width"], geo["description"]["texture_height"]
     pow2 = lambda n: n > 0 and n & (n - 1) == 0
-    R.check(tex.shape[1] == tw and tex.shape[0] == th, "texture: size matches geo",
-            "png %dx%d, geo %dx%d" % (tex.shape[1], tex.shape[0], tw, th))
-    R.check(tw <= 1024 and th <= 1024 and pow2(tw) and pow2(th), "texture: size", "%dx%d (powers of two, max 1024)" % (tw, th))
+    # an HD texture is a whole multiple of the geo's box-UV size (GeckoLib and Blockbench scale UVs by the image size)
+    ks = tex.shape[1] // tw if tw else 0
+    R.check(ks >= 1 and tex.shape[1] == tw * ks and tex.shape[0] == th * ks, "texture: size matches geo",
+            "png %dx%d, geo %dx%d%s" % (tex.shape[1], tex.shape[0], tw, th, " (x%d texels per unit)" % ks if ks > 1 else ""))
+    ks = max(ks, 1)
+    R.check(tw * ks <= 1024 and th * ks <= 1024 and pow2(tw) and pow2(th), "texture: size",
+            "%dx%d (powers of two, max 1024)" % (tw * ks, th * ks))
+    if ks > 1:     # the per-texel checks below run on the geo's unit grid: a unit is painted / lit if any of its texels is
+        tex = tex.reshape(th, ks, tw, ks, tex.shape[2]).max(axis=(1, 3))
+        glow = glow.reshape(th, ks, tw, ks, glow.shape[2]).max(axis=(1, 3))
     R.check(glow.shape == tex.shape, "glowmask: size", "%dx%d" % (glow.shape[1], glow.shape[0]))
 
     # ---- cubes: size, UV bounds, overlap, texel density
@@ -113,7 +120,7 @@ def run(folder, fid, body="biped", scale=1.0, glow_bones=()):
                     out.append(bn)
                     continue
                 used[y:y + h, x:x + w] += 1
-            dens.append(1.0)                      # box UV: one texel per model unit by definition
+            dens.append(float(ks))                # box UV: ks texels per model unit (1 for a plain texture)
         else:
             for face, fu in uv.items():
                 fs = {"north": (s[0], s[1]), "south": (s[0], s[1]), "east": (s[2], s[1]), "west": (s[2], s[1]),
@@ -240,7 +247,9 @@ def run(folder, fid, body="biped", scale=1.0, glow_bones=()):
         w, step = anims["walk"], 0.0
         for k in range(16):
             pc = K.posed_cubes(bones, K.sample_pose(w, w["animation_length"] * k / 16))
-            z = [min((p for b, _k, p in pc if b == f), key=lambda p: p[:, 1].min())[:, 2].mean() for f in feet]
+            # a foot bone's lowest cube, its child bones included (a sabaton on its own bone under the shin)
+            fam = {f: {f} | {b["name"] for b in bones if b.get("parent") == f} for f in feet}
+            z = [min((p for b, _k, p in pc if b in fam[f]), key=lambda p: p[:, 1].min())[:, 2].mean() for f in feet]
             step = max(step, abs(z[0] - z[1]))
         speed = 2 * step / w["animation_length"] * K.UNIT * scale
         info["walk_blocks_per_s"] = round(speed, 2)

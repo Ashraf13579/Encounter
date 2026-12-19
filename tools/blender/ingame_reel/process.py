@@ -31,7 +31,9 @@ while i < len(hidden):
         j = i
         while j < len(hidden) and hidden[j]:
             j += 1
-        if 0.6 * FPS <= j - i <= 1.4 * FPS:
+        # a marker lasts about 1 s; a run in the first 30 s may be longer (recording started before the King spawned, and
+        # his loop starts with its marker at the spawn), so it counts too
+        if 0.6 * FPS <= j - i <= 1.4 * FPS or (i < 30 * FPS and j - i >= 0.6 * FPS):
             runs.append((i, j))
         i = j
     else:
@@ -82,56 +84,87 @@ def emit(img):
     img.save(os.path.join(seq, "%05d.png" % count[0]))
 
 
-def title_card(seg, idx, total):
-    n = seg["name"]
+def card(lines, frames=FPS):
     img = Image.new("RGB", (1280, 720), (14, 12, 20))
     dr = ImageDraw.Draw(img)
-    dr.text((640, 300), n, font=font_big, fill=(230, 220, 160), anchor="mm")
-    sub = "phase: %s   |   %.2f s%s   |   clip %d of %d" % (PHASE[n], seg["length"] / seg["reps"],
-                                                          (" (x%d)" % seg["reps"]) if seg["reps"] > 1 else "", idx, total)
-    dr.text((640, 380), sub, font=font_mid, fill=(170, 200, 210), anchor="mm")
-    if n.endswith("_windup"):
-        dr.text((640, 440), "windup: its release follows straight after", font=font_small, fill=(150, 150, 150), anchor="mm")
-    if n == "phase_enter":
-        dr.text((640, 440), "the default phase_enter is the court's clip", font=font_small, fill=(150, 150, 150), anchor="mm")
+    fonts = [font_big, font_mid, font_small, font_small]
+    cols = [(230, 220, 160), (170, 200, 210), (150, 150, 150), (150, 150, 150)]
+    for k, ln in enumerate(lines):
+        dr.text((640, [300, 380, 440, 475][k]), ln, font=fonts[k], fill=cols[k], anchor="mm")
     dr.text((640, 680), "encounter:hollow_king  -  played in game (Minecraft 1.21.1, GeckoLib)", font=font_small, fill=(110, 110, 120), anchor="mm")
-    for _ in range(FPS):
+    for _ in range(frames):
         emit(img)
 
 
 def captioned(path, seg, t_in):
     img = Image.open(path).convert("RGB").crop(CROP).resize((1280, 720), Image.LANCZOS)
     dr = ImageDraw.Draw(img)
-    label = "%s   t=%.2f s" % (seg["name"], t_in)
+    sp = seg.get("speed", 1.0)
+    label = "%s   t=%.2f s%s" % (seg["name"], t_in, "   x%.2f slow motion" % sp if sp != 1 else "   (pass %d)" % seg.get("rep", 1))
     dr.rectangle((0, 664, 1280, 720), fill=(0, 0, 0))
-    dr.text((16, 692), label, font=font_mid, fill=(255, 230, 120), anchor="lm")
+    dr.text((16, 692), label, font=font_mid, fill=(255, 230, 120) if sp == 1 else (140, 220, 255), anchor="lm")
     dr.text((1264, 692), "in game  |  phase: " + PHASE[seg["name"]], font=font_small, fill=(180, 200, 210), anchor="rm")
     return img
 
 
 segs = R["segments"]
+# groups: consecutive segments up to and including a non-windup clip
+groups, cur = [], []
+for seg in segs:
+    cur.append(seg)
+    if not seg["name"].endswith("_windup"):
+        groups.append(cur)
+        cur = []
 key_frames = []
-for idx, seg in enumerate(segs, 1):
-    n = seg["name"]
-    title_card(seg, idx, len(segs))
-    # a windup runs straight into its release: show the windup, then its release with no break other than the release's card
-    tail = 0.0 if n.endswith("_windup") else R["hold"]
-    nfr = int(round((seg["length"] + tail) * FPS)) + 1
-    for k in range(nfr):
-        t = k / FPS
-        emit(captioned(frame_at(seg["start"] + t), seg, min(t, seg["length"])))
-    # key pose for the sheet
-    L = seg["length"] / seg["reps"]
-    frac = {"windup": 0.97}.get(n.rsplit("_", 1)[-1], None)
-    if n.endswith("_release"):
-        kt = min(0.3, L * 0.3)
-    elif n == "death":
-        kt = L * 0.98
-    elif frac:
-        kt = L * frac
-    else:
-        kt = L * 0.5
-    key_frames.append((n, frame_at(seg["start"] + kt)))
+strips = os.path.join(out_dir, "strips")
+os.makedirs(strips, exist_ok=True)
+slow_started = False
+full = [g for g in groups if g[0].get("speed", 1) == 1 and g[0].get("rep", 1) == 1]
+for gi, g in enumerate(groups):
+    sp, rep = g[0].get("speed", 1.0), g[0].get("rep", 1)
+    if sp != 1 and not slow_started:
+        slow_started = True
+        card(["slow motion: x%.2f" % sp, "every attack again, windup then release", "the damage lands on the release's first frame",
+              "(the leap's slam lands when he touches down, about 1 s in)"], FPS * 2)
+    if rep == 1:
+        names = " -> ".join(s["name"] for s in g)
+        L = sum(s["length"] for s in g) * sp
+        card([names if len(names) < 34 else g[0]["name"].rsplit("_", 1)[0], "phase: %s   |   %.2f s%s" % (PHASE[g[0]["name"]], L,
+              "" if sp == 1 else "  (shown x%.2f)" % sp), (names if len(names) >= 34 else "") or
+              ("played twice" if sp == 1 else "slow motion"), ""], FPS if sp == 1 else FPS // 2 * 3)
+    for seg in g:
+        n = seg["name"]
+        last = seg is g[-1]
+        tail = (R["hold"] if sp == 1 else R["hold"] / 2) if last else 0.0
+        nfr = int(round((seg["length"] + tail) * FPS)) + (1 if last else 0)
+        for k in range(nfr):
+            t = k / FPS
+            emit(captioned(frame_at(seg["start"] + t), seg, min(t, seg["length"]) * sp))
+        Lc = seg["length"] * sp
+        if sp == 1 and rep == 1:
+            if n.endswith("_release"):
+                kt = min(0.3, Lc * 0.3)
+            elif n == "death":
+                kt = Lc * 0.98
+            elif n.endswith("_windup"):
+                kt = Lc * 0.97
+            else:
+                kt = Lc * 0.5
+            key_frames.append((n, frame_at(seg["start"] + kt)))
+        if sp != 1:
+            # frame strip from the game: one tile per game tick (0.05 s of the clip), numbered by tick
+            ticks = int(round(Lc / 0.05)) + 1
+            T2, cols2 = 200, 12
+            rows2 = (ticks + cols2 - 1) // cols2
+            st = Image.new("RGB", (cols2 * T2, rows2 * (T2 + 18)), (14, 12, 20))
+            dr2 = ImageDraw.Draw(st)
+            for k in range(ticks):
+                im = Image.open(frame_at(seg["start"] + min(k * 0.05 / sp, seg["length"]))).convert("RGB").crop(SQ).resize((T2, T2), Image.LANCZOS)
+                x, y = (k % cols2) * T2, (k // cols2) * (T2 + 18)
+                st.paste(im, (x, y))
+                dr2.text((x + 4, y + T2 + 9), "%s f%d  %.2fs" % (n.replace("_windup", " W").replace("_release", " R"), k, k * 0.05),
+                         font=ImageFont.truetype("C:/Windows/Fonts/consola.ttf", 13), fill=(230, 220, 160), anchor="lm")
+            st.save(os.path.join(strips, n + ".jpg"), quality=85)
 
 mp4 = os.path.join(out_dir, "hollow_king_clips_ingame.mp4")
 subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", os.path.join(seq, "%05d.png"),
