@@ -117,3 +117,23 @@ Found while testing: `BossParts` subtracts the hit's amount before the multiplie
   - The player is placed under the grip just before the jump, because the beast turns to face the player.
   - The player's home is well in front of the beast, so the beast turns toward the player and shows its three-quarter side to the
     camera.
+
+## D86. The Ash Warg: the quadruped template proved by a second beast (coordinator's task after 0.6 shipped)
+- **What:**
+  - `encounter:ash_warg`, a lean wolf mini-boss (360 hp, 2 phases, pounce and howl), built only from the template:
+    `ash_warg.py`, a boss JSON, 2 JUnit tests and 2 GameTests, an in-game reel and a sounds list;
+  - `docs/TEMPLATES.md`, the map maker's guide to all three templates.
+- **Why a wolf:** it is as unlike the Behemoth as a quadruped gets: lean, fast, small, no tower, no armour. If the template
+  serves both, it is a template. The Warg needed no new code in `quad_kit`.
+- **What the Warg changed in the template, and why:**
+  - `Params.size`: the template's clips moved parts by fixed units sized for a big beast.
+  - `build_reel_quad.py MODEL` with a per-model `REEL`: the reel builder named the Behemoth.
+
+  Both keep the Behemoth's export byte-identical.
+- **Pounce = `leap` at the target, telegraph 16.** The leap physics carry the boss (about 0.9 s in the air), so the release
+  clip springs, stretches and tucks in place and lands its front feet at 0.85 s, when the slam hits. 16 ticks is the floor
+  for a readable tell on a fast beast; the crouch and the rump waggles are that tell.
+- **Howl = `effect` (slowness) in the hunt and `summon` (2 vanilla wolves, at most twice) in the frenzy.** One clip with two
+  meanings: the frenzy's howl is the one that calls the pack. The frenzy enters with the same howl (`phase_enter` is an
+  alias of `howl_release`).
+- **Time:** about 40 minutes of one session, against a 2-hour time box; the timeline is in `docs/TEMPLATES.md`.

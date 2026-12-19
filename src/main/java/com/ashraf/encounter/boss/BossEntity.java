@@ -471,7 +471,7 @@ public class BossEntity extends PathfinderMob implements GeoEntity {
         animator.death();   // D40: the death clip plays before the body goes (tickDeath); in the air, its air version (D95)
         flight.dropDead();
         BossDefinition d = definition();
-        if (d != null) BossFight.runCommands(this, d.onDeath());   // D91: braziers out after a kill
+        if (d != null) BossFight.runCommands(this, d.onDeath());   // D100: braziers out after a kill
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new com.ashraf.encounter.core.events.BossFightEvent.Defeated(this, participants(sl)));
         if (spawnerId != null) BossSpawners.get(sl.getServer()).onBossGone(sl.getServer(), spawnerId);
     }

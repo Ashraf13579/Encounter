@@ -35,7 +35,7 @@ BIPED = {
 # body = the pelvis / rear barrel (pivot at the hips), chest = the front half (pivot at the spine joint), so the spine can bend.
 # Every leg has thigh, shin and foot: quad_kit solves them by IK so planted feet stay put (the foot bone keeps the sole flat).
 QUADRUPED = {
-    "status": "in use (0.6): quadruped_template, ironhide_behemoth",
+    "status": "in use (0.6): quadruped_template, ironhide_behemoth, ash_warg",
     "required": {
         "root": None, "body": "root", "chest": "body", "neck": "chest", "head": "neck",
         "front_right_leg": "chest", "front_right_shin": "front_right_leg", "front_right_foot": "front_right_shin",

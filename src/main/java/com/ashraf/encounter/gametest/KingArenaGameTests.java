@@ -33,7 +33,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
- * 0.5 follow-ups for the Hollow King (C91 to C94, D91 to D94): {@code on_death}, the teleport's landing mark, warnings drawn on top of
+ * 0.5 follow-ups for the Hollow King (C91 to C94, D100 to D103): {@code on_death}, the teleport's landing mark, warnings drawn on top of
  * rubble, and the boss taking the first player he sees in his arena at once.
  */
 @GameTestHolder(Encounter.MOD_ID)
@@ -69,7 +69,7 @@ public final class KingArenaGameTests {
         return p;
     }
 
-    /** D94: a player he can see inside his arena is his target at once (vanilla's goal took up to seconds, at random). In his hall. */
+    /** D103: a player he can see inside his arena is his target at once (vanilla's goal took up to seconds, at random). In his hall. */
     @GameTest(template = ARENA, timeoutTicks = 40)
     public static void theKingTakesThePlayerWhoWalksIntoHisHallAtOnce(GameTestHelper h) {
         BlockPos corner = h.absolutePos(new BlockPos(0, 60, 0));
@@ -92,7 +92,7 @@ public final class KingArenaGameTests {
         });
     }
 
-    /** D92: the mark drawn during the warning is where he lands. */
+    /** D101: the mark drawn during the warning is where he lands. */
     @GameTest(template = ARENA, timeoutTicks = 40)
     public static void theTeleportLandsOnItsMark(GameTestHelper h) {
         AbilityDef tp = AbilityDef.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"type\":\"teleport\",\"telegraph\":10}")).getOrThrow(IllegalStateException::new);
@@ -113,7 +113,7 @@ public final class KingArenaGameTests {
         });
     }
 
-    /** D93: ground warnings are drawn on top of rubble and slabs, not under them. */
+    /** D102: ground warnings are drawn on top of rubble and slabs, not under them. */
     @GameTest(template = ARENA, timeoutTicks = 10)
     public static void groundWarningsSitOnTopOfRubble(GameTestHelper h) {
         h.setBlock(new BlockPos(2, 2, 2), Blocks.STONE);
@@ -128,7 +128,7 @@ public final class KingArenaGameTests {
         h.succeed();
     }
 
-    /** D91: on_death runs once, at the boss's home, when it dies. */
+    /** D100: on_death runs once, at the boss's home, when it dies. */
     @GameTest(template = ARENA, timeoutTicks = 20)
     public static void onDeathCommandsRunAtHomeWhenTheBossDies(GameTestHelper h) {
         BossDefinition d = BossDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(

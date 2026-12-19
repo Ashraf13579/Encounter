@@ -120,7 +120,7 @@ final class DevKingLab {
             back(mc);
             DevShots.server(mc, (level, p) -> p.teleportTo(level, 0.5, g, 33.5, 180f, 5f));
         });
-        // D94: the player he sees in his hall is his target the same tick (vanilla's random target check took up to seconds)
+        // D103: the player he sees in his hall is his target the same tick (vanilla's random target check took up to seconds)
         DevShots.at(s + 70, () -> king(mc, (b, p) -> result("walking in starts the fight within half a second and lights all ten braziers (on_enter)",
                 b.fight().engaged() && braziers(p.serverLevel(), true) == 10, "engaged " + b.fight().engaged() + ", lit " + braziers(p.serverLevel(), true))));
         DevShots.at(s + 121, () -> view(mc, new Vec3(-9, g + 8, 40), new Vec3(1, g + 2, 22)));
@@ -210,7 +210,7 @@ final class DevKingLab {
         DevShots.at(d + 42, () -> DevShots.shot(mc, "king_night_player"));
         d += 50;
         // the combos and Kingsfall
-        int tp = d;   // D92: a side view of the landing mark behind the player, mid-warning
+        int tp = d;   // D101: a side view of the landing mark behind the player, mid-warning
         DevShots.at(tp + 18, () -> view(mc, new Vec3(-3.5, g + 4.5, 38.5), new Vec3(0.5, g, 31.5)));   // after the lab's own warning shot
         DevShots.at(tp + 20, () -> DevShots.shot(mc, "king_teleport_mark"));
         DevShots.at(tp + 21, () -> back(mc));

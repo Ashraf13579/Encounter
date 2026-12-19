@@ -210,7 +210,7 @@ public enum AbilityType {
     TELEPORT("teleport") {
         @Override public void telegraph(AbilityContext c, int ticksLeft) {
             c.level().sendParticles(ParticleTypes.PORTAL, c.boss().getX(), c.boss().getY() + 1, c.boss().getZ(), 12, 0.5, 1, 0.5, 0.2);
-            // 0.5 (D92): the landing spot is marked for the whole warning (it follows the target, as the landing will)
+            // 0.5 (D101): the landing spot is marked for the whole warning (it follows the target, as the landing will)
             Vec3 dest = teleportDestination(c);
             if (dest == null) return;
             if (ticksLeft == c.def().telegraph())
@@ -461,7 +461,7 @@ public enum AbilityType {
     }
 
     /**
-     * 0.5 (D93): the height a ground warning is drawn at, at (x, z): the top of the highest block within 2 above or below {@code y} that
+     * 0.5 (D102): the height a ground warning is drawn at, at (x, z): the top of the highest block within 2 above or below {@code y} that
      * has open space over it. Rubble, steps and slabs no longer hide a ring drawn at the floor's height.
      */
     public static double groundY(net.minecraft.world.level.Level level, double x, double y, double z) {

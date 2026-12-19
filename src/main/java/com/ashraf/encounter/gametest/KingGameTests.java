@@ -298,7 +298,7 @@ public final class KingGameTests {
             h.assertTrue(campfires(h, placed, false) == 10, "on_reset put them out again: " + campfires(h, placed, false));
             king.fight().engage();
             h.assertTrue(campfires(h, placed, true) == 10, "a second fight lights them again");
-            king.kill();   // D91: on_death puts them out after a win too
+            king.kill();   // D100: on_death puts them out after a win too
             h.assertTrue(campfires(h, placed, false) == 10, "on_death put them out after the kill: " + campfires(h, placed, true) + " still lit");
             BossSpawners.get(h.getLevel().getServer()).remove(sp);
             king.discard();

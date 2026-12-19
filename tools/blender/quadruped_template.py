@@ -135,6 +135,8 @@ class Params:
     roll = 1.0
     head = 1.0
     tail_rest = (-28.0, 0.0, 0.0)  # the tail's authored hang (file degrees on "tail"): it droops behind
+    size = 1.0                    # body size against this template's beast (chest height 42): scales the moves' position offsets
+                                  # (how far the chest drops when it dies, ...), so a smaller beast's parts do not come apart
 
 
 LATERAL = {"back_left": 0.0, "front_left": 0.25, "back_right": 0.5, "front_right": 0.75}   # touchdown phases: LH, LF, RH, RF
@@ -253,7 +255,7 @@ def death_act(rig, P, name="death", length=4.4):
     knee_b = track([(0, V({}), "io"), (1.9, V({}), "io"), (2.7, V({"x": (1, 0, 0)}), "in"), (length, V({"x": (1, 0, 0)}), "io")])
 
     def b(t):
-        p = body(t)
+        p = {k: (v[0], v[1], v[2], v[3] * P.size, v[4] * P.size, v[5] * P.size) for k, v in body(t).items()}
         flick = 20 * math.exp(-((t - 3.9) / 0.1) ** 2)
         droop = -10 * ss(2.6, 3.5, t)
         return addp(p, V(tail_hang(P, (droop, 10 * ss(2.6, 3.5, t) + flick, 0))))

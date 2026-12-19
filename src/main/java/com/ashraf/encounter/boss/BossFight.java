@@ -325,7 +325,7 @@ public final class BossFight {
 
     /**
      * Runs a boss file's command list as the boss (@s), positioned at its home (~ is the arena it guards, wherever it fell), permission 2,
-     * no chat output: on_reset, on_death (D91). {@code execute at @s run ...} reaches where the boss itself is.
+     * no chat output: on_reset, on_death (D100). {@code execute at @s run ...} reaches where the boss itself is.
      */
     static void runCommands(BossEntity boss, java.util.List<String> commands) {
         if (commands.isEmpty() || !(boss.level() instanceof ServerLevel sl)) return;
@@ -347,7 +347,7 @@ public final class BossFight {
         for (ServerPlayer p : level.players()) {
             if (p.isAlive() && !p.isSpectator() && p.position().distanceToSqr(home) <= rad * rad) {
                 anyone = true;
-                // D94: before a fight, the nearest player he can see inside his arena is his target at once (vanilla's target goal
+                // D103: before a fight, the nearest player he can see inside his arena is his target at once (vanilla's target goal
                 // looks at random intervals, which left a player standing in the hall for up to several seconds)
                 if (!engaged && boss.getTarget() == null && ENGAGE.test(boss, p) && boss.getSensing().hasLineOfSight(p)
                         && (seen == null || boss.distanceToSqr(p) < boss.distanceToSqr(seen))) seen = p;

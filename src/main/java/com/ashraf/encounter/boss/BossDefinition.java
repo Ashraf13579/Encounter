@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  * {@code climb} (grips and stamina). The JSON stays flat; the codec is two halves joined with {@code Codec.mapPair} (DFU allows 16
  * fields per record codec), the same way {@link AbilityDef} does it, so every older boss file still loads.
  * 0.5 (D77): {@code on_reset} commands run as the boss, at its home, after a lost fight has put it back (put out the braziers that
- * the first phase's {@code on_enter} lit, remove a speed boost a later phase gave). {@code on_death} (D91) commands run as the boss,
+ * the first phase's {@code on_enter} lit, remove a speed boost a later phase gave). {@code on_death} (D100) commands run as the boss,
  * at its home, the moment it dies (put the braziers out after a kill too; {@code execute at @s} reaches where it fell).
  */
 public record BossDefinition(String name, double health, double armor, double speed, double attackDamage,
