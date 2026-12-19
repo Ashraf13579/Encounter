@@ -30,6 +30,8 @@ public final class BossFight {
     private AbilityType last;
     /** Follow-ups still to come in the current combo (D76): the {@code then} list of the ability that started it, and the next index. */
     private List<AbilityDef> chain = List.of();
+    private boolean followUp;   // the active ability is a combo's follow-up
+    private int chainDelay;     // the pause after the combo: the head's
     private int chainNext;
 
     private double dashDamage, dashSpeed;
@@ -58,6 +60,8 @@ public final class BossFight {
     public boolean engaged() { return engaged; }
     /** True while a dash holds the boss's speed (an ability that roots the boss must not cancel it). */
     public boolean dashing() { return dashTicks > 0; }
+    /** In the air after a leap; its slam lands (and hurts) on the tick this turns false. */
+    public boolean leaping() { return slamPending; }
     public int shieldTicks() { return shieldTicks; }
     public double shieldReduction() { return shieldReduction; }
     public int invulnerableTicks() { return invulnerableTicks; }
@@ -192,21 +196,25 @@ public final class BossFight {
                 boss.animator().release(active);
                 if (active.land()) boss.flight().abilityDone(boss.definition() == null ? 40 : boss.definition().movement().landTicks());
                 uses.merge(active, 1, Integer::sum);
-                abilityDelay = Math.max(active.cooldown(), phase.abilityDelay());
+                // D76: a follow-up's own cooldown is ignored; the head's pause (its cooldown or the phase's) comes after the last follow-up
+                abilityDelay = followUp ? chainDelay : Math.max(active.cooldown(), phase.abilityDelay());
                 last = type;
-                if (!active.then().isEmpty()) {   // D76: a combo; its follow-ups start one after another, the pause comes after the last
+                if (!followUp && !active.then().isEmpty()) {   // a combo; its follow-ups start one after another
                     chain = active.then();
                     chainNext = 0;
+                    chainDelay = abilityDelay;
                 }
                 clearAbility();
             }
             return;
         }
         if (chainNext < chain.size()) {
+            if (dashTicks > 0 || slamPending) return;   // the next step locks its spot where the lunge or leap ends, not where it began (review C86)
             AbilityDef nextUp = chain.get(chainNext++);
             LivingEntity t = boss.getTarget();
             if (t != null && t.isAlive()) {
                 begin(nextUp, t, level);
+                followUp = true;
                 return;
             }
             chain = List.of();   // the target is gone: the combo ends here
@@ -220,6 +228,7 @@ public final class BossFight {
         AbilityDef chosen = pick(phase.abilities());
         if (chosen == null) return;
         begin(chosen, target, level);
+        followUp = false;
     }
 
     /** Starts one ability now: the warning first, then the effect. Used by the loop, and by tests and tools to try an ability on its own. */
@@ -227,6 +236,7 @@ public final class BossFight {
         boss.setTarget(target);
         cutAbility();
         begin(def, target, level);
+        followUp = false;
     }
 
     private void begin(AbilityDef chosen, LivingEntity target, ServerLevel level) {

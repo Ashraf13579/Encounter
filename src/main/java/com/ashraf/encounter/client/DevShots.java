@@ -46,7 +46,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 /**
  * DEV ONLY. Active with {@code -Dencounter.shots=true} (see tools/shots.init.gradle). It creates a flat world and then, depending on
- * {@code -Dencounter.scenes} ({@code all}, {@code bosses}, {@code abilities}, {@code aim}, {@code models}, {@code alignment}, {@code party}, {@code bosstech} or {@code behemoth}, 0.6, only on its own):
+ * {@code -Dencounter.scenes} ({@code all}, {@code bosses}, {@code abilities}, {@code aim}, {@code models}, {@code alignment}, {@code party}, {@code bosstech}, {@code king}, or {@code behemoth}, 0.6, only on its own):
  * <ul>
  * <li>bosses: spawns the sample bosses, pushes the warden through its phases and saves screenshots with hitboxes shown;</li>
  * <li>abilities: the ability lab. It forces each of the 13 abilities on a lab boss, one at a time, photographs the warning, the hit
@@ -137,6 +137,7 @@ final class DevShots {
         if (SCENES.equals("all") || SCENES.equals("alignment")) t = alignmentLab(mc, t);
         if (SCENES.equals("all") || SCENES.equals("party")) t = DevPartyLab.run(mc, t);   // 0.3: the party screen (DevPartyLab)
         if (SCENES.equals("all") || SCENES.equals("bosstech")) t = DevBossTechLab.run(mc, t);   // 0.4: clips, bone hitboxes, glow, climbing
+        if (SCENES.equals("all") || SCENES.equals("king")) t = DevKingLab.run(mc, t);   // 0.5: the Hollow King in his throne hall
         if (SCENES.equals("behemoth")) t = DevBehemothLab.run(mc, t);   // 0.6: the Ironhide Behemoth fight, made to be recorded (not in all)
         at(t + 10, () -> {
             Encounter.LOG.info("[Shots] done, quitting");

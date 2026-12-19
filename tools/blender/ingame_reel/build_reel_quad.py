@@ -1,7 +1,7 @@
 """Builds the Ironhide Behemoth (0.6) with idle AND walk replaced by one 'reel' loop, like build_reel.py does for the Hollow King:
 a 1 s hidden marker (root sunk 400 units), then every clip twice ("take 1", "take 2") in fight order (a windup runs straight into
 its release, as in the fight), then a slow-motion pass of every attack (windup + release at x0.4). Writes the 4 model files to
-OUT and the segment table to OUT/reel.json (with the crop, phases and notes process.py reads).
+OUT and the segment table to OUT/reel.json (with the crop, phases and notes process_quad.py reads).
 
 Usage: python build_reel_quad.py REPO OUT"""
 import json

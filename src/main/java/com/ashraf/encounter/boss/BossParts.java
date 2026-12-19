@@ -92,6 +92,7 @@ final class BossParts {
 
     private void breakPart(int slot, PartDef pd) {
         broken[slot] = true;
+        boss.syncHiddenBones();
         if (!(boss.level() instanceof ServerLevel sl)) return;
         sl.sendParticles(ParticleTypes.EXPLOSION, parts[slot].getX(), parts[slot].getY() + parts[slot].getBbHeight() / 2, parts[slot].getZ(), 3, 0.3, 0.3, 0.3, 0);
         if (!pd.onBreakMessage().isBlank()) {
@@ -119,6 +120,7 @@ final class BossParts {
         }
         var speed = boss.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) speed.removeModifier(BREAK_SLOW);
+        boss.syncHiddenBones();
     }
 
     void save(CompoundTag tag) {
@@ -137,5 +139,6 @@ final class BossParts {
             broken[i] = (bits & (1L << i)) != 0;
             if (hp.contains(Integer.toString(i))) partHp[i] = hp.getDouble(Integer.toString(i));
         }
+        boss.syncHiddenBones();
     }
 }

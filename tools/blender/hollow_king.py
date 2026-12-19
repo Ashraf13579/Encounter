@@ -52,58 +52,79 @@ def grid(w, h):
     return i, j
 
 
+TS = 2          # texels per box-UV unit (HD texture, 21.3 texels per block in game at scale 1.5)
+
+
+def bevel(idx, h, w, top=3.7, bottom=0.8, edge=0.3):
+    """Lit top bevel (two texels), a dark lower lip, slightly darker vertical edges: plates read as thick metal up close."""
+    if h >= 4:
+        idx[0, :] = np.maximum(idx[0, :], top)
+        idx[1, :] = np.maximum(idx[1, :], top - 0.6)
+        idx[h - 1, :] = np.minimum(idx[h - 1, :], bottom)
+        idx[h - 2, :] = np.minimum(idx[h - 2, :], bottom + 0.7)
+    if w >= 6:
+        idx[:, 0] += edge
+        idx[:, w - 1] -= edge
+    return idx
+
+
 def plate(w, h, face, rng):
-    """Tarnished dark steel: lit top bevel, dark lower edge, soft tarnish patches, a few bright scratches."""
+    """Tarnished dark steel: lit bevel, dark lower lip, a soft light-to-shadow gradient, tarnish patches, fine vertical brushing
+    and a few bright scratches."""
     i, j = grid(w, h)
     v = j / max(h - 1, 1)
+    brush = 0.12 * np.sin(i * 2.3 + rng.uniform(0, 6)) * np.sin(i * 0.7 + rng.uniform(0, 6))
     if face in K.SIDE:
-        idx = 2.55 - 1.25 * v + 0.45 * blotch(w, h, rng) + 0.1 * rng.uniform(-1, 1, (h, w))
-        if h >= 3:
-            idx[0, :] = np.maximum(idx[0, :], 3.5)
-            idx[h - 1, :] = np.minimum(idx[h - 1, :], 0.9)
-        if w >= 4:
-            idx[:, 0] += 0.35
-            idx[:, w - 1] -= 0.35
-        idx += (rng.uniform(0, 1, (h, w)) < 0.025) * 1.3      # scratches
+        idx = 2.65 - 1.35 * v + 0.45 * blotch(w, h, rng, 3 * TS) + brush + 0.08 * rng.uniform(-1, 1, (h, w))
+        idx = bevel(idx, h, w)
+        scr = rng.uniform(0, 1, (h, w)) < 0.012
+        idx += scr * 1.3 + np.roll(scr, 1, axis=1) * 0.6            # short diagonal-ish scratches
         return idx
     if face == "up":
-        return 3.05 + 0.35 * blotch(w, h, rng) + 0.1 * rng.uniform(-1, 1, (h, w))
-    return 1.0 + 0.2 * blotch(w, h, rng)
+        return 3.05 + 0.35 * blotch(w, h, rng, 3 * TS) + brush + 0.08 * rng.uniform(-1, 1, (h, w))
+    return 1.0 + 0.2 * blotch(w, h, rng, 2 * TS)
 
 
 def gilt(w, h, face, rng):
-    """Dull old gold: worn (dark patches where the gilt rubbed off), a bright top edge."""
+    """Dull old gold: worn (dark patches where the gilt rubbed off), a bright bevel, warm shadow at the bottom."""
     i, j = grid(w, h)
     v = j / max(h - 1, 1)
     if face in K.SIDE:
-        idx = 2.7 - 1.0 * v + 0.5 * blotch(w, h, rng, 2) + 0.12 * rng.uniform(-1, 1, (h, w))
-        if h >= 2:
-            idx[0, :] = np.maximum(idx[0, :], 3.6)
-        if h >= 3:
-            idx[h - 1, :] = np.minimum(idx[h - 1, :], 1.2)
-        return idx
-    return (3.2 if face == "up" else 1.3) + 0.3 * blotch(w, h, rng, 2)
+        idx = 2.8 - 1.1 * v + 0.5 * blotch(w, h, rng, 2 * TS) + 0.1 * rng.uniform(-1, 1, (h, w))
+        return bevel(idx, h, w, 3.9, 1.1, 0.25)
+    return (3.2 if face == "up" else 1.3) + 0.3 * blotch(w, h, rng, 2 * TS)
 
 
 def robe(w, h, face, rng):
-    """Deep purple cloth: vertical folds, a darker frayed hem, faded patches."""
+    """Deep purple cloth: soft vertical folds (light ridge, dark valley), a darker frayed hem, faded patches."""
     i, j = grid(w, h)
     v = j / max(h - 1, 1)
     if face in K.SIDE:
         ph = rng.uniform(0, 6.3)
-        folds = 0.55 * np.sin(i * 1.15 + ph) * (w >= 4)
-        idx = 2.35 - 0.7 * v + folds + 0.3 * blotch(w, h, rng) + 0.1 * rng.uniform(-1, 1, (h, w))
-        if h >= 3:
-            idx[h - 1, :] = np.minimum(idx[h - 1, :], 0.7 + rng.uniform(0, 0.6, w))
+        f = np.sin(i * 0.6 + ph)
+        folds = (0.6 * f + 0.25 * np.sin(i * 1.7 + 2 * ph)) * (w >= 6)
+        idx = 2.35 - 0.75 * v + folds + 0.3 * blotch(w, h, rng, 3 * TS) + 0.08 * rng.uniform(-1, 1, (h, w))
+        if h >= 4:
+            hem = rng.integers(1, 4, w)
+            for x in range(w):
+                idx[h - hem[x]:, x] = np.minimum(idx[h - hem[x]:, x], 0.6 + rng.uniform(0, 0.5))
         return idx
-    return (2.4 if face == "up" else 1.0) + 0.2 * blotch(w, h, rng)
+    return (2.4 if face == "up" else 1.0) + 0.2 * blotch(w, h, rng, 2 * TS)
 
 
 def pelt(w, h, face, rng):
-    """Dark grey fur of the mantle: streaky, lighter tips."""
+    """Dark grey fur of the mantle: streaky clumps, lighter tips."""
     i, j = grid(w, h)
-    streak = np.sin(i * 2.1 + rng.uniform(0, 6)) * 0.4
-    return 2.0 + streak + 0.45 * rng.uniform(-1, 1, (h, w)) - 0.5 * (j / max(h - 1, 1)) + (0.6 if face == "up" else 0)
+    streak = np.sin(i * 1.3 + rng.uniform(0, 6)) * 0.4 + np.sin(i * 3.1 + rng.uniform(0, 6)) * 0.2
+    tips = ((j + (i * 7) % 3) % 4 == 0) * 0.5
+    return 2.0 + streak + tips + 0.35 * rng.uniform(-1, 1, (h, w)) - 0.6 * (j / max(h - 1, 1)) + (0.6 if face == "up" else 0)
+
+
+def mailp(w, h, face, rng):
+    """Dark mail: rows of rings (a lit ring top, a dark gap)."""
+    i, j = grid(w, h)
+    ring = ((i + (j // 2) % 2) % 2 == 0) * 0.7 - ((j % 2) == 1) * 0.5
+    return 1.9 + ring + 0.15 * rng.uniform(-1, 1, (h, w)) - 0.6 * (j / max(h - 1, 1))
 
 
 def void(w, h, face, rng):
@@ -116,19 +137,21 @@ def void(w, h, face, rng):
 def wrap(w, h, face, rng):
     """Leather grip: diagonal wraps."""
     i, j = grid(w, h)
-    return 1.8 + 1.0 * (((i + j) % 3) == 0) - 0.4 * (((i + j) % 3) == 2)
+    return 1.8 + 1.0 * (((i + j) % 4) == 0) - 0.4 * (((i + j) % 4) == 2)
 
 
 def blade(w, h, face, rng):
-    """The greatsword: brighter, cleaner steel than the armour (the eye follows the blade), a dark fuller down the middle."""
+    """The greatsword: brighter, cleaner steel than the armour (the eye follows the blade), a dark fuller down the middle,
+    honed bright edges."""
     i, j = grid(w, h)
     if face in ("east", "west"):          # the flats of the blade (it lies in the y-z plane)
         mid = (h - 1) / 2
-        idx = 3.0 + 0.25 * blotch(w, h, rng, 4)
-        idx = np.where(np.abs(j - mid) < 0.6, 1.3, idx)          # fuller
+        idx = 3.0 + 0.25 * blotch(w, h, rng, 4 * TS) - 0.25 * (np.abs(j - mid) / max(mid, 1))
+        idx = np.where(np.abs(j - mid) < 0.7, 1.3, idx)          # fuller
+        idx = np.where(np.abs(np.abs(j - mid) - 1.2) < 0.5, 2.1, idx)   # its lips
         if h >= 3:
             idx[0, :] = 4.0
-            idx[h - 1, :] = 3.6                                  # both edges honed bright
+            idx[h - 1, :] = 3.8                                  # both edges honed bright
         return idx
     return 3.4 + 0.2 * rng.uniform(-1, 1, (h, w))
 
@@ -142,14 +165,14 @@ def flame(w, h, face, rng):
 
 
 STYLES = {
-    "steel": K.Style(["#15181c", "#2b3138", "#434b55", "#66717d", "#a2adb8"], "metal", painter=plate),
-    "gold": K.Style(["#2a1c08", "#5e4416", "#93712c", "#c49a42", "#ecd07a"], "trim", painter=gilt),
-    "cloth": K.Style(["#12071a", "#26102f", "#3e1a52", "#5b2a75", "#7f4a9c"], "cloth", painter=robe),
-    "fur": K.Style(["#141414", "#262626", "#3a3a3a", "#525252", "#707070"], "dark", painter=pelt),
-    "mail": K.Style(["#0c0d10", "#181a1e", "#25282d", "#34383e", "#474c53"], "dark"),
+    "steel": K.Style(["#15181c", "#2b3138", "#434b55", "#66717d", "#a2adb8"], "metal", painter=plate, steps=2),
+    "gold": K.Style(["#2a1c08", "#5e4416", "#93712c", "#c49a42", "#ecd07a"], "trim", painter=gilt, steps=2),
+    "cloth": K.Style(["#12071a", "#26102f", "#3e1a52", "#5b2a75", "#7f4a9c"], "cloth", painter=robe, steps=2),
+    "fur": K.Style(["#141414", "#262626", "#3a3a3a", "#525252", "#707070"], "dark", painter=pelt, steps=2),
+    "mail": K.Style(["#0c0d10", "#181a1e", "#25282d", "#34383e", "#474c53"], "dark", painter=mailp),
     "void": K.Style(["#050608", "#0a0e12", "#0f171c", "#16252b", "#1f363d"], "dark", painter=void),
     "grip": K.Style(["#120a06", "#24160c", "#3a2414", "#55361e", "#73502e"], "dark", painter=wrap),
-    "blade": K.Style(["#1d2228", "#3d454e", "#66717c", "#98a3ad", "#d2dae0"], "metal", painter=blade),
+    "blade": K.Style(["#1d2228", "#3d454e", "#66717c", "#98a3ad", "#d2dae0"], "metal", painter=blade, steps=2),
     "gem": K.Style(["#16051a", "#3a0b3d", "#6a1a5e", "#9a3a7c", "#c97aa8"], "trim"),
     "soul": K.Style(["#06606e", "#10b6cf", "#2ee6ff", "#8ff5ff", "#e8ffff"], "glow", glow=1.0),
     "fire": K.Style(["#03424f", "#0a8ca6", "#22d4f0", "#8ff5ff", "#f4ffff"], "glow", glow=1.0, painter=flame),
@@ -256,7 +279,7 @@ def heraldry(w, h):
 
 
 # ================================================================ the model
-def spike(bone, x, z, height, base_y, lean=(0, 0, 0), broken=False):
+def spike(bone, x, z, height, base_y, lean=(0, 0, 0), broken=False, gem=False):
     """A crown spike: a 2-wide base, a 1-wide upper part and a tip, all turned together about its foot (bent spikes)."""
     piv = (x, base_y, z)
     lo = max(1, int(round(height * 0.55)))
@@ -267,64 +290,100 @@ def spike(bone, x, z, height, base_y, lean=(0, 0, 0), broken=False):
         bone.box("gold", (x + 0.5, base_y + lo + 0.5, z), (1, 1, 1), rotation=(lean[0], lean[1], lean[2] - 35), pivot=piv)
         return
     bone.box("gold", (x, base_y + lo + hi / 2, z), (1, hi, 1), rotation=lean, pivot=piv)
+    if gem:
+        bone.box("gem", (x, base_y + lo + hi + 0.5, z), (1, 1, 1), rotation=lean, pivot=piv)
 
 
 def build_model():
-    M = K.Model(META["id"], STYLES, seed=23)
+    M = K.Model(META["id"], STYLES, seed=23, tex_scale=TS)
     M.bone("root", None, (0, 0, 0))
 
-    # ---- hips: belt, skirt of plates, the tabard between the legs
+    # ---- hips: belt, layered skirt of plates; the tabard and the belt chain hang on their own bones (they swing)
     hips = M.bone("hips", "root", (0, 20, 0))
     hips.box("mail", (0, 21, 0), (14, 3, 9))
     hips.box("gold", (0, 21, -4.5), (4, 3, 1), paint={"north": [rim("gold", 4, "tb")]})          # buckle
-    hips.box("steel", (0, 18.5, 0), (15, 2, 10))                                                  # fauld
-    hips.box("cloth", (0, 12, -5), (6, 12, 1), paint={"north": [heraldry, tatter(5)]})          # tabard
-    hips.box("cloth", (-1.5, 5, -5), (2, 2, 1), rotation=(0, 0, 9), pivot=(-1.5, 6, -5))          # its torn end
-    hips.box("cloth", (1.5, 4.5, -5), (2, 3, 1), rotation=(0, 0, -6), pivot=(1.5, 6, -5))
-    hips.box("steel", (0, 15.5, 4.5), (12, 5, 1), rotation=(14, 0, 0), pivot=(0, 18, 4.5))       # rear fauld
+    hips.box("gem", (0, 21, -5.5), (2, 1, 1))                                                      # its stone
+    for x in (-5.5, -3, 3, 5.5):
+        hips.box("gold", (x, 21, -5), (1, 1, 1))                                                  # belt studs
+    hips.box("steel", (0, 18.5, 0), (15, 2, 10), paint={"side": [rim("gold", 2, "b")]})          # fauld
+    for sx in (-1, 1):                                                                             # two lames each side of the tabard
+        hips.box("steel", (sx * 5.5, 16.5, -5), (5, 2, 1), tone=-0.05, paint={"north": [rim("gold", 2, "b")]})
+        hips.box("steel", (sx * 5.75, 14.5, -5), (4, 2, 1), tone=-0.2, rotation=(0, 0, sx * 4), pivot=(sx * 5.75, 15.5, -5))
+    hips.box("steel", (0, 15.5, 4.5), (12, 5, 1), rotation=(14, 0, 0), pivot=(0, 18, 4.5), paint={"south": [rim("gold", 2, "b")]})   # rear fauld
+    hips.box("steel", (0, 12.5, 5.5), (10, 3, 1), rotation=(18, 0, 0), pivot=(0, 18, 4.5), tone=-0.2)                                 # its second lame
+
+    tab = M.bone("tabard", "hips", (0, 18, -5.5))
+    tab.box("cloth", (0, 12, -5), (6, 12, 1), paint={"north": [heraldry, tatter(5)]})            # tabard
+    tab.box("gold", (0, 17.5, -5.6), (6, 1, 1))                                                    # its gold hem at the belt
+    tab.box("cloth", (-1.5, 5, -5), (2, 2, 1), rotation=(0, 0, 9), pivot=(-1.5, 6, -5))          # its torn end
+    tab.box("cloth", (1.5, 4.5, -5), (2, 3, 1), rotation=(0, 0, -6), pivot=(1.5, 6, -5))
+    chain = M.bone("belt_chain", "hips", (5.5, 19.5, -5.2))
     for k in range(3):
-        hips.box("gold", (5.5 + 0.8 * k, 18.5 - 1.6 * k, -5.2), (1, 2, 1), rotation=(0, 0, 25 * (-1) ** k), pivot=(5.5 + 0.8 * k, 18.5 - 1.6 * k, -5.2))
+        chain.box("gold", (5.5 + 0.8 * k, 18.5 - 1.6 * k, -5.2), (1, 2, 1), rotation=(0, 0, 25 * (-1) ** k), pivot=(5.5 + 0.8 * k, 18.5 - 1.6 * k, -5.2))
+    chain.box("gold", (7.1, 13.5, -5.2), (2, 2, 1))                                                # the royal seal
+    chain.box("gem", (7.1, 13.5, -5.9), (1, 1, 1))
 
     tas = M.bone("right_tasset", "hips", (-6.5, 19, -1))
     tas.box("steel", (-7.5, 15.5, -1), (2, 6, 8), rotation=(0, 0, -10), pivot=(-6.5, 19, -1), paint={"side": [rivets]})
     tas.box("steel", (-8, 11.5, -1), (2, 3, 7), rotation=(0, 0, -16), pivot=(-6.5, 19, -1))
     tas.box("gold", (-8.5, 9.5, -1), (1, 1, 7), rotation=(0, 0, -16), pivot=(-6.5, 19, -1))
+    tas.box("steel", (-8.3, 13.5, -1), (1, 2, 8), rotation=(0, 0, -13), pivot=(-6.5, 19, -1), tone=0.25)    # the lame's raised edge
 
-    # ---- legs
+    # ---- legs (right; mirrored below): cuisse, knee cop with fans, greave with a calf plate, the foot on its own bone
     leg = M.bone("right_leg", "hips", (-4, 19, 0))
     leg.box("steel", (-4, 15, 0), (6, 8, 6), paint={"north": [engraving]})                     # cuisse
     leg.box("gold", (-4, 11, -3.5), (4, 3, 2))                                                   # poleyn
-    leg.box("steel", (-6.5, 11, -2.5), (1, 3, 3), rotation=(0, -25, 0), pivot=(-6, 11, -3))     # its fan wing
+    leg.box("steel", (-4, 11, -4.6), (2, 2, 1), tone=0.3)                                        # its boss
+    leg.box("steel", (-6.5, 11, -2.5), (1, 3, 3), rotation=(0, -25, 0), pivot=(-6, 11, -3))     # outer fan
+    leg.box("steel", (-1.5, 11, -2.5), (1, 3, 3), rotation=(0, 25, 0), pivot=(-2, 11, -3))      # inner fan
+    leg.box("mail", (-4, 11, 2), (5, 2, 2))                                                      # mail behind the knee
     shin = M.bone("right_shin", "right_leg", (-4, 11, 0))
     shin.box("steel", (-4, 6.5, 0), (6, 9, 6), tone=-0.15, paint={"north": [engraving]})        # greave
     shin.box("steel", (-4, 7, -3.5), (2, 7, 1), tone=0.2)                                        # shin ridge
-    shin.box("steel", (-4, 1.5, -1), (7, 3, 8), tone=-0.3)                                       # sabaton
-    shin.box("steel", (-4, 1, -5.5), (5, 2, 1), tone=-0.2)                                       # toe lames
-    shin.box("steel", (-4, 1, -6.5), (3, 2, 1), tone=-0.1)
-    shin.box("gold", (-4, 3, -4.5), (5, 1, 1))                                                   # instep strap
+    shin.box("gold", (-4, 10, 0), (7, 1, 7))                                                     # gold band under the knee
+    shin.box("steel", (-4, 6.5, 3.5), (4, 7, 1), tone=-0.3)                                      # calf plate
+    foot = M.bone("right_foot", "right_shin", (-4, 2.5, -0.5))
+    foot.box("steel", (-4, 1.5, -1), (7, 3, 8), tone=-0.3)                                       # sabaton
+    foot.box("steel", (-4, 3.3, -2.5), (6, 1, 4), tone=-0.05)                                    # its top lame
+    foot.box("steel", (-4, 1, -5.5), (5, 2, 1), tone=-0.2)                                       # toe lames
+    foot.box("steel", (-4, 1, -6.5), (3, 2, 1), tone=-0.1)
+    foot.box("gold", (-4, 0.5, -7.5), (1, 1, 1))                                                 # gilt toe tip
+    foot.box("gold", (-4, 3, -4.5), (5, 1, 1))                                                   # instep strap
+    foot.box("steel", (-4, 1, 3.5), (5, 2, 1), tone=-0.35)                                       # heel plate
 
     # ---- torso: waist, back plate, the hollow inside, the plackart; the chest plates are their own bones
     torso = M.bone("torso", "hips", (0, 22, 0))
     torso.box("mail", (0, 24, 0), (12, 4, 8))                                                    # waist
+    torso.box("steel", (0, 25.5, -4.5), (12, 2, 1), tone=-0.1, paint={"north": [rim("gold", 2, "b")]})      # lower plackart lame
     torso.box("steel", (0, 31.5, 2.5), (16, 11, 5), face_style={"north": "void"})               # back plate (its front is the cavity)
+    torso.box("steel", (0, 25.5, 4.5), (14, 2, 1), tone=-0.2)                                    # its lower lame
     torso.box("steel", (-7.5, 31.5, -3), (1, 11, 6), tone=-0.1)                                  # side walls the doors hinge on
     torso.box("steel", (7.5, 31.5, -3), (1, 11, 6), tone=-0.1)
+    torso.box("gold", (-8.5, 31.5, -2), (1, 7, 1))                                               # side straps
+    torso.box("gold", (8.5, 31.5, -2), (1, 7, 1))
     torso.box("steel", (0, 27.5, -4.5), (14, 3, 3), paint={"north": [rim("gold", 3, "b")]})    # plackart
     torso.box("void", (0, 27.5, -1.5), (12, 3, 3))                                               # the cavity floor
     torso.box("void", (0, 37, -3), (14, 1, 6))                                                   # and roof
     torso.box("mail", (0, 38.5, 0), (10, 3, 8))                                                  # gorget
+    torso.box("steel", (0, 38.3, -4.5), (10, 2, 1), tone=0.15)                                   # its front plate
     torso.box("gold", (0, 37.5, -5), (14, 1, 2))                                                 # collar trim
     torso.box("fur", (0, 38.5, 4), (20, 3, 4))                                                   # mantle across the back
     torso.box("fur", (-8.5, 38, 1), (4, 2, 6), rotation=(0, 0, -12), pivot=(-6.5, 38, 1))
     torso.box("fur", (8.5, 38, 1), (4, 2, 6), rotation=(0, 0, 12), pivot=(6.5, 38, 1))
+    torso.box("fur", (0, 40, 4.5), (16, 1, 3), tone=0.3)                                         # the mantle's top tufts
+    torso.box("gold", (-5, 37.5, 6.3), (2, 2, 1))                                                # cape clasps
+    torso.box("gold", (5, 37.5, 6.3), (2, 2, 1))
 
     chest = M.bone("right_chest_plate", "torso", (-7, 33, -6))                                  # hinged at the outer edge
     chest.box("steel", (-3.5, 33, -4.5), (7, 8, 3), face_style={"south": "void"},
               paint={"north": [cracks(41, 4)], "south": [cracks(43, 2)]})
     chest.box("steel", (-3.5, 36.5, -5.5), (7, 2, 2), rotation=(38, 0, 0), pivot=(-3.5, 37, -5), tone=0.25)   # rounded top
     chest.box("gold", (-3.5, 29.5, -6), (7, 1, 1))                                               # lower rim
+    chest.box("gold", (-6.5, 33, -6.2), (1, 7, 1))                                               # outer rim
     chest.box("steel", (-0.5, 33, -6.4), (1, 8, 1), tone=0.35)                                   # half of the centre ridge
     chest.box("steel", (-5.5, 34.5, -6.2), (3, 3, 1), rotation=(0, 0, 45), pivot=(-5.5, 34.5, -6.2), tone=-0.1)   # a dent
+    chest.box("gold", (-6.4, 30.6, -6.3), (1, 1, 1))                                             # hinge rivets
+    chest.box("gold", (-6.4, 35.4, -6.3), (1, 1, 1))
 
     core = M.bone("core", "torso", (0, 32, -1.5))                                                # the heart
     core.box("fire", (0, 32, -1.5), (4, 5, 3))
@@ -339,11 +398,15 @@ def build_model():
     # ---- cape: three bones so it can trail and fold (cape -> cape_mid -> cape_low), torn into strips at the hem
     cape = M.bone("cape", "torso", (0, 38, 5.5))
     cape.box("cloth", (0, 31.5, 5.5), (20, 13, 1), paint={"south": [rim("gold", 2, "t")]})
+    for x, wd in ((-6.5, 2), (1, 2), (7, 2)):                                                     # raised folds
+        cape.box("cloth", (x, 31, 6.5), (wd, 12, 1), tone=0.25)
     mid = M.bone("cape_mid", "cape", (0, 25, 5.5))
     x = -11
     for k, (wd, dz, ry) in enumerate(((5, 0.0, 6), (4, 0.6, -5), (5, 0.1, 4), (4, 0.6, -6), (4, 0.0, 5))):
         mid.box("cloth", (x + wd / 2, 18.5, 5.5 + dz), (wd, 13, 1), rotation=(0, ry, 0), pivot=(x + wd / 2, 18.5, 5.5 + dz))
         x += wd
+    for x in (-6.5, 1, 7):
+        mid.box("cloth", (x, 19, 6.5), (2, 11, 1), tone=0.2)
     low = M.bone("cape_low", "cape_mid", (0, 12, 5.5))
     x = -11
     for k, (wd, dz, ry) in enumerate(((5, 0.0, 6), (4, 0.6, -5), (5, 0.1, 4), (4, 0.6, -6), (4, 0.0, 5))):
@@ -355,6 +418,8 @@ def build_model():
         low.box("cloth", (cx, 6 - ln / 2, 5.5), (wd, ln, 1), rotation=(0, 0, rz), pivot=(cx, 6, 5.5),
                 paint={"*": [tatter(100 + k)]})
         x += wd
+    for k, (cx, ln, rz) in enumerate(((-8, 3, 7), (-3.5, 2, -8), (2.5, 3, 6), (8, 2, -7))):      # loose threads hanging lower
+        low.box("cloth", (cx, 6 - ln - 0.5 - (1 if k % 2 == 0 else 0), 5.5), (1, 2, 1), rotation=(0, 0, rz), pivot=(cx, 6, 5.5), tone=-0.3)
 
     # ---- head: great helm and the crown
     head = M.bone("head", "torso", (0, 39, 0))
@@ -365,46 +430,67 @@ def build_model():
     head.box("steel", (0, 40, -5.3), (5, 2, 1), rotation=(-20, 0, 0), pivot=(0, 41, -5), tone=-0.2)      # chin
     head.box("steel", (-4.5, 41.5, -3.5), (1, 5, 4), rotation=(0, 18, 0), pivot=(-4.5, 41.5, -1.5))   # cheek guards
     head.box("steel", (4.5, 41.5, -3.5), (1, 5, 4), rotation=(0, -18, 0), pivot=(4.5, 41.5, -1.5))
+    head.box("gold", (-5, 44, -0.5), (1, 2, 2))                                                   # visor hinge bosses
+    head.box("gold", (5, 44, -0.5), (1, 2, 2))
+    head.box("steel", (0, 41, 4.5), (9, 2, 1), rotation=(20, 0, 0), pivot=(0, 42, 4), tone=-0.1)     # neck guard lames
+    head.box("steel", (0, 39.5, 5.2), (8, 2, 1), rotation=(30, 0, 0), pivot=(0, 42, 4), tone=-0.25)
     head.box("mail", (0, 40, 0.5), (10, 2, 9))                                                    # aventail
     crown = M.bone("crown", "head", (0, 49, 0))
     crown.box("gold", (0, 49.5, -0.5), (11, 3, 11), paint={"side": [rim("gold", 4, "t")]})
+    crown.box("gold", (0, 48.5, -0.5), (12, 1, 12), tone=-0.2)                                    # the band's lower lip
     crown.box("gem", (0, 49.5, -6.2), (2, 2, 1))
     crown.box("gem", (-6.2, 49.5, -0.5), (1, 2, 2))
     crown.box("gem", (6.2, 49.5, -0.5), (1, 2, 2))
     crown.box("gem", (0, 49.5, 5.2), (2, 2, 1))
     crown.box("gold", (0, 51.3, -0.5), (9, 1, 9))                                                 # inner cap under the spikes
-    spike(crown, 0, -5.5, 9, 51, (-6, 0, 0))                     # the tall front spike, leaning forward a little
-    spike(crown, -3.5, -5.5, 7, 51, (-4, 0, 12))                 # bent outward
+    crown.box("gem", (0, 52, -0.5), (3, 1, 3))                                                    # the purple velvet top
+    spike(crown, 0, -5.5, 9, 51, (-6, 0, 0), gem=True)           # the tall front spike, leaning forward a little
+    spike(crown, -3.5, -5.5, 7, 51, (-4, 0, 12), gem=True)       # bent outward
     spike(crown, 3.5, -5.5, 4, 51, (-4, 0, -12), broken=True)    # the broken one
     spike(crown, -5.5, -2, 6, 51, (0, 0, 22))
     spike(crown, 5.5, -2, 6, 51, (0, 0, -18))
     spike(crown, -5.5, 2.5, 5, 51, (8, 0, 18))
     spike(crown, 5.5, 2.5, 5, 51, (8, 0, -24))
-    spike(crown, 0, 4.5, 6, 51, (10, 0, 0))
+    spike(crown, 0, 4.5, 6, 51, (10, 0, 0), gem=True)
+    pen = M.bone("right_pendant", "crown", (-5.8, 48.5, -2.5))                                  # jewelled pendants at the temples
+    pen.box("gold", (-5.8, 47, -2.5), (1, 3, 1))
+    pen.box("gold", (-5.8, 45, -2.5), (1, 1, 1), tone=-0.2)
+    pen.box("gem", (-5.8, 43.5, -2.5), (1, 2, 1))
 
     # ---- arms (right, then mirrored)
     arm = M.bone("right_arm", "torso", (-10, 36, 0))
     arm.box("steel", (-11.5, 31.5, 0), (5, 7, 5))                                               # rerebrace
+    arm.box("gold", (-11.5, 29, 0), (6, 1, 6))                                                  # its gold band
     pau = M.bone("right_pauldron", "right_arm", (-11, 37, 0))
     dome_piv = (-14, 36.5, 0)
     pau.box("steel", (-14, 36.5, 0), (10, 5, 12), rotation=(0, 0, -14), pivot=dome_piv, paint={"side": [rivets]})
     pau.box("gold", (-14, 36.5, -6.5), (10, 1, 1), rotation=(0, 0, -14), pivot=dome_piv)
     pau.box("gold", (-14, 36.5, 6.5), (10, 1, 1), rotation=(0, 0, -14), pivot=dome_piv)
     pau.box("steel", (-13, 39.2, 0), (7, 1, 10), rotation=(0, 0, -14), pivot=dome_piv, tone=0.3)                # the dome's crown
+    pau.box("gold", (-13, 39.9, 0), (1, 1, 11), rotation=(0, 0, -14), pivot=dome_piv)                         # its gilt ridge
     pau.box("steel", (-15, 33.8, 0), (10, 3, 11), rotation=(0, 0, -18), pivot=(-10, 35, 0), tone=-0.15)       # lames, nested
     pau.box("steel", (-15.5, 31.3, 0), (8, 3, 10), rotation=(0, 0, -22), pivot=(-11, 33, 0), tone=-0.3)
+    pau.box("steel", (-15.8, 29.3, 0), (6, 2, 9), rotation=(0, 0, -26), pivot=(-11.5, 31, 0), tone=-0.4)      # the lowest lame
     pau.box("gold", (-19.5, 35, 0), (1, 5, 13), rotation=(0, 0, 20), pivot=(-19, 37, 0))       # the flared outer rim
     pau.box("steel", (-9.5, 41, 0), (1, 5, 10), rotation=(0, 0, 12), pivot=(-9.5, 38.5, 0))     # standing guard by the neck
     pau.box("gold", (-10.3, 44, 0), (1, 1, 10), rotation=(0, 0, 12), pivot=(-9.5, 38.5, 0))
+    for z in (-4, 0, 4):
+        pau.box("gold", (-15.5, 38.8, z), (1, 1, 1), rotation=(0, 0, -14), pivot=dome_piv)    # studs along the dome
     fore = M.bone("right_forearm", "right_arm", (-11.5, 27, 0))
     fore.box("steel", (-11.5, 23, 0), (5, 8, 5), tone=-0.1, paint={"side": [rim("gold", 2, "b")]})   # vambrace
+    fore.box("steel", (-14.5, 23, 0), (1, 6, 2), tone=0.25)                                     # its outer ridge
+    fore.box("gold", (-11.5, 26.5, 0), (6, 1, 6))                                               # cuff band
     fore.box("gold", (-11.5, 27, 2.5), (4, 4, 2))                                                # couter
-    fore.box("steel", (-13.5, 27, 2.5), (1, 4, 3), rotation=(0, 20, 0), pivot=(-13, 27, 2))     # its wing
+    fore.box("steel", (-13.5, 27, 2.5), (1, 4, 3), rotation=(0, 20, 0), pivot=(-13, 27, 2))     # its wings
+    fore.box("steel", (-9.5, 27, 2.5), (1, 4, 3), rotation=(0, -20, 0), pivot=(-10, 27, 2))
     hand = M.bone("right_hand", "right_forearm", (-11.5, 19, 0))
     hand.box("steel", (-11.5, 19.5, 0), (6, 3, 6), tone=0.1)                                     # flared cuff
     hand.box("steel", (-11.5, 16, -0.5), (5, 4, 5), tone=-0.25)                                  # fist
     hand.box("gold", (-11.5, 15.5, -3.5), (5, 2, 1))                                             # knuckle plate
+    for x in (-13, -11.5, -10):
+        hand.box("steel", (x, 15.5, -4.5), (1, 1, 1), tone=0.3)                                  # knuckle spikes
     hand.box("steel", (-9, 16.5, -2), (1, 2, 2), rotation=(0, 0, -15), pivot=(-9, 17.5, -2), tone=-0.1)    # thumb
+    hand.box("steel", (-14, 15, -0.5), (1, 3, 4), tone=-0.35)                                    # curled fingers
 
     M.mirror("right_")
     # the mirrored plate would copy the right plate's cracks and the two would read as a face: its own, different cracks
@@ -415,11 +501,17 @@ def build_model():
     sw = M.bone("right_item", "right_hand", (-11.5, 16, -0.5))
     X = -11.5
     sw.box("grip", (X, 16, 1.5), (2, 2, 9))                                                       # two-handed grip
+    sw.box("gold", (X, 16, 3.5), (3, 3, 1), tone=-0.2)                                            # grip ring
     sw.box("gold", (X, 16, 7), (3, 3, 2))                                                         # pommel
-    sw.box("gem", (X, 16, 8.5), (1, 1, 1))
+    sw.box("gold", (X, 16, 8.5), (2, 2, 1), tone=0.2)
+    sw.box("gem", (X, 16, 9.5), (1, 1, 1))
     sw.box("gold", (X, 16, -3.5), (2, 3, 2))                                                      # guard block
+    sw.box("gem", (X - 1.5, 16, -3.5), (1, 1, 1))                                                 # its stones
+    sw.box("gem", (X + 1.5, 16, -3.5), (1, 1, 1))
     sw.box("gold", (X, 20, -3.5), (2, 5, 1), rotation=(-22, 0, 0), pivot=(X, 17.5, -3.5))       # quillons, swept toward the blade
     sw.box("gold", (X, 12, -3.5), (2, 5, 1), rotation=(22, 0, 0), pivot=(X, 14.5, -3.5))
+    sw.box("gold", (X, 22.8, -4.6), (1, 1, 1), rotation=(-22, 0, 0), pivot=(X, 17.5, -3.5))     # their curled tips
+    sw.box("gold", (X, 9.2, -4.6), (1, 1, 1), rotation=(22, 0, 0), pivot=(X, 14.5, -3.5))
     sw.box("blade", (X, 16, -6), (1, 3, 2))                                                       # ricasso
     sw.box("blade", (X, 16, -17), (1, 4, 20))                                                     # blade
     sw.box("blade", (X, 16, -28.5), (1, 3, 3))
@@ -566,9 +658,19 @@ def counter_rotation(deg, f):
     return (-math.degrees(c_), -math.degrees(b_), math.degrees(a_))
 
 
+def foot_flat(world):
+    """The foot's local x that keeps the sole flat on the ground for a shin at `world` degrees (file convention, + = shin back).
+    A kneeling shin (lying back on the ground) keeps its toes tucked under (local 0)."""
+    flat = -max(-45.0, min(45.0, world))
+    k = ss(45.0, 75.0, abs(world))
+    return flat * (1 - k)
+
+
 def extras(p):
-    """Bones that follow others: the tassets ride the thighs, the pauldrons stay on the shoulders when the arm lifts."""
+    """Bones that follow others: the tassets ride the thighs, the pauldrons stay on the shoulders when the arm lifts, the feet keep
+    their soles flat (plus whatever the clip adds on top: toe-off, heel strike)."""
     p = dict(p)
+    hx = p.get("hips", (0,) * 6)[0]
     for s, sz in (("right", 1), ("left", -1)):
         leg = p.get(s + "_leg", (0,) * 6)
         p[s + "_tasset"] = (0.75 * leg[0] if leg[0] < 0 else 0.25 * leg[0], 0, 0.3 * leg[2], 0, 0, 0)
@@ -576,6 +678,9 @@ def extras(p):
         # the plate rides the shoulder, not the arm: it undoes 80% of the arm's rotation (with Euler offsets alone it still stood
         # up like a shield when the arm went high, seen in the guard and the cleave windup)
         p[s + "_pauldron"] = tuple(counter_rotation(arm[:3], 0.8)) + (0, 0, 0)
+        shin = p.get(s + "_shin", (0,) * 6)
+        extra = p.get(s + "_foot", (0,) * 6)
+        p[s + "_foot"] = (foot_flat(hx + leg[0] + shin[0]) + extra[0], extra[1], -0.6 * leg[2] + extra[2], 0, 0, 0)
     return p
 
 
@@ -644,12 +749,95 @@ def cape_sim(body, length, wind, state=None, loop=False):
     return np.arange(n + 1) * SIM_DT, out, (W.copy(), Wv.copy())
 
 
-# ================================================================ clips from tracks, layers, cape and foot lock
+# ================================================================ secondary motion: pendulums (tabard, belt chain, crown pendants)
+def _world(p, *bones):
+    """Summed x and z rotation of a chain of bones (a planar approximation of the bone's world tilt, good for hanging parts)."""
+    x = sum(p.get(b, (0,) * 6)[0] for b in bones)
+    z = sum(p.get(b, (0,) * 6)[2] for b in bones)
+    return np.array([x, z], float)
+
+
+def _tabard_lim(p):
+    """The tabard hangs in front of the thighs: a thigh swinging forward pushes it forward (more negative x)."""
+    legs = min(p.get("right_leg", (0,) * 6)[0], p.get("left_leg", (0,) * 6)[0])
+    return p.get("hips", (0,) * 6)[0] + min(0.0, legs) + 2.0
+
+
+def _chain_lim(p):
+    return p.get("hips", (0,) * 6)[0] + min(0.0, p.get("left_leg", (0,) * 6)[0]) + 6.0
+
+
+# (bone, parent chain, frequency Hz, damping ratio, upper limit on its world x (it cannot swing back through the leg))
+PENDULUMS = (("tabard", ("hips",), 1.6, 0.35, _tabard_lim),
+             ("belt_chain", ("hips",), 2.2, 0.22, _chain_lim),
+             ("right_pendant", ("hips", "torso", "head", "crown"), 2.6, 0.18, None),
+             ("left_pendant", ("hips", "torso", "head", "crown"), 2.4, 0.2, None))
+
+
+def pendulum_sim(body, length, state=None, loop=False):
+    """Each pendulum's world angle W follows straight down (gravity) through a damped spring, held back where it would pass
+    through the leg; its local rotation is W minus its parent's tilt. Its pivot is carried by the parent, so a parent's turn
+    swings it (the lag is the overlap). Returns (local angles [n+1, k, 2], end state)."""
+    cycles = 4 if loop else 1
+    n = int(round(length / SIM_DT))
+    k = len(PENDULUMS)
+    if state is None:
+        W = np.zeros((k, 2))
+        Wv = np.zeros((k, 2))
+    else:
+        W, Wv = state[0].copy(), state[1].copy()
+    out = np.zeros((n + 1, k, 2))
+    for c in range(cycles):
+        for st in range(n + 1):
+            if c > 0 and st == 0:
+                continue
+            p = body(st * SIM_DT)
+            par = np.array([_world(p, *pd[1]) for pd in PENDULUMS])
+            for i, (bone, chain, f, z, lim) in enumerate(PENDULUMS):
+                om = 2 * math.pi * f
+                acc = -om * om * W[i] - 2 * z * om * Wv[i]
+                Wv[i] += acc * SIM_DT
+                W[i] += Wv[i] * SIM_DT
+                if lim is not None:
+                    hi = lim(p)
+                    if W[i, 0] > hi:
+                        W[i, 0], Wv[i, 0] = hi, min(Wv[i, 0], 0.0)
+                out[st, i] = W[i] - par[i]
+    if loop:
+        drift = out[-1] - out[0]
+        out = out - drift[None] * (np.arange(n + 1) / n)[:, None, None]
+    return out, (W.copy(), Wv.copy())
+
+
+HEAD_LAG, HEAD_GAIN = 0.09, 0.5        # the head lags the body's turns and dips by about 2 frames, then catches up
+
+
+def head_overlap(raw, length, loop, prev=None):
+    """The head's overlap: it trails the body's rotation (hips + torso) by HEAD_LAG seconds, half as much. prev = (body, length)
+    of the clip played just before (a release's windup), so the lag carries across the seam."""
+    def f(t, p):
+        tb = t - HEAD_LAG
+        if loop:
+            q = raw(tb % length)
+        elif tb < 0 and prev is not None:
+            q = prev[0](max(0.0, prev[1] + tb))
+        else:
+            q = raw(max(0.0, tb))
+        d = _world(q, "hips", "torso") - _world(p, "hips", "torso")
+        dy = sum(q.get(b, (0,) * 6)[1] - p.get(b, (0,) * 6)[1] for b in ("hips", "torso"))
+        return {"head": (HEAD_GAIN * d[0], HEAD_GAIN * dy, HEAD_GAIN * d[1], 0, 0, 0)}
+    return f
+
+
+# ================================================================ clips from tracks, layers, cape, pendulums and foot lock
+LOCK_BONES = ("right_shin", "left_shin", "right_foot", "left_foot")
+
+
 def foot_lock(geo, p, all_cubes=False):
-    """Moves the hips up or down so the lowest point of the shins (or of everything) touches y = 0: planted feet."""
+    """Moves the hips up or down so the lowest point of the legs (or of everything) touches y = 0: planted feet."""
     kp = to_kit(p)
     pc = K.posed_cubes(geo, kp)
-    low = min(c[:, 1].min() for b, _k, c in pc if all_cubes or b in ("right_shin", "left_shin"))
+    low = min(c[:, 1].min() for b, _k, c in pc if all_cubes or b in LOCK_BONES)
     h = list(p.get("hips", (0,) * 6))
     h[4] -= low
     p = dict(p)
@@ -670,23 +858,44 @@ class Act:
         self.lock, self.chest = lock, chest
 
 
-def bake(acts, geo, chained=False, base_cape=None, base_state=None):
-    """Turns Acts into kit Clips. chained: the acts play one after another (a windup and its release, or a phase entry), so the
-    cape carries over. Every one-shot that is not held ends in the idle's cape pose (base_cape) over its last 0.35 s."""
-    clips, state = [], base_state
-    for a in acts:
-        body = a.body
-        ts, cap, end = cape_sim(lambda t: extras(body(t)), a.length, a.wind, state, a.loop)
-        state = end if chained else base_state
+def _full(raw, length, loop, prev=None):
+    lag = head_overlap(raw, length, loop, prev)
 
-        def pose(t, a=a, ts=ts, cap=cap):
-            p = extras(a.body(t))
+    def f(t):
+        p = raw(t)
+        return extras(addp(p, lag(t, p)))
+    return f
+
+
+def bake(acts, geo, chained=False, base_cape=None, base_state=None, base_pend=None, pend_state=None):
+    """Turns Acts into kit Clips. chained: the acts play one after another (a windup and its release), so the cape and the
+    pendulums carry over. Every one-shot that is not held or a windup ends in the idle's secondary pose over its last 0.35 s
+    (so it blends into idle without a pop)."""
+    clips, state, pstate, prev = [], base_state, pend_state, None
+    for a in acts:
+        loop = a.loop is True
+        full = _full(a.body, a.length, loop, prev if chained else None)
+        prev = (a.body, a.length)
+        ts, cap, end = cape_sim(full, a.length, a.wind, state, loop)
+        pend, pend_end = pendulum_sim(full, a.length, pstate, loop)
+        state = end if chained else base_state
+        pstate = pend_end if chained else pend_state
+
+        def pose(t, a=a, ts=ts, cap=cap, pend=pend, full=full):
+            p = full(t)
             k = min(int(round(t / SIM_DT)), len(ts) - 1)
             c = cap[k].copy()
-            if base_cape is not None and not a.loop and a.loop != "hold_on_last_frame" and not a.name.endswith("_windup"):
-                c = c + (base_cape - c) * ss(a.length - 0.35, a.length, t)
+            q = pend[k].copy()
+            if not a.loop and a.loop != "hold_on_last_frame" and not a.name.endswith("_windup"):
+                x = ss(a.length - 0.35, a.length, t)
+                if base_cape is not None:
+                    c = c + (base_cape - c) * x
+                if base_pend is not None:
+                    q = q + (base_pend - q) * x
             for i, seg in enumerate(CAPE_SEGS):
                 p[seg] = (c[i, 0], 0, c[i, 1], 0, 0, 0)
+            for i, pd in enumerate(PENDULUMS):
+                p[pd[0]] = (q[i, 0], 0, q[i, 1], 0, 0, 0)
             if a.chest is not None:
                 p = addp(p, a.chest(t))
             if a.lock:
@@ -696,7 +905,7 @@ def bake(acts, geo, chained=False, base_cape=None, base_state=None):
     return clips
 
 
-# ================================================================ the clips
+# ================================================================ pose helpers
 def key(name, **over):
     """A solved key pose, with the idle's free left arm where the key leaves it alone, plus extra offsets."""
     p = V(KEY[name])
@@ -704,6 +913,58 @@ def key(name, **over):
         for b in ("left_arm", "left_forearm"):
             p[b] = V(KEY["BASE"])[b]
     return addp(p, V(over)) if over else p
+
+
+DIP_GAIN = 2.0     # the legs are short (17 units hip to sole): a knee drop players can see needs 25-40 degrees, so dip(12) bends 24
+
+
+def dip(a, lean=0.45):
+    """Knees bend (the hips drop through the foot lock), the chest leans to keep the balance, the head stays level."""
+    a = a * DIP_GAIN
+    lean = lean * 0.75
+    return V({"right_leg": (-a, 0, 0), "left_leg": (-a, 0, 0), "right_shin": (2 * a, 0, 0), "left_shin": (2 * a, 0, 0),
+              "torso": (lean * a, 0, 0), "head": (-0.35 * a, 0, 0)})
+
+
+def K2(name, *adds, **over):
+    """A key pose plus offset dicts (dip(...), etc.) plus keyword offsets."""
+    p = key(name, **over)
+    for a in adds:
+        p = addp(p, a)
+    return p
+
+
+def lift(side, t0, t1, h):
+    """A step: the foot leaves the ground and comes down again between t0 and t1 (instead of sliding to its new place)."""
+    def f(t):
+        if t <= t0 or t >= t1:
+            return {}
+        e = math.sin(math.pi * (t - t0) / (t1 - t0)) ** 2
+        return V({side + "_leg": (-h * e, 0, 0), side + "_shin": (1.8 * h * e, 0, 0), side + "_foot": (-0.4 * h * e, 0, 0)})
+    return f
+
+
+def twitch(t0, amps, dur=0.28):
+    """A hollow twitch: a snap in about 2 frames, then a fast decay (zero before t0, zero again by t0 + 1.6 dur + 0.1)."""
+    def f(t):
+        if t <= t0:
+            return {}
+        x = t - t0
+        e = (1 - math.exp(-x / 0.025)) * math.exp(-3.2 * x / dur)
+        if x > dur * 1.6:
+            e *= max(0.0, 1 - (x - dur * 1.6) / 0.1)
+        return {b: tuple(e * a for a in (list(v) + [0] * 6)[:6]) for b, v in amps.items()}
+    return f
+
+
+def hitch(c, w, a):
+    """A time warp with a stall: around c (fraction of the clip) the motion catches and slips back by a, then goes on. 0 and 1
+    stay fixed, so the seams do not move."""
+    def g(u):
+        if abs(u - c) >= w:
+            return u
+        return u - a * math.sin(math.pi * (u - c + w) / (2 * w)) ** 2
+    return g
 
 
 OPEN = 75.0                   # the chest doors' open angle (degrees about their hinges)
@@ -714,11 +975,14 @@ def chest_open(x, flutter=0.0):
     return V({"right_chest_plate": (0, a, 0), "left_chest_plate": (0, -a, 0)})
 
 
-def tremble(t, amp, freq=31.0, bones=("torso", "right_arm", "left_arm", "head")):
-    """A shaking strain layer (charging, holding a heavy weight, rage): different phase per bone."""
+def tremble(t, amp, freq=31.0, bones=("torso", "right_arm", "left_arm", "head"), loop=None):
+    """A shaking strain layer (charging, holding a heavy weight, rage): different phase per bone. loop = a loop's length: the
+    frequencies are rounded to whole cycles per loop so it closes."""
+    q = (lambda f: 2 * math.pi * max(1, round(f * loop / (2 * math.pi))) / loop) if loop else (lambda f: f)
+    f1, f2, f3 = q(freq), q(freq * 1.3), q(freq * 0.7)
     out = {}
     for k, b in enumerate(bones):
-        out[b] = (amp * math.sin(t * freq + 1.7 * k), amp * 0.6 * math.sin(t * freq * 1.3 + k), amp * 0.5 * math.sin(t * freq * 0.7 + 2 * k), 0, 0, 0)
+        out[b] = (amp * math.sin(t * f1 + 1.7 * k), amp * 0.6 * math.sin(t * f2 + k), amp * 0.5 * math.sin(t * f3 + 2 * k), 0, 0, 0)
     return out
 
 
@@ -731,74 +995,6 @@ def layered(tr, *layers):
     return f
 
 
-def breath(L):
-    def f(t):
-        w = wave(t, L)
-        return V({"torso": (1.6 * w, 0.8 * wave(t, L, 0.3), 0), "head": (-1.2 * w, 2.5 * wave(t, L, 0.15), 1.0 * wave(t, L, 0.6)),
-                  "right_arm": (1.5 * w, 0, 0.8 * w), "left_arm": (2.0 * w, 0, -1.2 * w), "left_forearm": (-3 * wave(t, L, 0.25), 0, 0),
-                  "right_item": (1.0 * wave(t, L, 0.1), 0, 0)})
-    return f
-
-
-def idle_body(L):
-    base = key("BASE")
-    return layered(lambda t: dict(base), breath(L))
-
-
-def walk_body(L):
-    base = key("BASE")
-
-    def f(t):
-        s = wave(t, L)                                      # +1: right leg forward
-        thigh = 26 * s
-        knee_r = 30 * max(0.0, wave(t, L, 0.5 - 0.12))      # the back leg folds as it swings through
-        knee_l = 30 * max(0.0, wave(t, L, -0.12))
-        plant = max(0.0, -wave(t, L / 2, 0.05))            # the weight lands twice a cycle: a heavy dip
-        return addp(base, V({"hips": (0, 7 * s, 2 * s), "torso": (3 + 3 * plant, -9 * s, -2 * s), "head": (-3 - 2 * plant, 8 * s, 1.5 * s),
-                             "right_leg": (-thigh, 0, -5), "left_leg": (thigh, 0, 5), "right_shin": (knee_r - 8, 0, 0),
-                             "left_shin": (knee_l - 4, 0, 0), "left_arm": (-18 * s, 0, 2), "left_forearm": (-8 - 8 * max(0, -s), 0, 0),
-                             "right_arm": (7 * s - 6, 0, 0), "right_item": (-16 - 6 * plant + 4 * s, 0, 0)}))
-    return f
-
-
-def flinch():
-    return key("BASE", torso=(-14, 8, -5), head=(-16, -6, 0), right_arm=(10, 0, 14), left_arm=(10, 0, -16), left_forearm=(-20, 0, 0),
-               right_item=(-10, 0, 0))
-
-
-def acts_base(hollow=False):
-    """idle, walk and hit (the phase-3 variants keep the chest open and the heart beating)."""
-    sfx = "_hollow" if hollow else ""
-    def chest_for(L, beats):
-        if not hollow:
-            return None
-        return lambda t: addp(chest_open(1.0, 2.0 * wave(t, L / beats, 0.3)), heart(L, beats)(t))
-    hit = track([(0, key("BASE"), "io"), (0.08, flinch(), "snap"), (0.55, key("BASE"), "io")])
-    return [Act("idle" + sfx, 3.2, True, idle_body(3.2), chest=chest_for(3.2, 4)),
-            Act("walk" + sfx, 1.2, True, walk_body(1.2), wind=lambda t: (12 + 3 * wave(t, 0.6, 0.2), 2 * wave(t, 1.2)), chest=chest_for(1.2, 1)),
-            Act("hit" + sfx, 0.55, False, hit, wind=lambda t: (4 + 10 * ss(0.05, 0.15, t) * (1 - ss(0.15, 0.4, t)), 0),
-                chest=(lambda t: chest_open(1.0, 14 * math.sin(t * 30) * (1 - ss(0, 0.4, t)))) if hollow else None)]
-
-
-def heart(L, beats):
-    """The heart's double beat (it pushes forward a little): `beats` per L seconds so a loop closes."""
-    def f(t):
-        ph = (t / L * beats) % 1.0
-        pulse = math.exp(-((ph - 0.1) / 0.05) ** 2) + 0.6 * math.exp(-((ph - 0.28) / 0.05) ** 2)
-        return V({"core": (0, 0, 0, 0, 0.2 * pulse, -0.7 * pulse)})
-    return f
-
-
-def ability(name, wind_len, rel_len, wind_keys, rel_keys, wind_layers=(), rel_layers=(), wind_wind=None, rel_wind=None, hollow=False):
-    """A windup and its release. Their keys share the pose at the seam (the windup's last key is the release's first)."""
-    ch = (lambda t: chest_open(1.0)) if hollow else None
-    sfx = "_hollow" if hollow else ""
-    w = layered(track(wind_keys), *wind_layers)
-    r = layered(track(rel_keys), *rel_layers)
-    return [Act(name + sfx + "_windup", wind_len, False, w, wind=wind_wind, chest=ch),
-            Act(name + sfx + "_release", rel_len, False, r, wind=rel_wind, chest=ch)]
-
-
 def env(a, b, c, d):
     """0 before a, rising to 1 at b, 1 until c, falling to 0 at d."""
     return lambda t: ss(a, b, t) * (1 - ss(c, d, t))
@@ -809,116 +1005,364 @@ def shake(amp, a, b, c, d, freq=31.0, bones=("torso", "right_arm", "left_arm", "
     return lambda t: {k: tuple(x * e(t) for x in v) for k, v in tremble(t, amp, freq, bones).items()}
 
 
+def heart(L, beats, strength=1.0):
+    """The heart's double beat (it pushes forward a little): `beats` per L seconds so a loop closes."""
+    def f(t):
+        ph = (t / L * beats) % 1.0
+        pulse = math.exp(-((ph - 0.1) / 0.05) ** 2) + 0.6 * math.exp(-((ph - 0.28) / 0.05) ** 2)
+        return V({"core": (0, 0, 0, 0, 0.2 * pulse * strength, -0.7 * pulse * strength)})
+    return f
+
+
+HUNCH_POSTURE = V({"torso": (6, 0, 3), "head": (10, 0, 7), "right_item": (5, 0, 0), "left_arm": (6, 0, 4)})
+
+
+def with_layers(f, *layers):
+    def g(t):
+        p = f(t)
+        for ly in layers:
+            p = addp(p, ly(t))
+        return p
+    return g
+
+
+# ================================================================ base loops: idle, walk, hit (and the hollow's)
+IDLE_L = 6.4
+
+
+def idle_body(L=IDLE_L):
+    """Breathing (two breaths), one slow weight shift from foot to foot (the unloaded knee softens), one glance to his left and
+    back, the sword's point drifting a little."""
+    base = key("BASE")
+
+    def f(t):
+        b = wave(t, L / 2)                           # breath: chest and shoulders rise
+        sh = math.sin(2 * math.pi * t / L)           # weight shift: + = onto the right foot
+        glance = ss(2.9, 3.5, t) * (1 - ss(4.5, 5.3, t))
+        return addp(base, V({
+            "hips": (0, 2 * sh, 2.2 * sh, 0.5 * sh, 0, 0),
+            "torso": (1.8 * b, 1.2 * wave(t, L, 0.3) - 1.5 * sh, -1.6 * sh),
+            "head": (-1.4 * b + 3 * glance, 1.5 * wave(t, L, 0.15) + 16 * glance, 1.2 * sh + 2 * glance),
+            "right_arm": (1.6 * b, 0, 1.0 * b), "left_arm": (2.2 * b, 0, -1.4 * b),
+            "left_forearm": (-3.5 * wave(t, L / 2, 0.25), 0, 0),
+            "right_leg": (-1.5 * max(0, -sh), 0, 0), "right_shin": (5 * max(0, -sh), 0, 0),
+            "left_leg": (-1.5 * max(0, sh), 0, 0), "left_shin": (5 * max(0, sh), 0, 0),
+            "right_item": (1.6 * wave(t, L, 0.1) + 0.8 * b, 0.8 * sh, 0)}))
+    return f
+
+
+def idle_hollow_body(L=IDLE_L):
+    """The hollow: hunched, ragged breathing that never settles into a rhythm, a constant fine tremble, and twitches: the head
+    snaps aside, a shoulder jerks, the body lurches and a knee gives, the head ticks twice."""
+    calm = idle_body(L)
+    tw = [twitch(0.9, {"head": (-12, 20, 12)}), twitch(2.3, {"right_arm": (-6, 0, 10), "torso": (0, -5, -5)}, 0.35),
+          twitch(3.7, {"head": (8, -24, -8)}, 0.22),
+          twitch(4.55, {"torso": (14, 6, 5), "left_shin": (22, 0, 0), "left_leg": (-9, 0, 0), "head": (8, 0, -6), "right_item": (12, 0, 0)}, 0.5),
+          twitch(5.6, {"head": (-6, 10, 6)}, 0.12), twitch(5.78, {"head": (6, -8, -4)}, 0.12)]
+
+    def f(t):
+        p = addp(calm(t), HUNCH_POSTURE)
+        rag = 1.0 + 0.6 * math.sin(2 * math.pi * t / L * 3 + 0.7) * math.sin(2 * math.pi * t / L)
+        p = addp(p, V({"torso": (1.2 * rag * wave(t, L / 3), 0, 0)}))
+        p = addp(p, tremble(t, 0.45, 23.0, loop=L))
+        for w in tw:
+            p = addp(p, w(t))
+        return p
+    return f
+
+
+WALK_L = 1.2
+
+
+def walk_body(L=WALK_L, hollow=False):
+    """A heavy armoured walk: the hips rise and fall and sway over the planted foot, the heel strikes (toes up) and the back foot
+    rolls off its toes, the chest counter-turns, the free arm swings, the sword rides low and bounces after each footfall."""
+    base = key("BASE")
+
+    def f(t):
+        s = wave(t, L)                                      # +1: right leg forward
+        thigh = 27.5 * s                                   # its stride matches walk_speed 2.74 blocks/s (no sliding)
+        knee_r = 30 * max(0.0, wave(t, L, 0.5 - 0.12))      # the back leg folds as it swings through
+        knee_l = 30 * max(0.0, wave(t, L, -0.12))
+        plant = max(0.0, -wave(t, L / 2, 0.05))            # the weight lands twice a cycle: a heavy dip
+        land = max(0.0, -wave(t, L / 2, 0.14))             # the sword's bounce, a little after the step
+        heel_r = max(0.0, wave(t, L, 0.02)) ** 3            # right heel strike as the leg reaches forward
+        heel_l = max(0.0, -wave(t, L, 0.02)) ** 3
+        toe_r = max(0.0, wave(t, L, 0.5 + 0.16)) ** 4       # the trailing foot rolls off its toes
+        toe_l = max(0.0, wave(t, L, 0.16)) ** 4
+        p = addp(base, V({"hips": (0, 7 * s, 2.5 * s, 0.45 * s, 0, 0), "torso": (3 + 3 * plant, -9 * s, -2.5 * s),
+                          "head": (-3 - 2 * plant, 6 * s, 2 * s),
+                          "right_leg": (-thigh, 0, -5), "left_leg": (thigh, 0, 5), "right_shin": (knee_r - 8, 0, 0),
+                          "left_shin": (knee_l - 4, 0, 0), "right_foot": (-10 * heel_r + 16 * toe_r, 0, 0),
+                          "left_foot": (-10 * heel_l + 16 * toe_l, 0, 0),
+                          "left_arm": (-18 * s, 0, 2), "left_forearm": (-8 - 10 * max(0, -s), 0, 0),
+                          "right_arm": (7 * s - 6, 0, 0), "right_item": (-16 - 4 * plant - 4 * land + 4 * s, 0, 0)}))
+        if hollow:
+            # a dragging limp: the left step lands hard and the body lurches over it, the head lolls
+            lurch = max(0.0, wave(t, L, 0.62)) ** 6
+            p = addp(p, addp(HUNCH_POSTURE, V({"torso": (6 * lurch, 4 * lurch, 6 * lurch), "head": (8 * lurch, -6 * lurch, 9 * lurch),
+                                               "left_shin": (10 * lurch, 0, 0), "right_item": (6 * lurch, 0, 0)})))
+            p = addp(p, tremble(t, 0.4, 23.0, loop=L))
+        return p
+    return f
+
+
+def flinch(scale=1.0):
+    s = scale
+    return key("BASE", torso=(-14 * s, 8 * s, -5 * s), head=(-16 * s, -6 * s, 0), right_arm=(10 * s, 0, 14 * s),
+               left_arm=(10 * s, 0, -16 * s), left_forearm=(-20 * s, 0, 0), right_item=(-10 * s, 0, 0),
+               right_shin=(8 * s, 0, 0), left_shin=(12 * s, 0, 0), right_leg=(-4 * s, 0, 0), left_leg=(-6 * s, 0, 0))
+
+
+def acts_base(hollow=False):
+    """idle, walk and hit (the phase-3 variants: hunched, twitching, the chest open and the heart beating fast)."""
+    sfx = "_hollow" if hollow else ""
+
+    def chest_for(L, beats):
+        if not hollow:
+            return None
+        return lambda t: addp(chest_open(1.0, 2.0 * wave(t, L / beats, 0.3)), heart(L, beats, 1.3)(t))
+    B = key("BASE")
+    if hollow:
+        H = addp(B, HUNCH_POSTURE)
+        hit = layered(track([(0, H, "io"), (0.05, addp(flinch(1.4), HUNCH_POSTURE), "snap"), (0.2, addp(flinch(0.5), HUNCH_POSTURE), "out"),
+                             (0.3, addp(H, V({"torso": (5, 0, 0)})), "io"), (0.55, H, "io")]),
+                      twitch(0.28, {"head": (-10, 18, 10)}, 0.1))
+        idle, walk = idle_hollow_body(), walk_body(WALK_L, True)
+    else:
+        hit = track([(0, B, "io"), (0.06, flinch(), "snap"), (0.22, addp(B, V({"torso": (4, 0, 0), "head": (3, 0, 0)})), "out"),
+                     (0.55, B, "io")])
+        idle, walk = idle_body(), walk_body()
+    return [Act("idle" + sfx, IDLE_L, True, idle, chest=chest_for(IDLE_L, 9 if hollow else 4)),
+            Act("walk" + sfx, WALK_L, True, walk, wind=lambda t: (12 + 3 * wave(t, 0.6, 0.2), 2 * wave(t, 1.2)), chest=chest_for(WALK_L, 2)),
+            Act("hit" + sfx, 0.55, False, hit, wind=lambda t: (4 + 10 * ss(0.05, 0.15, t) * (1 - ss(0.15, 0.4, t)), 0),
+                chest=(lambda t: chest_open(1.0, 16 * math.sin(t * 30) * (1 - ss(0, 0.4, t)))) if hollow else None)]
+
+
+# ================================================================ abilities
+# Windup lengths are the abilities' telegraphs in hollow_king.json (ticks / 20); the fight's animator stretches a windup to its
+# telegraph anyway, but at its own length every frame plays as authored. The damage of cleave, beam, summon and the shockwave lands
+# on the release's first frame, so those windups END at the contact (the strike's last frames are in the windup) and the release
+# is the follow-through. Dash and leap push off on the release's first frame, so their windups end fully loaded.
+WIND = {"cleave": 0.9, "cleave_hollow": 0.75, "lunge": 0.8, "lunge_hollow": 0.7, "slam": 1.2, "slam_hollow": 1.2, "guard": 0.5,
+        "summon": 1.5, "beam": 1.3, "beam_hollow": 1.1, "shake": 1.5, "shake_hollow": 1.2, "teleport": 0.8, "kingsfall": 1.3}
+
+
+def _hollow_w(w0, wl, tws):
+    g = hitch(0.52, 0.12, 0.07)
+
+    def f(t):
+        p = addp(w0(wl * g(t / wl)), HUNCH_POSTURE)
+        for tw in tws:
+            p = addp(p, tw(t))
+        return addp(p, tremble(t, 0.35, 23.0))
+    return f
+
+
+def _hollow_r(r0, tws):
+    def f(t):
+        p = addp(r0(t), HUNCH_POSTURE)
+        for tw in tws:
+            p = addp(p, tw(t))
+        return p
+    return f
+
+
+def ability(name, rel_len, wind_keys, rel_keys, wind_layers=(), rel_layers=(), wind_wind=None, rel_wind=None, hollow=False,
+            chest_always=False):
+    """A windup and its release. Their keys share the pose at the seam (the windup's last key is the release's first). Wind keys
+    are given at fractions 0..1 of the windup (scaled to the telegraph), wind layers in the same fractions; release keys in
+    seconds. The hollow variant is hunched, stalls once in its windup (a hitch: the motion catches and slips back) and twitches;
+    its chest is open."""
+    sfx = "_hollow" if hollow else ""
+    wl = WIND.get(name + sfx, WIND[name])
+    w = layered(track([(u * wl, p, e) for u, p, e in wind_keys]), *[(lambda ly: (lambda t: ly(t / wl)))(ly) for ly in wind_layers])
+    r = layered(track(rel_keys), *rel_layers)
+    if hollow:
+        side = -1 if len(name) % 2 else 1
+        w = _hollow_w(w, wl, [twitch(wl * 0.3, {"head": (-8, 14 * side, 8)}, 0.12),
+                              twitch(wl * 0.62, {"right_arm": (-5, 0, 6), "torso": (3, -4, 0)}, 0.14)])
+        r = _hollow_r(r, [twitch(min(rel_len * 0.55, rel_len - 0.5), {"head": (8, -16 * side, -8), "left_arm": (8, 0, -8)}, 0.12)])
+    ch = (lambda t: chest_open(1.0)) if (hollow or chest_always) else None
+    return [Act(name + sfx + "_windup", wl, False, w, wind=wind_wind, chest=ch),
+            Act(name + sfx + "_release", rel_len, False, r, wind=rel_wind, chest=ch)]
+
+
 def ability_acts(hollow=False, only=None):
     B = key("BASE")
     A = []
     want = lambda n: only is None or n in only
     if want("cleave"):
-        A += ability("cleave", 0.9, 0.9,
-                     [(0, B, "io"), (0.7, key("CLEAVE_WIND"), "io"), (0.9, key("CLEAVE_WIND"), "io")],
-                     [(0, key("CLEAVE_WIND"), "io"), (0.16, key("CLEAVE_MID"), "in"), (0.36, key("CLEAVE_END"), "out"),
-                      (0.55, key("CLEAVE_END", torso=(3, -4, 0)), "io"), (0.9, B, "io")],
-                     wind_layers=[shake(0.8, 0.6, 0.7, 0.85, 0.9)],
-                     rel_wind=lambda t: (6 + 25 * env(0.05, 0.2, 0.3, 0.6)(t), -20 * env(0.08, 0.25, 0.35, 0.7)(t)), hollow=hollow)
+        # anticipation: a small forward settle, then the shoulder and arm pull back as the knees drop and the hips coil; the strike
+        # starts in the windup's last frames and meets the target at the seam; the release carries past, the left foot steps
+        # to catch the weight, and he recovers
+        wind = K2("CLEAVE_WIND", dip(12))
+        contact = addp(mixp(key("CLEAVE_WIND"), key("CLEAVE_MID"), 0.6), dip(9))
+        A += ability("cleave", 0.9,
+                     [(0, B, "io"), (0.13, key("BASE", torso=(4, 0, 0), right_item=(6, 0, 0)), "io"), (0.5, wind, "out"),
+                      (0.8, addp(wind, V({"torso": (2, 6, 0), "hips": (0, 4, 0)})), "io"), (1.0, contact, "in")],
+                     [(0, contact, "io"), (0.07, K2("CLEAVE_MID", dip(11)), "lin"), (0.22, K2("CLEAVE_END", dip(9), torso=(4, -8, 0)), "out"),
+                      (0.42, K2("CLEAVE_END", dip(6), torso=(2, 4, 0)), "io"), (0.9, B, "io")],
+                     wind_layers=[shake(0.8, 0.62, 0.72, 0.84, 0.88)], rel_layers=[lift("left", 0.0, 0.2, 6)],
+                     rel_wind=lambda t: (6 + 25 * env(0.0, 0.15, 0.3, 0.6)(t), -20 * env(0.03, 0.2, 0.35, 0.7)(t)), hollow=hollow)
     if want("lunge"):
-        A += ability("lunge", 0.8, 0.8,
-                     [(0, B, "io"), (0.6, key("LUNGE_WIND"), "io"), (0.8, key("LUNGE_WIND"), "io")],
-                     [(0, key("LUNGE_WIND"), "io"), (0.12, key("LUNGE_HIT"), "in"), (0.42, key("LUNGE_HIT", torso=(4, 0, 0)), "out"),
-                      (0.8, B, "io")],
-                     wind_layers=[shake(0.6, 0.5, 0.6, 0.75, 0.8)],
-                     rel_wind=lambda t: (6 + 45 * env(0.0, 0.12, 0.3, 0.7)(t), 0), hollow=hollow)
+        # the dash: the body rises a hair, then sinks: knees drop, weight back, sword drawn back; boom: the back leg drives, the body
+        # flies forward in the thrust, lands on the front knee (compress), overshoots and comes back
+        # the chamber: sword drawn back low at his right hip, its point toward the target (it stays in view), shoulders turned
+        # 20 degrees (not the solved key's 45: from the side that hid the blade behind his back for the whole windup)
+        load = K2("LUNGE_WIND", dip(20))
+        load.update(V({"hips": (0, 10, 0, 0, load["hips"][4], 0), "torso": (12, 10, 0), "right_arm": (34, 0, 12), "right_forearm": (-62, 0, 0),
+                       "right_item": (30, 0, 0)}))
+        A += ability("lunge", 0.9,
+                     [(0, B, "io"), (0.12, key("BASE", torso=(-4, 0, 0), right_leg=(3, 0, 0), left_leg=(3, 0, 0)), "io"),
+                      (0.55, load, "out"), (0.85, addp(load, dip(6)), "io"), (1.0, addp(load, dip(9)), "io")],
+                     [(0, addp(load, dip(9)), "io"), (0.05, addp(mixp(addp(load, dip(9)), key("LUNGE_HIT"), 0.4), V({"right_foot": (20, 0, 0)})), "in"),
+                      (0.13, K2("LUNGE_HIT", right_shin=(-8, 0, 0)), "out"),
+                      (0.3, K2("LUNGE_HIT", torso=(5, 0, 0), left_shin=(8, 0, 0)), "lin"),
+                      (0.42, K2("LUNGE_HIT", dip(8), torso=(9, 0, 0)), "out"), (0.6, K2("LUNGE_HIT", torso=(-2, 0, 0)), "io"),
+                      (0.9, B, "io")],
+                     wind_layers=[shake(0.6, 0.6, 0.72, 0.92, 1.0)],
+                     rel_wind=lambda t: (6 + 45 * env(0.0, 0.1, 0.3, 0.7)(t), 0), hollow=hollow)
     if want("slam"):
-        dip = key("BASE", torso=(10, 0, 0), right_leg=(-12, 0, 0), right_shin=(20, 0, 0), left_leg=(-12, 0, 0), left_shin=(20, 0, 0),
-                  right_item=(8, 0, 0))
-        A += ability("slam", 1.0, 0.9,
-                     [(0, B, "io"), (0.25, dip, "io"), (0.8, key("SLAM_WIND"), "out"), (1.0, key("SLAM_WIND"), "io")],
-                     [(0, key("SLAM_WIND"), "io"), (0.14, key("SLAM_HIT"), "in"), (0.5, key("SLAM_HIT", torso=(3, 0, 0)), "io"), (0.9, B, "io")],
-                     wind_layers=[shake(0.8, 0.75, 0.85, 0.95, 1.0)], rel_layers=[shake(1.6, 0.13, 0.15, 0.2, 0.35, 45)],
-                     wind_wind=lambda t: (4 - 6 * env(0.25, 0.7, 0.9, 1.0)(t), 0),
-                     rel_wind=lambda t: (-2 + 30 * env(0.0, 0.12, 0.15, 0.5)(t), 0), hollow=hollow)
+        # the leap: a rise, a dip to bring the sword up, then the deep crouch; boom: legs drive (release frame 0, toes last off the
+        # ground), the body tucks in the air with the sword high, the sword comes down as he falls, impact at about 1 s (when the
+        # leap lands): a hard compress, a shudder, and he rises
+        load = K2("SLAM_WIND", dip(18))
+        A += ability("slam", 1.7,
+                     [(0, B, "io"), (0.12, key("BASE", torso=(-3, 0, 0)), "io"), (0.4, K2("BASE", dip(14), right_item=(10, 0, 0)), "io"),
+                      (0.72, K2("SLAM_WIND", dip(10)), "out"), (0.9, load, "io"), (1.0, addp(load, dip(3)), "io")],
+                     [(0, addp(load, dip(3)), "io"), (0.08, K2("SLAM_WIND", torso=(-6, 0, 0), right_foot=(28, 0, 0), left_foot=(28, 0, 0)), "snap"),
+                      (0.3, K2("SLAM_WIND", torso=(-10, 0, 0), right_leg=(-40, 0, 0), right_shin=(70, 0, 0), left_leg=(-35, 0, 0),
+                               left_shin=(60, 0, 0)), "out"),
+                      (0.62, K2("SLAM_WIND", torso=(-14, 0, 0), right_arm=(-12, 0, 0), right_item=(-10, 0, 0), right_leg=(-12, 0, 0),
+                                right_shin=(22, 0, 0), left_leg=(-18, 0, 0), left_shin=(26, 0, 0)), "io"),
+                      (0.97, K2("SLAM_HIT", dip(16)), "in"), (1.12, K2("SLAM_HIT", dip(18), torso=(5, 0, 0)), "io"),
+                      (1.35, K2("SLAM_HIT", dip(6)), "io"), (1.7, B, "io")],
+                     wind_layers=[shake(0.8, 0.88, 0.94, 0.98, 1.0)], rel_layers=[shake(1.8, 0.94, 0.96, 1.02, 1.2, 45)],
+                     wind_wind=lambda t: (4 - 6 * env(0.25, 0.7, 1.0, 1.2)(t), 0),
+                     rel_wind=lambda t: (-8 + 22 * env(0.0, 0.1, 0.25, 0.4)(t) + 40 * env(0.9, 0.97, 1.0, 1.4)(t), 0), hollow=hollow)
     if want("shake"):
-        # shake_off: he braces (shoulders up, arms in), then wrenches his whole body left, right, left to throw climbers
-        brace = key("BASE", torso=(14, 0, 0), head=(12, 0, 0), right_arm=(-10, 0, -8), left_arm=(-25, 0, 18), left_forearm=(-40, 0, 0),
-                    right_leg=(-14, 0, 0), right_shin=(24, 0, 0), left_leg=(-14, 0, 0), left_shin=(24, 0, 0))
-        twist = lambda d: key("BASE", hips=(0, 10 * d, 0), torso=(-4, 32 * d, -10 * d), head=(-10, -12 * d, 6 * d),
-                              right_arm=(-20, 0, 30), left_arm=(-20, 0, -35), right_leg=(-6, 0, 0), left_leg=(-6, 0, 0))
-        A += ability("shake", 0.8, 1.1,
-                     [(0, B, "io"), (0.6, brace, "io"), (0.8, brace, "io")],
-                     [(0, brace, "io"), (0.16, twist(-1), "snap"), (0.38, twist(1), "lin"), (0.6, twist(-0.8), "lin"),
-                      (0.78, twist(0.3), "out"), (1.1, B, "io")],
-                     wind_layers=[shake(0.9, 0.4, 0.6, 0.75, 0.8)],
+        # shake_off: he braces (knees down, shoulders up, arms in), the strain builds, he coils a little to the right; then
+        # wrenches his whole body left, right, left (stepping to keep his feet) and settles
+        brace = addp(key("BASE", torso=(14, 0, 0), head=(12, 0, 0), right_arm=(-10, 0, -8), left_arm=(-25, 0, 18), left_forearm=(-40, 0, 0)),
+                     dip(14, 0.2))
+        coil = addp(brace, V({"torso": (0, 12, 0), "hips": (0, 5, 0)}))
+        twist = lambda d: addp(key("BASE", hips=(0, 10 * d, 0), torso=(-4, 32 * d, -10 * d), head=(-10, -12 * d, 6 * d),
+                                   right_arm=(-20, 0, 30), left_arm=(-20, 0, -35)), dip(6, 0.1))
+        A += ability("shake", 1.1,
+                     [(0, B, "io"), (0.2, K2("BASE", dip(6)), "io"), (0.55, brace, "out"), (0.85, brace, "io"), (1.0, coil, "in")],
+                     [(0, coil, "io"), (0.1, twist(-1), "snap"), (0.32, twist(1), "lin"), (0.55, twist(-0.8), "lin"),
+                      (0.75, twist(0.3), "out"), (1.1, B, "io")],
+                     wind_layers=[shake(1.0, 0.45, 0.7, 0.92, 1.0)], rel_layers=[lift("right", 0.12, 0.3, 5), lift("left", 0.36, 0.55, 5)],
                      rel_wind=lambda t: (6 + 30 * env(0.05, 0.2, 0.6, 0.9)(t), 35 * math.sin(t * 14) * env(0.05, 0.15, 0.6, 0.9)(t)),
                      hollow=hollow)
     if want("beam"):
-        A += ability("beam", 1.0, 1.2,
-                     [(0, B, "io"), (0.5, key("BEAM_AIM"), "io"), (1.0, key("BEAM_AIM"), "io")],
-                     [(0, key("BEAM_AIM"), "io"), (0.08, key("BEAM_FIRE"), "snap"), (0.8, key("BEAM_FIRE", torso=(2, 0, 0)), "io"), (1.2, B, "io")],
-                     wind_layers=[lambda t: {k: tuple(x * ss(0.4, 1.0, t) * (1 - ss(0.95, 1.0, t)) for x in v)
-                                             for k, v in tremble(t, 1.2, 40).items()}],
-                     rel_layers=[shake(1.0, 0.05, 0.1, 0.7, 0.85, 37)],
+        # beam: the feet set wide (a step), the sword comes up to aim, the strain builds; on the release's first frame the beam fires:
+        # the body kicks back against it, braced, shaking, then lowers
+        aim = K2("BEAM_AIM", dip(10))
+        A += ability("beam", 1.2,
+                     [(0, B, "io"), (0.15, K2("BASE", dip(6)), "io"), (0.5, aim, "out"), (0.85, addp(aim, V({"head": (4, 0, 0)})), "io"),
+                      (1.0, addp(aim, dip(3)), "io")],
+                     [(0, addp(aim, dip(3)), "io"),
+                      (0.06, K2("BEAM_FIRE", dip(15), torso=(-12, 0, 0), head=(-10, 0, 0), right_arm=(-10, 0, 0), right_item=(-8, 0, 0),
+                                hips=(-4, 0, 0)), "snap"),
+                      (0.3, K2("BEAM_FIRE", dip(14)), "io"), (0.8, K2("BEAM_FIRE", dip(12), torso=(2, 0, 0)), "io"),
+                      (1.2, B, "io")],
+                     wind_layers=[lambda u: {k: tuple(x * ss(0.4, 0.9, u) * (1 - ss(0.96, 1.0, u)) for x in v)
+                                             for k, v in tremble(u * 1.3, 1.2, 40).items()}, lift("left", 0.12, 0.42, 6)],
+                     rel_layers=[shake(1.0, 0.04, 0.1, 0.7, 0.85, 37)],
                      wind_wind=lambda t: (4 + 6 * ss(0.4, 1.0, t), 3 * math.sin(t * 13) * ss(0.4, 1.0, t)),
-                     rel_wind=lambda t: (4 + 20 * env(0.0, 0.1, 0.7, 1.1)(t), 4 * math.sin(t * 11) * env(0.0, 0.1, 0.7, 1.1)(t)),
+                     rel_wind=lambda t: (4 + 20 * env(0.0, 0.08, 0.7, 1.1)(t), 4 * math.sin(t * 11) * env(0.0, 0.1, 0.7, 1.1)(t)),
                      hollow=hollow)
     if hollow:
         return A
     if want("guard"):
-        A += ability("guard", 0.5, 1.4,
-                     [(0, B, "io"), (0.35, key("GUARD"), "snap"), (0.5, key("GUARD"), "io")],
-                     [(0, key("GUARD"), "io"), (0.9, key("GUARD", torso=(3, 0, 0)), "io"), (1.4, B, "io")],
+        guard = K2("GUARD", dip(10))
+        A += ability("guard", 1.2,
+                     [(0, B, "io"), (0.16, K2("BASE", dip(6)), "io"), (0.62, guard, "snap"), (1.0, addp(guard, dip(2)), "io")],
+                     [(0, addp(guard, dip(2)), "io"), (0.1, addp(guard, V({"torso": (-3, 0, 0)})), "out"), (0.8, addp(guard, dip(3)), "io"),
+                      (1.2, B, "io")],
                      rel_layers=[shake(0.7, 0.1, 0.2, 0.7, 0.9, 24)], rel_wind=lambda t: (6, 0))
     if want("summon"):
-        A += ability("summon", 1.2, 1.2,
-                     [(0, B, "io"), (0.8, key("SKY"), "io"), (1.2, key("SKY", head=(-5, 0, 0)), "io")],
-                     [(0, key("SKY", head=(-5, 0, 0)), "io"), (0.2, key("PLANT"), "in"), (0.75, key("PLANT", head=(5, 0, 0)), "io"), (1.2, B, "io")],
-                     wind_layers=[shake(0.9, 0.8, 1.0, 1.15, 1.2)], rel_layers=[shake(1.4, 0.18, 0.2, 0.25, 0.45, 45)],
-                     wind_wind=lambda t: (4 + 8 * env(0.5, 1.0, 1.1, 1.2)(t), 6 * math.sin(t * 5) * ss(0.6, 1.0, t)),
-                     rel_wind=lambda t: (4 + 25 * env(0.15, 0.22, 0.3, 0.8)(t), 0))
+        # summon: the head bows and the knees drop, then he rises with the sword to the sky (the call, straining); the last frames
+        # drive it down onto one knee and into the stone (the plant is the release's first frame: the court answers)
+        sky = key("SKY", head=(-5, 0, 0))
+        A += ability("summon", 1.2,
+                     [(0, B, "io"), (0.17, K2("BASE", dip(12), head=(10, 0, 0)), "io"), (0.5, sky, "out"),
+                      (0.8, addp(sky, V({"torso": (-4, 0, 0), "head": (-4, 0, 0)})), "io"),
+                      (0.88, addp(mixp(key("SKY"), key("PLANT"), 0.25), V({"torso": (-3, 0, 0)})), "io"), (1.0, key("PLANT"), "in")],
+                     [(0, key("PLANT"), "io"), (0.08, key("PLANT", torso=(6, 0, 0), head=(8, 0, 0)), "snap"), (0.7, key("PLANT", head=(4, 0, 0)), "io"),
+                      (1.2, B, "io")],
+                     wind_layers=[shake(0.9, 0.55, 0.65, 0.8, 0.86)], rel_layers=[shake(1.6, 0.0, 0.04, 0.1, 0.35, 45)],
+                     wind_wind=lambda t: (4 + 8 * env(0.5, 1.0, 1.1, 1.5)(t), 6 * math.sin(t * 5) * ss(0.6, 1.2, t)),
+                     rel_wind=lambda t: (4 + 25 * env(0.0, 0.08, 0.2, 0.8)(t), 0))
     return A
 
 
 def hollow_only_acts():
-    """Phase 3 only, so the chest is open in the plain names: teleport and kingsfall."""
-    B = addp(key("BASE"), {})
-    ch = lambda t: chest_open(1.0)
-    rise = key("BASE", torso=(-8, 0, 0), head=(-10, 0, 0), right_arm=(0, 0, 10), left_arm=(-10, 0, -20))
-    dip = key("BASE", torso=(14, 0, 0), right_leg=(-18, 0, 0), right_shin=(30, 0, 0), left_leg=(-18, 0, 0), left_shin=(30, 0, 0), right_item=(10, 0, 0))
-    A = ability("teleport", 0.6, 0.7,
-                [(0, B, "io"), (0.45, key("CROUCH"), "io"), (0.6, key("CROUCH"), "io")],
-                [(0, key("CROUCH"), "io"), (0.3, rise, "out"), (0.7, B, "io")],
-                wind_wind=lambda t: (4 + 55 * ss(0.2, 0.55, t), 10 * math.sin(t * 9) * ss(0.2, 0.6, t)),
-                rel_wind=lambda t: (59 * (1 - ss(0.0, 0.5, t)) + 4, 0))
-    A += ability("kingsfall", 1.4, 1.5,
-                 [(0, B, "io"), (0.3, dip, "io"), (1.1, key("KF_WIND"), "out"), (1.4, key("KF_WIND"), "io")],
-                 [(0, key("KF_WIND"), "io"), (0.15, key("KF_HIT"), "in"), (0.8, key("KF_HIT", torso=(4, 0, 0)), "io"), (1.5, B, "io")],
-                 wind_layers=[shake(1.2, 1.05, 1.2, 1.35, 1.4)], rel_layers=[shake(2.2, 0.14, 0.16, 0.24, 0.55, 45)],
-                 wind_wind=lambda t: (4 - 8 * env(0.3, 1.0, 1.3, 1.4)(t), 0),
-                 rel_wind=lambda t: (-4 + 45 * env(0.0, 0.14, 0.2, 0.9)(t), 0))
+    """Phase 3 only, so the chest is open in the plain names: teleport and kingsfall. Both hunched, both twitch."""
+    B = addp(key("BASE"), HUNCH_POSTURE)
+    A = []
+    # teleport: a rise (counter-move), then the knees drop deep into a crouch, the ghost-fire gathering (tremble); the release starts
+    # where he lands behind you: a hard compress on landing, then he rises with the sword ready (the cleave follows)
+    crouch = addp(key("CROUCH"), dip(4, 0.1))
+    A += ability("teleport", 0.8,
+                 [(0, B, "io"), (0.18, key("BASE", torso=(-6, 0, 0), head=(-6, 0, 0)), "io"), (0.65, crouch, "out"),
+                  (1.0, addp(crouch, dip(4, 0.1)), "io")],
+                 [(0, addp(crouch, dip(4, 0.1)), "io"), (0.06, addp(crouch, dip(9, 0.3)), "snap"),
+                  (0.35, addp(key("BASE", torso=(10, 0, 0), right_item=(-8, 0, 0)), dip(6)), "out"), (0.8, B, "io")],
+                 wind_layers=[shake(1.0, 0.55, 0.8, 0.95, 1.0)], chest_always=True,
+                 wind_wind=lambda t: (4 + 30 * ss(0.2, 0.7, t), 10 * math.sin(t * 9) * ss(0.2, 0.7, t)),
+                 rel_wind=lambda t: (30 * (1 - ss(0.0, 0.45, t)) + 4, 0))
+    # kingsfall: the knees drop, then he rises tall with the sword overhead (arched back, up on his toes), holds, and brings it
+    # down: the impact is the release's first frame (the shockwave); he compresses into it, shudders and rises
+    top = addp(key("KF_WIND"), V({"right_foot": (18, 0, 0), "left_foot": (18, 0, 0)}))
+    hitp = addp(key("KF_HIT"), dip(2, 0.1))
+    A += ability("kingsfall", 1.4,
+                 [(0, B, "io"), (0.15, K2("BASE", dip(14)), "io"), (0.55, top, "out"), (0.8, addp(top, V({"torso": (-3, 0, 0)})), "io"),
+                  (0.9, mixp(key("KF_WIND"), key("KF_HIT"), 0.35), "in"), (1.0, hitp, "snap")],
+                 [(0, hitp, "io"), (0.07, addp(hitp, V({"torso": (7, 0, 0), "head": (6, 0, 0)})), "snap"),
+                  (0.6, addp(hitp, V({"torso": (4, 0, 0)})), "io"), (1.4, B, "io")],
+                 wind_layers=[shake(1.2, 0.62, 0.72, 0.8, 0.86)], rel_layers=[shake(2.2, 0.0, 0.03, 0.1, 0.45, 45)], chest_always=True,
+                 wind_wind=lambda t: (4 - 8 * env(0.3, 1.0, 1.15, 1.3)(t), 0),
+                 rel_wind=lambda t: (-4 + 45 * env(0.0, 0.06, 0.12, 0.9)(t), 0))
     for a in A:
-        a.chest = ch
+        tws = ([twitch(0.32, {"head": (-8, 16, 8)}, 0.12)] if a.name.endswith("_windup") else [twitch(0.6, {"head": (6, -14, -6)}, 0.12)])
+        a.body = with_layers(a.body, *tws)
     return A
 
 
+# ================================================================ phase entries and death
 def phase_acts():
     B = key("BASE")
     sweep = key("BASE", right_arm=(0, 0, 14), right_item=(-6, 8, 0), torso=(0, 6, 0))
-    duel = track([(0, B, "io"), (0.6, key("SALUTE"), "io"), (0.95, key("SALUTE", head=(14, 0, 0)), "io"),
-                  (1.4, key("SALUTE"), "io"), (1.75, sweep, "in"), (2.6, B, "io")])
-    dip = key("BASE", torso=(12, 0, 0), head=(10, 0, 0), right_leg=(-14, 0, 0), right_shin=(24, 0, 0), left_leg=(-14, 0, 0), left_shin=(24, 0, 0))
-    court = layered(track([(0, B, "io"), (0.45, dip, "io"), (1.0, key("SKY"), "out"), (2.0, key("SKY", head=(-6, 0, 0)), "io"), (2.8, B, "io")]),
+    # the duel: a small dip, the sword raised before the visor (salute), the head bows, rises, the sword sweeps down and out to the
+    # side, carries past and settles
+    duel = track([(0, B, "io"), (0.25, K2("BASE", dip(6)), "io"), (0.7, key("SALUTE"), "out"), (0.95, key("SALUTE", head=(16, 0, 0)), "io"),
+                   (1.35, key("SALUTE", head=(-2, 0, 0)), "io"), (1.7, addp(sweep, V({"right_item": (-4, 6, 0), "torso": (0, 3, 0)})), "in"),
+                   (1.95, sweep, "out"), (2.6, B, "io")])
+    # the court: the head bows and the knees drop, he rises with the sword to the sky (the call, shaking), lowers
+    court = layered(track([(0, B, "io"), (0.42, K2("BASE", dip(14), head=(14, 0, 0)), "io"), (0.95, key("SKY", torso=(-4, 0, 0)), "out"),
+                           (1.15, key("SKY"), "io"), (2.0, key("SKY", head=(-6, 0, 0)), "io"), (2.8, B, "io")]),
                     shake(1.4, 1.0, 1.15, 1.8, 2.0, 27, ("head", "torso", "left_arm")))
-    hollow = layered(track([(0, B, "io"), (0.3, key("HUNCH"), "snap"), (1.35, key("HUNCH", torso=(6, 0, -6)), "io"),
-                            (1.7, key("ROAR"), "out"), (2.5, key("ROAR", head=(-4, 0, 0)), "io"), (3.2, B, "io")]),
-                     shake(2.4, 0.3, 0.5, 1.2, 1.35, 23), shake(1.6, 1.7, 1.8, 2.3, 2.5, 33, ("head", "torso")))
+    # the hollow: struck from inside (a hunch), convulsions, the chest and head drop low (anticipation), then the roar explodes up and
+    # the doors burst open, swing past and settle
+    hollow = layered(track([(0, B, "io"), (0.25, key("HUNCH"), "snap"), (1.0, key("HUNCH", torso=(6, 0, -6)), "io"),
+                            (1.4, K2("HUNCH", dip(10), torso=(10, 0, -4), head=(10, 0, 0)), "io"),
+                            (1.62, key("ROAR", torso=(-6, 0, 0)), "out"), (1.85, key("ROAR"), "io"), (2.5, key("ROAR", head=(-4, 0, 0)), "io"),
+                            (3.2, B, "io")]),
+                     shake(2.4, 0.25, 0.45, 1.1, 1.3, 23), shake(1.6, 1.7, 1.8, 2.3, 2.5, 33, ("head", "torso")),
+                     twitch(0.6, {"head": (-10, 20, 12)}, 0.18), twitch(0.95, {"right_arm": (-8, 0, 10)}, 0.2))
 
     def hollow_chest(t):
-        rattle = 9 * math.sin(t * 47) * env(0.4, 0.6, 1.2, 1.4)(t)          # the doors strain against the fire inside
-        burst = eo(1.42, 1.62, t)                                            # they burst open with the roar...
+        rattle = 9 * math.sin(t * 47) * env(0.35, 0.55, 1.3, 1.45)(t)        # the doors strain against the fire inside
+        burst = eo(1.45, 1.62, t)                                            # they burst open with the roar...
         over = 22 * math.sin((t - 1.62) * 14) * math.exp(-(t - 1.62) * 5) if t > 1.62 else 0   # ...swing past and settle
         return addp(chest_open(burst, rattle * (1 - burst) + over), heart(3.2, 4)(t) if t > 1.6 else {})
     return [Act("phase_enter_duel", 2.6, False, duel, wind=lambda t: (4, 0)),
             Act("phase_enter_court", 2.8, False, court, wind=lambda t: (4 + 10 * env(0.5, 1.0, 1.9, 2.4)(t), 8 * math.sin(t * 6) * env(1.0, 1.2, 1.8, 2.2)(t))),
             Act("phase_enter_hollow", 3.2, False, hollow, chest=hollow_chest,
-                wind=lambda t: (4 + 38 * env(1.4, 1.65, 1.9, 2.8)(t), 0))]
+                wind=lambda t: (4 + 38 * env(1.45, 1.65, 1.9, 2.8)(t), 0))]
 
 
 def death_act():
@@ -927,16 +1371,19 @@ def death_act():
                  right_item=(-14, 0, 0))
     stagger = key("BASE", torso=(6, -6, 8), head=(10, 0, 0), right_leg=(-20, 0, 6), right_shin=(30, 0, 0), left_leg=(8, 0, -4),
                   left_shin=(12, 0, 0), right_item=(14, 0, 0))
-    body = track([(0, B, "io"), (0.18, recoil, "snap"), (0.65, stagger, "io"), (1.35, key("KNEEL"), "in"),
-                  (2.5, key("KNEEL", head=(6, 0, 0)), "io"), (2.85, key("KNEEL", head=(10, 0, 0), torso=(4, 0, 0)), "io"),
-                  (3.6, key("SLUMP"), "in"), (4.0, key("SLUMP"), "io")])
+    buckle = addp(stagger, dip(22, 0.5))
+    body = layered(track([(0, B, "io"), (0.12, recoil, "snap"), (0.5, stagger, "io"), (0.85, buckle, "in"), (1.2, key("KNEEL"), "snap"),
+                          (1.32, key("KNEEL", torso=(6, 0, 0), head=(6, 0, 0)), "out"), (1.6, key("KNEEL"), "io"),
+                          (2.5, key("KNEEL", head=(8, 0, 0)), "io"), (2.85, key("KNEEL", head=(2, 0, 0), torso=(-3, 0, 0)), "io"),
+                          (3.5, key("SLUMP"), "in"), (3.68, key("SLUMP", torso=(5, 0, 0)), "out"), (4.0, key("SLUMP"), "io")]),
+                   lift("right", 0.3, 0.6, 8))
 
     def chest(t):
         beat = heart(1.0, 1)(t) if t < 2.4 else addp({}, heart(1.6, 1)(t), 1 - ss(2.6, 3.4, t))      # the heartbeat slows and stops
         droop = ss(2.9, 3.7, t)
         return addp(chest_open(1.0 - 0.18 * droop), addp(beat, V({"core": (0, 0, 0, 0, -1.0 * droop, 0.6 * droop)})))
     return Act("death", 4.0, "hold_on_last_frame", body, chest=chest, lock="all",
-               wind=lambda t: (4 - 8 * env(0.0, 0.2, 0.4, 0.7)(t) + 20 * env(1.2, 1.4, 1.5, 2.2)(t), 0))
+               wind=lambda t: (4 - 8 * env(0.0, 0.2, 0.4, 0.7)(t) + 20 * env(1.1, 1.25, 1.4, 2.2)(t), 0))
 
 
 def build():
@@ -944,26 +1391,23 @@ def build():
     M.paint()
     geo = M.to_geo_bones()
     idle_a = acts_base()[0]
-    # the cape's state at the idle's first frame: every one-shot starts from it and ends in it
-    ts, cap, _st = cape_sim(lambda t: extras(idle_a.body(t)), idle_a.length, idle_a.wind, None, True)
+    full = _full(idle_a.body, idle_a.length, True)
+    # the cape's and the pendulums' state at the idle's first frame: every one-shot starts from it and ends in it
+    _ts, cap, _st = cape_sim(full, idle_a.length, idle_a.wind, None, True)
     base_cape = cap[0]
-    base_state = _cape_state_at_start(idle_a)
+    _ts, _cap, base_state = cape_sim(full, idle_a.length * 4, idle_a.wind, None, False)
+    pend, _pe = pendulum_sim(full, idle_a.length, None, True)
+    base_pend = pend[0]
+    _pend, pend_state = pendulum_sim(full, idle_a.length * 2, None, False)
+    kw = dict(base_cape=base_cape, base_state=base_state, base_pend=base_pend, pend_state=pend_state)
     clips = []
-    clips += bake(acts_base(), geo, base_cape=base_cape, base_state=base_state)
-    clips += bake(acts_base(True), geo, base_cape=base_cape, base_state=base_state)
-    pa = phase_acts()
-    clips += bake(pa, geo, base_cape=base_cape, base_state=base_state)
-    clips += bake([death_act()], geo, base_cape=base_cape, base_state=base_state)
-    for group in ([a for a in ability_acts()], ability_acts(True), hollow_only_acts()):
+    clips += bake(acts_base(), geo, **kw)
+    clips += bake(acts_base(True), geo, **kw)
+    clips += bake(phase_acts(), geo, **kw)
+    clips += bake([death_act()], geo, **kw)
+    for group in (ability_acts(), ability_acts(True), hollow_only_acts()):
         for k in range(0, len(group), 2):
-            clips += bake(group[k:k + 2], geo, chained=True, base_cape=base_cape, base_state=base_state)
+            clips += bake(group[k:k + 2], geo, chained=True, **kw)
     court = [c for c in clips if c.name == "phase_enter_court"][0]
     clips.append(K.Clip("phase_enter", court.length, False, court.pose))       # the default phase entry is the court's
     return M, clips, META
-
-
-def _cape_state_at_start(act):
-    """(W, Wv) of the idle loop at t = 0 after it has settled: the world angles the cape hangs at when nothing happens."""
-    body = lambda t: extras(act.body(t))
-    _ts, _cap, st = cape_sim(body, act.length * 4, act.wind, None, False)
-    return st

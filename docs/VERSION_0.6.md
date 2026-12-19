@@ -90,7 +90,7 @@ Found while testing: `BossParts` subtracts the hit's amount before the multiplie
 70 raw damage, not 28. Kept as it is (the Hollow King's numbers rely on it) and written into the Behemoth's numbers and tests.
 
 ## D85. Proof in the real client
-- **The in-game reel** (`tools/blender/ingame_reel/build_reel_quad.py`; `process.py` now reads the boss id, phases, crop and
+- **The in-game reel** (`tools/blender/ingame_reel/build_reel_quad.py`; `process_quad.py`, a copy of the King's `process.py` that reads the boss id, phases, crop and
   slow-motion flags from `reel.json`):
   - every clip twice, from a three-quarter side view, each with a title card;
   - then every attack at x0.4.

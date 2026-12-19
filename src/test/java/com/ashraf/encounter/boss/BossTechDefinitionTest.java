@@ -41,6 +41,7 @@ class BossTechDefinitionTest {
         assertEquals("walk", d.animations().walk(), "defaults inside the block");
         assertEquals("encounter:knight_rig", d.rigId());
         assertTrue(d.movement().flies());
+        assertTrue(d.movement().wander(), "wander defaults to true inside a movement block");
         assertEquals(1, d.climb().points().size());
         assertTrue(d.climb().safeFall());
         assertTrue(d.parts().get(0).climbOnly());
@@ -62,6 +63,7 @@ class BossTechDefinitionTest {
         assertEquals(AnimationsDef.DEFAULT, d.animations());
         assertFalse(d.body().set());
         assertFalse(d.movement().flies());
+        assertTrue(d.movement().wander(), "a boss strolls about unless told not to");
         assertFalse(d.climb().any());
         assertFalse(d.usesBones());
         assertEquals("", d.parts().get(0).bone());

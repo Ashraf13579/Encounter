@@ -13,10 +13,12 @@ import java.util.List;
  * {@code size} is [width, height] and {@code offset} is [x, y, z] from the boss's feet to the CENTRE of the box, turning with the boss.
  * {@code bone} (0.4, D32/D41): the part follows that bone of the rig as the boss animates; {@code offset} is then measured from the bone's
  * pivot (rest pose) and turns with the bone. {@code climb_only} (D44): only a player climbing this boss can damage the part.
+ * {@code hide_bone} (0.5, D77): a bone of the model hidden on every client while the part is broken (a pauldron falls off); a reset
+ * shows it again.
  */
 public record PartDef(String id, List<Double> size, List<Double> offset, double multiplier, double hp,
                       double brokenMultiplier, List<String> exposedIn, double closedMultiplier,
-                      String onBreakCommand, String onBreakMessage, double breakSlow, String bone, boolean climbOnly) {
+                      String onBreakCommand, String onBreakMessage, double breakSlow, String bone, boolean climbOnly, String hideBone) {
 
     public static final Codec<PartDef> CODEC = RecordCodecBuilder.<PartDef>create(i -> i.group(
             Codec.STRING.fieldOf("id").forGetter(PartDef::id),
@@ -31,7 +33,8 @@ public record PartDef(String id, List<Double> size, List<Double> offset, double 
             Codec.STRING.optionalFieldOf("on_break_message", "").forGetter(PartDef::onBreakMessage),
             Codec.doubleRange(0, 1).optionalFieldOf("break_slow", 0.0).forGetter(PartDef::breakSlow),
             Codec.STRING.optionalFieldOf("bone", "").forGetter(PartDef::bone),
-            Codec.BOOL.optionalFieldOf("climb_only", false).forGetter(PartDef::climbOnly)
+            Codec.BOOL.optionalFieldOf("climb_only", false).forGetter(PartDef::climbOnly),
+            Codec.STRING.optionalFieldOf("hide_bone", "").forGetter(PartDef::hideBone)
     ).apply(i, PartDef::new)).validate(p -> p.size().size() != 2 ? DataResult.error(() -> "part " + p.id() + ": size needs [width, height]")
             : p.offset().size() != 3 ? DataResult.error(() -> "part " + p.id() + ": offset needs [x, y, z]")
             : DataResult.success(p));
@@ -40,6 +43,13 @@ public record PartDef(String id, List<Double> size, List<Double> offset, double 
     public PartDef(String id, List<Double> size, List<Double> offset, double multiplier, double hp, double brokenMultiplier,
                    List<String> exposedIn, double closedMultiplier, String onBreakCommand, String onBreakMessage, double breakSlow) {
         this(id, size, offset, multiplier, hp, brokenMultiplier, exposedIn, closedMultiplier, onBreakCommand, onBreakMessage, breakSlow, "", false);
+    }
+
+    /** The 0.4 constructor (no hidden bone). */
+    public PartDef(String id, List<Double> size, List<Double> offset, double multiplier, double hp, double brokenMultiplier,
+                   List<String> exposedIn, double closedMultiplier, String onBreakCommand, String onBreakMessage, double breakSlow,
+                   String bone, boolean climbOnly) {
+        this(id, size, offset, multiplier, hp, brokenMultiplier, exposedIn, closedMultiplier, onBreakCommand, onBreakMessage, breakSlow, bone, climbOnly, "");
     }
 
     public float width() { return size.get(0).floatValue(); }

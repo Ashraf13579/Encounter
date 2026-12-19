@@ -60,5 +60,23 @@ public class GeoBossRenderer extends GeoEntityRenderer<BossEntity> {
         @Override public ResourceLocation getModelResource(BossEntity b) { return of(b, "geo", ".geo.json"); }
         @Override public ResourceLocation getTextureResource(BossEntity b) { return of(b, "textures", ".png"); }
         @Override public ResourceLocation getAnimationResource(BossEntity b) { return of(b, "animations", ".animation.json"); }
+
+        /** Bones ever hidden per model: the baked model is shared by every boss using it, so each render sets them all again. */
+        private final java.util.Map<ResourceLocation, java.util.Set<String>> hideable = new java.util.HashMap<>();
+
+        /** D77: bones of broken parts ({@code hide_bone}) are hidden for this boss and shown for another boss with the same model. */
+        @Override
+        public void setCustomAnimations(BossEntity b, long instanceId, software.bernie.geckolib.animation.AnimationState<BossEntity> state) {
+            super.setCustomAnimations(b, instanceId, state);
+            String hidden = b.hiddenBones();
+            var known = hideable.computeIfAbsent(getModelResource(b), k -> new java.util.HashSet<>());
+            if (!hidden.isEmpty()) known.addAll(java.util.Arrays.asList(hidden.split(",")));
+            if (known.isEmpty()) return;
+            java.util.List<String> now = hidden.isEmpty() ? java.util.List.of() : java.util.Arrays.asList(hidden.split(","));
+            for (String name : known) {
+                var bone = getAnimationProcessor().getBone(name);   // null when this model has no such bone
+                if (bone != null) bone.setHidden(now.contains(name));
+            }
+        }
     }
 }

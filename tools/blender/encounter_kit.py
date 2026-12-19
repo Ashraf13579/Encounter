@@ -40,10 +40,11 @@ class Style:
     """A material: 5 colours (outline, shadow, base, light, highlight) and a painter kind (metal, cloth, trim, dark, glow).
     glow > 0 puts the style's lit pixels (or, for kind glow, all of them) into the glowmask."""
 
-    def __init__(self, pal, kind, glow=0.0, painter=None):
+    def __init__(self, pal, kind, glow=0.0, painter=None, steps=1):
         self.pal = np.array([rgb(p) for p in pal])
         self.kind, self.glow = kind, glow
         self.painter = painter               # optional painter(w, h, face, rng) -> palette indices: a model's own material
+        self.steps = steps                   # 2: half steps between palette colours (blended), for finer shading on HD textures
 
 
 # ================================================================ painter: one tile per face (ported from Fantasia, fewer kinds)
@@ -87,8 +88,17 @@ def paint_index(w, h, style, face, rng, tone=0.0):
 
 def finish(idx, style, overlays, styles):
     """Colour and glow arrays for one tile. overlays: list of (i, j, style name, palette index)."""
-    q = np.clip(np.rint(idx), 0, 4).astype(int)
-    col = style.pal[q].copy()
+    st = max(1, int(getattr(style, "steps", 1)))
+    if st == 1:
+        q = np.clip(np.rint(idx), 0, 4).astype(int)
+        col = style.pal[q].copy()
+    else:                                   # quantised to 1/steps of a palette step, colours blended between neighbours
+        qf = np.clip(np.rint(idx * st) / st, 0, 4)
+        lo = np.floor(qf).astype(int)
+        hi = np.minimum(lo + 1, 4)
+        f = (qf - lo)[..., None]
+        col = style.pal[lo] * (1 - f) + style.pal[hi] * f
+        q = np.clip(np.rint(idx), 0, 4).astype(int)
     glow = np.zeros(q.shape, bool)
     if style.kind == "glow":
         glow[:] = style.glow > 0
@@ -141,9 +151,13 @@ def mirror_name(name):
 
 
 class Model:
-    def __init__(self, name, styles, seed=7):
+    def __init__(self, name, styles, seed=7, tex_scale=1):
         self.name, self.styles, self.seed = name, styles, seed
         self.bones, self.order = {}, []
+        # tex_scale 2: the PNG has 2 x 2 texels per box-UV unit (the geo keeps 1-unit UVs; GeckoLib and Blockbench scale by the
+        # image size), so in-game texel density doubles. Overlays are drawn at unit resolution and enlarged, unless the overlay
+        # function has an attribute hd = True (then it gets the full-resolution w, h).
+        self.tex_scale = int(tex_scale)
 
     def bone(self, name, parent, pivot, rotation=(0, 0, 0)):
         b = Bone(self, name, self.bones[parent] if parent else None, pivot, rotation)
@@ -181,14 +195,16 @@ class Model:
         tex_h = 16
         while tex_h < used_h:
             tex_h *= 2
-        col = np.zeros((tex_h, tex_w, 4), np.float32)
-        glow = np.zeros((tex_h, tex_w, 4), np.float32)
+        S = self.tex_scale
+        col = np.zeros((tex_h * S, tex_w * S, 4), np.float32)
+        glow = np.zeros((tex_h * S, tex_w * S, 4), np.float32)
         seed = self.seed
         for c, (u, v) in zip(cubes, pos):
             c.uv = (u, v)
             for face, (fx, fy, fw, fh) in box_faces(u, v, c.size).items():
                 if fw <= 0 or fh <= 0:
                     continue
+                fx, fy, fw, fh = fx * S, fy * S, fw * S, fh * S
                 seed += 1
                 sname = c.face_style.get(face, c.style)
                 st = self.styles[sname]
@@ -196,7 +212,11 @@ class Model:
                 overlays = []
                 for key in (face, "side" if face in SIDE else "", "*"):
                     for fn in c.paint.get(key, []):
-                        overlays += fn(fw, fh)
+                        if S == 1 or getattr(fn, "hd", False):
+                            overlays += fn(fw, fh)
+                        else:
+                            overlays += [(i * S + a, j * S + b, sn, k) for i, j, sn, k in fn(fw // S, fh // S)
+                                         for a in range(S) for b in range(S)]
                 rgbf, g = finish(idx, st, overlays, self.styles)
                 col[fy:fy + fh, fx:fx + fw, :3] = rgbf
                 col[fy:fy + fh, fx:fx + fw, 3] = 1.0
