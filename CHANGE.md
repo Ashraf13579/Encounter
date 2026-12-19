@@ -46,7 +46,7 @@ Format of an entry:
   herald 21/21, king 29/29, behemoth 17/17.
 - **PvP (0.9, C250 on, D150 to D162, branch `v0.9-pvp`):** matches (duel, team, boss_assisted) in arenas or a field dome,
   elimination instead of death, snapshot and restore, `/pvp` challenge and queue, fight HUD, moments (last stand, overtime, first
-  blood), Light and Shadow for wins. 208 JUnit, 107 GameTests, two-player rig 41/41 (a real duel and a team match, C252).
+  blood), Light and Shadow for wins. 208 JUnit, 108 GameTests, two-player rig 41/41 (a real duel and a team match, C252); safety rules D163 (C254).
   mod_version still 0.8.0 (C253). Guide `docs/PVP_JSON.md`.
 - **Next up:** see "Open work" at the bottom.
 
@@ -712,6 +712,24 @@ Format of an entry:
 - **Decision:** `mod_version` stays 0.8.0 until 0.9 is finished and landed by the coordinator (0.9 is a core, not a release).
 - **Verified:** both schemas parse as JSON. Full run after all of the above: see the commit message (JUnit count and GameTests).
 - **Open:** Open work 14.
+
+### C254 (2026-12-19) The coordinator's safety rules: no blocks, crash safety, logout is elimination (D163)
+- **Files:**
+  - `pvp/Matches.java`:
+    - `resetAtStartup()` on `ServerAboutToStartEvent`;
+    - `onLogin` is public and returns whether it restored;
+    - `forgetForTest`.
+  - `pvp/PvpCommands.java`: `clearForTest` is now `clear()`, also used at startup.
+  - `gametest/PvpGameTests.java`: a new test.
+  - `docs/VERSION_0.9.md`: D163.
+- **What:**
+  - Match state, challenges and the queue are cleared when a server starts, so a crash leaves nothing behind.
+  - Rules 1 (no blocks) and 3 (a logout is an elimination, restored at login) were already true; D163 writes them down.
+  - The new GameTest `logoutsAndCrashesRestoreAtLoginExactlyOnce` checks all three.
+- **Why:** the coordinator's review of the design.
+- **Verified:** GameTests 108/108, twice.
+- **Open:** a real crash with real clients is not tested; the GameTest simulates it by dropping the match and saving and loading the
+  player.
 
 ## 2026-12-19 (0.8, the quest core, C200 to C249; decisions D110 to D129 in `docs/VERSION_0.8.md`; branch `v0.8-quests`)
 

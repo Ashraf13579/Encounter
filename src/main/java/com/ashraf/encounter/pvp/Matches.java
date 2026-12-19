@@ -66,6 +66,20 @@ public final class Matches {
             if (e.getPlayer() instanceof ServerPlayer p && of(p.getUUID()) != null) e.setCanceled(true);
         });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> stopAll());
+        // C254: a crash skips ServerStoppingEvent. No match state may carry over into the next server, in this JVM or after a
+        // restart; the players' snapshots are on the players (saved with them) and restore at their next login.
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerAboutToStartEvent e) -> resetAtStartup());
+    }
+
+    /** Test hook (C254): drops one match as a crash would, with no stop and no restore. */
+    public static void forgetForTest(Match m) {
+        RUNNING.remove(m);
+    }
+
+    /** Forgets every match without touching players (they are restored from their own snapshots when they log in), C254. */
+    public static void resetAtStartup() {
+        RUNNING.clear();
+        PvpCommands.clear();
     }
 
     // ---- lookups ----
@@ -202,12 +216,18 @@ public final class Matches {
         return true;
     }
 
-    private static void onLogin(ServerPlayer p) {
-        if (!Snapshot.has(p)) return;
+    /**
+     * At login: a player with a snapshot gets it back and the snapshot is cleared, so it is restored exactly once (C254). They came
+     * back after the match, after a crash (no match runs any more), or mid-match after a logout (out of it already). Public for the
+     * GameTest. True when something was restored.
+     */
+    public static boolean onLogin(ServerPlayer p) {
+        if (!Snapshot.has(p)) return false;
         Match m = of(p.getUUID());
         if (m != null && !m.ended()) m.forfeit(p.getUUID());
         Snapshot.restore(p);   // came back after the match, after a crash, or mid-match after a logout (D154)
         PvpNet.sendHudOff(p);
+        return true;
     }
 
     // ---- damage (D153, D156) ----

@@ -324,8 +324,8 @@ public final class PvpCommands {
         return 0;
     }
 
-    /** Test hooks. */
-    static void clearForTest() {
+    /** Forgets challenges, declines and the queue: at server start and stop (C254), and in tests. */
+    static void clear() {
         CHALLENGES.clear();
         DECLINED.clear();
         QUEUE.clear();

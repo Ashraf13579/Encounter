@@ -5,6 +5,7 @@ import com.ashraf.encounter.boss.BossEntity;
 import com.ashraf.encounter.faction.Factions;
 import com.ashraf.encounter.party.Parties;
 import com.ashraf.encounter.pvp.ArenaDef;
+import com.ashraf.encounter.pvp.Bounds;
 import com.ashraf.encounter.pvp.Match;
 import com.ashraf.encounter.pvp.MatchState;
 import com.ashraf.encounter.pvp.Matches;
@@ -21,6 +22,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -110,6 +112,72 @@ public final class PvpGameTests {
         h.assertTrue(back.title().length() == 48 && back.seconds() == 36_000 && back.phase() == 3 && back.standingA() == 1000
                 && back.lives() == 99 && back.result() == 1, "the HUD is clamped: " + back);
         h.succeed();
+    }
+
+    /** A fingerprint of every block state in the box: the field dome must change nothing in the world (C254). */
+    private static int blocks(net.minecraft.server.level.ServerLevel level, Bounds b) {
+        int hash = 1;
+        for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed((int) Math.floor(b.minX()) - 1, (int) Math.floor(b.minY()),
+                (int) Math.floor(b.minZ()) - 1, (int) Math.ceil(b.maxX()) + 1, (int) Math.ceil(Math.min(b.maxY(), b.minY() + 12)), (int) Math.ceil(b.maxZ()) + 1))
+            hash = 31 * hash + level.getBlockState(q).hashCode();
+        return hash;
+    }
+
+    /**
+     * C254, the coordinator's three rules: (1) the field dome places no blocks; (3) a logout mid-match is an elimination, and the player
+     * gets their things back at the next login; (2) after a crash (the match gone, nothing stopped or restored, the player saved and
+     * loaded from disk) the snapshot comes back at login exactly once.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void logoutsAndCrashesRestoreAtLoginExactlyOnce(GameTestHelper h) {
+        ResourceLocation id = mode("{\"name\":\"Test Crash Duel\",\"type\":\"duel\",\"countdown\":0,\"field_radius\":4,"
+                + "\"kit\":[{\"id\":\"minecraft:stone_sword\"}]}");
+        FakePlayer a = player(h, "PvpLogA", 1.5, 1.5), b = player(h, "PvpLogB", 5.5, 1.5);
+        FakePlayer c = player(h, "PvpCrashC", 1.5, 3.5), d = player(h, "PvpCrashD", 5.5, 3.5);
+        try {
+            for (FakePlayer p : List.of(a, b, c, d)) {
+                p.getInventory().clearContent();
+                p.getInventory().add(new ItemStack(Items.EMERALD, 3));
+            }
+            var server = h.getLevel().getServer();
+            Match m = Matches.start(server, id, null, List.of(List.of(a), List.of(b)), new String[] {"PvpLogA", "PvpLogB"});
+            int before = blocks(h.getLevel(), m.bounds());
+            // (3) b logs out mid-match: out of the match at once; nobody online to restore, so the snapshot stays on b
+            Parties.removeTestPlayer(b);
+            h.assertTrue(Matches.leave(b.getUUID()), "a logout leaves the match");
+            h.assertTrue(m.state().winner() == 0, "a logout is an elimination: a wins");
+            // (2) a second match "crashes": it is dropped with no stop and no restore
+            Match n = Matches.start(server, id, null, List.of(List.of(c), List.of(d)), new String[] {"PvpCrashC", "PvpCrashD"});
+            Matches.forgetForTest(n);
+            h.assertTrue(Matches.of(c.getUUID()) == null && c.getInventory().countItem(Items.STONE_SWORD) == 1, "crashed: no match, c still holds the kit");
+            // the crash: c's data as it was saved to disk, then loaded into a fresh player object
+            CompoundTag saved = c.saveWithoutId(new CompoundTag());
+            c.removeData(Pvp.SNAPSHOT);
+            c.load(saved);
+            h.assertTrue(Snapshot.has(c), "the snapshot survives a save and load");
+            h.runAfterDelay(20, () -> {
+                h.assertTrue(blocks(h.getLevel(), m.bounds()) == before, "(1) the field dome changed no block");
+                h.assertTrue(Matches.of(a.getUUID()) == null || m.ended(), "the first match ends");
+                h.assertTrue(Snapshot.has(b) && b.getInventory().countItem(Items.EMERALD) == 0, "b is offline: not restored yet");
+                Parties.addTestPlayer(b);
+                h.assertTrue(Matches.onLogin(b), "b logs in: restored");
+                h.assertTrue(!Snapshot.has(b) && b.getInventory().countItem(Items.EMERALD) == 3 && b.getInventory().countItem(Items.STONE_SWORD) == 0
+                        && b.gameMode.getGameModeForPlayer() == GameType.SURVIVAL, "b has its own things and game mode back");
+                h.assertTrue(Matches.onLogin(c), "c logs in after the crash: restored");
+                h.assertTrue(!Snapshot.has(c) && c.getInventory().countItem(Items.EMERALD) == 3 && c.getInventory().countItem(Items.STONE_SWORD) == 0
+                        && c.gameMode.getGameModeForPlayer() == GameType.SURVIVAL, "c has its own things and game mode back");
+                c.getInventory().add(new ItemStack(Items.GOLD_INGOT));
+                h.assertTrue(!Matches.onLogin(c) && c.getInventory().countItem(Items.GOLD_INGOT) == 1, "a second login restores nothing (exactly once)");
+                h.assertTrue(Matches.onLogin(d), "d too");
+                h.succeedWhen(() -> {
+                    h.assertTrue(!Snapshot.has(a) && a.getInventory().countItem(Items.EMERALD) == 3, "a, online, is restored by the match's end");
+                    cleanup(id, a, b, c, d);
+                });
+            });
+        } catch (RuntimeException ex) {
+            cleanup(id, a, b, c, d);
+            throw ex;
+        }
     }
 
     @GameTest(template = ARENA, timeoutTicks = 200)

@@ -171,3 +171,21 @@ dome works anywhere and `docs/PVP_JSON.md` has a worked arena file.
 Per mode: team size 1 to 16, time limit 30 to 3600 s, lives 1 to 99 (0 = unlimited, only with `win: score`), countdown 0 to 30 s,
 kit up to 41 stacks, up to 8 effects per moment and 8 rewards. Per arena: up to 32 spawn points; a dome radius of 4 to 128; a box
 up to 256 blocks on a side. At most 16 matches at once on a server (config).
+
+## D163. Three safety rules (the coordinator's review)
+1. **A match never changes a block.** The field dome and arena edges are a virtual boundary only: players in the match are put
+   back inside, others are pushed out, and the edge is drawn in particles (red in overtime). Nothing is placed, so on a survival
+   server a match cannot grief builds or leave a dome behind after a crash. Breaking blocks is also refused for match players.
+2. **Crash safety.** The snapshot is stored on the player and saved with them. When a player with a snapshot logs in, it is
+   restored and cleared, so it happens once: a second login restores nothing. Match state lives only in memory and is cleared
+   when a server starts (`ServerAboutToStartEvent`), along with challenges and the queue, so no match survives a restart or a
+   crash. If the server crashes between a restore and the next save of that player, the next login restores the same snapshot
+   again. That gives the same result, not a copy, because restoring replaces the inventory instead of adding to it.
+3. **A logout is an elimination.** A player who logs out mid-match is out of it for good, and the match goes on without them. They
+   get their snapshot back when they next log in, whether the match has ended or not.
+
+GameTest `logoutsAndCrashesRestoreAtLoginExactlyOnce` checks all three:
+- no block in the dome's box changed;
+- a logout gives the other side the win, and the player is restored at login;
+- for a crash, the match is dropped with no stop or restore and the player is saved and loaded, then restored at the first login
+  and not again at the second.
