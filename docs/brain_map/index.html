@@ -92,7 +92,7 @@ ol.qs li{background:var(--surface);border:1px solid var(--line);padding:12px 14p
 <body>
 <div class="wrap">
   <header>
-    <div class="eyebrow">NeoForge 1.21.1 · Java 21 · 0.1 to 0.8 built</div>
+    <div class="eyebrow">NeoForge 1.21.1 · Java 21 · 0.1 to 0.9 built</div>
     <h1>Encounter Mod <span>brain map</span></h1>
     <p class="lede">Working title. A shared encounter layer for map makers: data-driven boss fights, party PvE, new PvP, quests and lore, with GUI editors. WMD and Fantasia plug in through optional bridges.</p>
   </header>
@@ -124,7 +124,7 @@ ol.qs li{background:var(--surface);border:1px solid var(--line);padding:12px 14p
     <ol class="qs" id="qs"></ol>
   </section>
 
-  <div class="note"><strong>Sources.</strong> Updated 19 Dec 2026 (after 0.8) from CHANGE.md and docs/VERSION_0.2.md to 0.8.md. Fantasia is independent of Encounter. Fantasia D122 (drop duels, add found spell books) is proposed, not approved.</div>
+  <div class="note"><strong>Sources.</strong> Updated 19 Dec 2026 (after 0.9) from CHANGE.md and docs/VERSION_0.2.md to 0.8.md. Fantasia is independent of Encounter. Fantasia D122 (drop duels, add found spell books) is proposed, not approved.</div>
 </div>
 
 <script>
@@ -147,7 +147,8 @@ const VERSIONS = [
   {v:'0.6', n:'Ironhide Behemoth', d:'Done: quadruped flagship with a climbable tower, quadruped template; Ash Warg (40 min) and Gravewarden (33 min) prove the templates'},
   {v:'0.7', n:'Vaelith, the Storm Wyrm', d:'Done: winged flagship, flight as moves (take-off, landing, dive, crash), sky abilities, winged template, showcase video'},
   {v:'0.8', n:'Quests',          d:'Done: quest JSON, 7 objective types, party quests, quest board, log (J), HUD tracker, NPC quest givers, dialogue JSON, the Hollow Herald'},
-  {v:'0.9', n:'PvP + editors',   d:'Arenas, team modes, alignment PvP; boss, quest and dialogue editor GUIs'},
+  {v:'0.9', n:'PvP',             d:'Done: arenas and modes as JSON, field dome, duel, team, boss-assisted, no real deaths, items restored (also after a crash), last stand, overtime, first blood, fight HUD'},
+  {v:'0.10', n:'Editors',        d:'Boss, quest and dialogue editor GUIs, animation timeline'},
   {v:'1.0', n:'Release',         d:'Polish, balance, more bosses on the three rigs'},
   {v:'later', n:'Not scheduled', d:'Ideas with no version yet'}
 ];
@@ -186,20 +187,21 @@ const IDEAS = [
  ['p8','party','0.3','done','Party XP and levels','From time together, kills with a member near, boss kills; levels 1-10.'],
  ['p9','party','0.3','done','Party perks','Auras, party XP bonus, experience bonus, extra boss loot, extra slot (JSON).'],
  ['a1','pvp','0.2','done','Alignment factions','Point rules (kill, tag, boss, player by standing), tiers, kept through death.'],
- ['v1','pvp','0.9','decided','Arena dome and rules','Dome, countdown, time limit, rules as JSON.'],
- ['v2','pvp','0.9','idea','Team modes','Scoreboard teams.'],
- ['v3','pvp','0.9','idea','Boss-assisted PvP','A neutral boss teams fight over.'],
+ ['v1','pvp','0.9','done','Arena dome and rules','Box or dome arenas, a field dome anywhere, countdown, time limit, lives, kits; never places blocks.'],
+ ['v2','pvp','0.9','done','Team modes','Parties are the teams; last team standing or score; spectate and respawn.'],
+ ['v3','pvp','0.9','done','Boss-assisted PvP','A neutral boss in the arena; the team with the kill gets a boon.'],
+ ['v4','pvp','0.9','done','Fight moments','Last stand, overtime with a closing dome, first blood.'],
  ['q1','quest','0.8','done','Quest JSON and objectives','Kill, boss, collect, deliver, reach, flag; stages; prerequisites; rewards.'],
  ['q2','quest','0.8','done','Party quests','Progress stored on the party; party XP; optional party_range against AFK credit.'],
  ['q4','quest','0.8','done','Quest board block','Boards show their own quest lists; accept and turn in.'],
  ['q7','quest','0.8','done','Quest log and HUD tracker','J opens the log; up to 3 tracked quests on screen.'],
  ['q5','quest','0.8','done','NPC givers and dialogue trees','Player, villager or ghost NPCs; dialogue JSON with conditions and actions; server-checked choices; the Hollow Herald.'],
  ['q6','quest','later','idea','Lore codex','Unlocks as flags are set.'],
- ['t1','tools','0.9','decided','Boss editor GUI','Phase timeline, drag abilities in.'],
- ['t3','tools','0.9','decided','Quest graph editor','Node view of quests and dialogue.'],
+ ['t1','tools','0.10','decided','Boss editor GUI','Phase timeline, drag abilities in.'],
+ ['t3','tools','0.10','decided','Quest graph editor','Node view of quests and dialogue.'],
  ['t5','tools','0.1','done','AI authoring','JSON schema, prompt guide, blind-tested.'],
  ['t6','tools','0.1','done','Model hot reload','encounter_models folder, /encounter_models reload, about 1 s.'],
- ['t7','tools','0.9','decided','Animation timeline and keyframes','Writes into encounter_models; reload proven.'],
+ ['t7','tools','0.10','decided','Animation timeline and keyframes','Writes into encounter_models; reload proven.'],
  ['i1','integ','later','idea','WMD bridge','Optional, maybe.'],
  ['i5','integ','0.9','idea','Other mods\' mobs as models','Client-side proxy entity, allow list.'],
  ['f1','fx','0.1','done','Telegraph visuals','Rings, lines, sparks, all photographed in game.'],
