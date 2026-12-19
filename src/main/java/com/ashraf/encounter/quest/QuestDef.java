@@ -9,10 +9,11 @@ import java.util.List;
 /**
  * A quest (0.8, D110 to D116): {@code data/<ns>/encounter/quest/<path>.json}. Stages in order, each with objectives done in any order
  * (D111); prerequisites (D113); rewards (D115); {@code party} for a party quest (D114); {@code repeatable} false or a cooldown in
- * seconds (D116); {@code boards}: the quest boards that list it (D120). Pure data and checks, no Minecraft classes.
+ * seconds (D116); {@code boards}: the quest boards that list it (D120); {@code party_range}: for a party quest, the blocks within which
+ * members share rewards (0 = the server's {@code quests.partyRange}, itself 0 = no limit; D127). Pure data, no Minecraft classes.
  */
 public record QuestDef(String title, String description, String icon, List<Stage> stages, Requires requires, Rewards rewards,
-                       boolean party, int cooldown, List<String> boards) {
+                       boolean party, int cooldown, List<String> boards, int partyRange) {
 
     /** D128 limits. */
     public static final int MAX_STAGES = 8, MAX_OBJECTIVES = 8, MAX_COUNT = 10_000, MAX_TEXT = 512, MAX_TITLE = 64;
@@ -22,6 +23,9 @@ public record QuestDef(String title, String description, String icon, List<Stage
     public static final List<String> TYPES = List.of("kill", "boss", "collect", "deliver", "reach", "flag");
 
     public boolean repeatable() { return cooldown >= 0; }
+
+    /** The range that applies: this quest's own, else the server's ({@code serverRange}); 0 = no limit (D127). */
+    public int rangeWith(int serverRange) { return partyRange > 0 ? partyRange : Math.max(0, serverRange); }
 
     /**
      * One thing to do (D112). {@code type} is one of {@link #TYPES}; the fields it uses:
@@ -161,7 +165,8 @@ public record QuestDef(String title, String description, String icon, List<Stage
             Rewards.CODEC.optionalFieldOf("rewards", Rewards.NONE).forGetter(QuestDef::rewards),
             Codec.BOOL.optionalFieldOf("party", false).forGetter(QuestDef::party),
             REPEATABLE.optionalFieldOf("repeatable", NOT_REPEATABLE).forGetter(QuestDef::cooldown),
-            Codec.STRING.listOf().optionalFieldOf("boards", List.of(DEFAULT_BOARD)).forGetter(QuestDef::boards)
+            Codec.STRING.listOf().optionalFieldOf("boards", List.of(DEFAULT_BOARD)).forGetter(QuestDef::boards),
+            Codec.intRange(0, 100_000).optionalFieldOf("party_range", 0).forGetter(QuestDef::partyRange)
     ).apply(i, QuestDef::new)).validate(QuestDef::check);
 
     private static DataResult<QuestDef> check(QuestDef q) {

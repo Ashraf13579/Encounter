@@ -273,6 +273,34 @@ public final class QuestGameTests {
     }
 
     @GameTest(template = ARENA)
+    public static void aPartyRangeKeepsAwayMembersFromTheRewards(GameTestHelper h) {
+        ResourceLocation id = put("ranged", "{ \"title\": \"Ranged\", \"party\": true, \"party_range\": 16, \"stages\": [ { \"objectives\": ["
+                + " { \"type\": \"collect\", \"item\": \"minecraft:flint\", \"count\": 2 }, { \"type\": \"kill\", \"entity\": \"minecraft:zombie\" } ] } ],"
+                + " \"rewards\": { \"items\": [ { \"item\": \"minecraft:diamond\" } ] } }");
+        FakePlayer a = player(h, "RangeA", 2.5, 2.5), b = player(h, "RangeB", 6.5, 6.5), c = player(h, "RangeC", 4.5, 4.5);
+        UUID pid = party(h, a, b, c);
+        try {
+            Quests.accept(a, id, true);
+            b.moveTo(b.getX() + 100, b.getY(), b.getZ());   // the AFK member, far off
+            a.getInventory().add(new ItemStack(Items.FLINT, 1));
+            b.getInventory().add(new ItemStack(Items.FLINT, 1));
+            QuestTriggers.recheck(a);
+            h.assertTrue(partyBook(h, pid).active().get(id.toString()).count(0) == 1, "only flint within 16 blocks of a counts, got "
+                    + partyBook(h, pid).active().get(id.toString()).counts());
+            c.getInventory().add(new ItemStack(Items.FLINT, 1));
+            QuestTriggers.recheck(a);
+            kill(h, EntityType.ZOMBIE, a);
+            h.assertTrue(partyBook(h, pid).everDone(id.toString()), "a's and c's flint, a's kill: done");
+            h.assertTrue(a.getInventory().countItem(Items.DIAMOND) == 1 && c.getInventory().countItem(Items.DIAMOND) == 1, "a and c, near, are paid");
+            h.assertTrue(b.getInventory().countItem(Items.DIAMOND) == 0, "b, 100 blocks off, is not");
+            h.assertTrue(PartyQuestData.get(h.getLevel().getServer()).takeOwed(b.getUUID()).isEmpty(), "and is not owed it");
+            h.succeed();
+        } finally {
+            cleanup(h, pid, List.of(id), a, b, c);
+        }
+    }
+
+    @GameTest(template = ARENA)
     public static void leavingThePartyLeavesItsQuests(GameTestHelper h) {
         ResourceLocation id = put("leave", "{ \"title\": \"Leave\", \"party\": true, \"stages\": [ { \"objectives\": [ { \"type\": \"kill\", \"entity\": \"minecraft:zombie\", \"count\": 5 } ] } ] }");
         FakePlayer a = player(h, "LeaveA", 2.5, 2.5), b = player(h, "LeaveB", 6.5, 6.5);

@@ -37,7 +37,8 @@ Format of an entry:
   templates. The quadruped template is proved by a second beast, `encounter:ash_warg`: a wolf mini-boss built in about 40
   minutes, with reel, tests and sounds list. Tests 153 JUnit, 73 GameTests.
 - **Quests (0.8, C200 on, D110 to D129, branch `v0.8-quests`):** quest files (`docs/QUEST_JSON.md`), personal and party quests, six objective
-  types, quest board block, quest log (key J), the Hollow King chain. Tests 179 JUnit, 96 GameTests (C201, C202).
+  types, quest board block, quest log (key J), the Hollow King chain, optional `party_range`. Tests 180 JUnit, 97 GameTests;
+  real-client lab `quests` 22/22 (C201 to C203).
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -670,6 +671,39 @@ Format of an entry:
   - Fake players and vanilla clients get chat lines instead of the screen.
 - **Verified:** GameTests (board reach, board list, board id saved; payload limits).
 - **Not verified:** the screen in the real client (C203).
+
+### C203 (2026-12-19) `party_range`, the quests lab in the real client, a music guard for fake players
+- **Files:**
+  - `quest/QuestDef` (`party_range`, `rangeWith`), `quest/Quests` (`inRange`, rewards by range, `progressPerQuest`),
+    `quest/QuestTriggers` (collect within range), `core/EncounterConfig` (SERVER `quests.partyRange`);
+  - `docs/VERSION_0.8.md` (D127 amended), `docs/QUEST_JSON.md`, `docs/quest.schema.json`;
+  - new `client/DevQuestLab` (scene `quests`, also in `all`), new `client/DevMpQuest` (two-player step), `client/DevShots`
+    (one line), `client/DevMpPair` (guest trigger and one line), `tools/mp_pair.py` (EXPECTED 24 to 29);
+  - `client/QuestScreen` (lab hooks), `client/ClientQuests` (an open clears the old notice);
+  - `music/MusicNet` (skips fake players); `CHANGELOG.md` (0.8 notes).
+- **What:**
+  - (1) `party_range`, the coordinator's review of D127. With no range there is no distance rule; that is the default, for maps. A
+    range comes from the quest's `party_range` or from the server config `quests.partyRange`. With one set, only members in the
+    same dimension and within range of the member who finishes are rewarded; members away or offline get nothing and are not
+    owed it. Carried items also count only within range. This stops AFK farming on servers.
+  - (2) The real-client lab. A real player in a party runs the whole chain from the shipped files:
+    - J opens and closes the log;
+    - using the board opens it, through the client's own block-use path;
+    - Accept is clicked on the screen;
+    - the real King, calm, is placed 20 blocks off, and the court moves to stage 2;
+    - 4 real wither skeletons are killed by the player's attack;
+    - the audience is accepted at the board, and the King is killed by the player;
+    - his own per-player loot gives a Crown Shard;
+    - the shard is accepted and turned in, and the golden apple arrives;
+    - the log shows a party quest, at GUI scale 3 and 2, and Abandon is clicked as leader;
+    - the layout is checked at each step.
+  - (3) `MusicNet.send` threw for fake players, which have no channel. A GameTest that posts a King defeat with fake participants
+    failed whenever MusicGameTests was not holding `FightMusic.out` at that moment. It now skips them, as `QuestNet` does.
+- **Verified:**
+  - JUnit 180 and GameTests 97/97 pass (new: `aPartyRangeKeepsAwayMembersFromTheRewards`).
+  - Real client, scene `quests`: 22/22 PASS on the first run. Shots `encounter_quest_*.png`: the board with Turn in, and the log
+    with a party quest at stage 1 of 2.
+- **Open:** the two-player step (`DevMpQuest`) has not run yet.
 
 ## 2026-12-19 (0.7, Vaelith the Storm Wyrm: the flyer flagship, C150 to C199; decisions D90 to D99 in `docs/VERSION_0.7.md`)
 

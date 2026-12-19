@@ -19,7 +19,8 @@ public final class MusicNet {
     }
 
     static void send(ServerPlayer p, MusicCue c) {
-        if (p.connection == null || !p.connection.hasChannel(MusicPayload.TYPE)) return;
+        // a fake player (GameTests, other mods' machines) has no channel: hasChannel would throw (C203)
+        if (p instanceof net.neoforged.neoforge.common.util.FakePlayer || p.connection == null || !p.connection.hasChannel(MusicPayload.TYPE)) return;
         PacketDistributor.sendToPlayer(p, MusicPayload.of(c));
     }
 }

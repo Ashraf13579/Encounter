@@ -64,3 +64,16 @@
 - A boss takes the player it sees in its arena as its target at once: walking into the hall starts the fight that moment.
 - `/encounter errors` now also lists boss music files with problems.
 - A boss's climbing grips can be grabbed from 2.5 blocks by default (was 2), as on every boss so far.
+
+## 0.8 (quests; in progress on branch v0.8-quests)
+- Quests, written as datapack files (`docs/QUEST_JSON.md`). A quest has stages in order; each stage has objectives you can do in
+  any order. Objectives: slay mobs (by type or tag), defeat a boss, carry items, bring items to a board, reach a place or find a
+  boss, or a flag set by a map's command block.
+- Party quests: any member takes one for the whole party, everyone's kills count, and everyone is paid, even members who were
+  offline at the time (they are paid when they log in).
+- Requirements: earlier quests, faction standing, party level, flags. Rewards: items, experience, party XP, faction points, a loot
+  roll, commands. Quests can repeat, with a cooldown.
+- The Quest Board: craft it from planks, sticks and a book and quill; right-click it to see its quests, accept them and turn items
+  in. Map makers can give boards their own lists (`/encounter quest board <pos> <id>`).
+- The quest log on **J** (or `/encounter quest log`): your quests and your party's, with each objective ticked off as you go.
+- A first chain for the Hollow King: The Hollow Court, An Audience with the King, The Shattered Crown.

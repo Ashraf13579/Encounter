@@ -190,6 +190,12 @@ public final class Quests {
 
     /** {@code onlyQuest}: change only this quest (a turn-in), or null for every quest in the book. */
     static void progressBook(ServerPlayer actor, boolean party, BiFunction<QuestDef.Objective, Integer, Integer> f, String onlyQuest) {
+        progressPerQuest(actor, party, def -> f, onlyQuest);
+    }
+
+    /** The general form: {@code perQuest} gives the update for each quest, for rules that depend on the quest (its party range). */
+    static void progressPerQuest(ServerPlayer actor, boolean party, java.util.function.Function<QuestDef, BiFunction<QuestDef.Objective, Integer, Integer>> perQuest,
+                                 String onlyQuest) {
         MinecraftServer server = actor.getServer();
         PartyBook.Party pt = party ? party(actor) : null;
         if (party && pt == null) return;
@@ -201,7 +207,7 @@ public final class Quests {
             QuestDef def = id == null ? null : QuestRegistry.get(id).orElse(null);
             if (def == null || def.party() != party) continue;   // missing (D124), or the other kind of book
             if (onlyQuest != null && !onlyQuest.equals(e.getKey())) continue;
-            QuestProgress old = e.getValue(), now = old.update(def, f);
+            QuestProgress old = e.getValue(), now = old.update(def, perQuest.apply(def));
             if (now == old) continue;
             changed = true;
             announceCounts(server, actor, pt, id, def, old, now);
@@ -265,16 +271,27 @@ public final class Quests {
         PartyQuestData store = PartyQuestData.get(server);
         store.put(pt.id, store.book(pt.id).complete(id.toString(), now));
         QuestRewards.partyXp(server, pt.id, def);
+        int range = def.rangeWith(com.ashraf.encounter.core.EncounterConfig.questPartyRange());
         for (UUID m : pt.members()) {
             ServerPlayer sp = Parties.player(server, m);
             if (sp == null) {
-                store.owe(m, id.toString());   // paid at their next login
+                if (range == 0) store.owe(m, id.toString());   // paid at their next login; with a range, an absent member is out of it
+                continue;
+            }
+            if (!inRange(sp, actor, range)) {
+                sp.sendSystemMessage(Component.literal("Your party finished " + def.title() + ", but you were too far away to share in it.")
+                        .withStyle(ChatFormatting.GRAY));
                 continue;
             }
             sp.sendSystemMessage(Component.literal("Party quest complete: " + def.title()).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             QuestRewards.give(sp, def);
         }
         NeoForge.EVENT_BUS.post(new QuestEvent.Completed(id, actor, pt.id));
+    }
+
+    /** True when {@code range} is 0 (no limit) or {@code a} is in {@code b}'s dimension within {@code range} blocks (D127). */
+    static boolean inRange(ServerPlayer a, ServerPlayer b, int range) {
+        return range <= 0 || a == b || a.level() == b.level() && a.distanceToSqr(b) <= (double) range * range;
     }
 
     /** {@code /encounter quest complete}: finish it now wherever it is (starting it first if needed). */

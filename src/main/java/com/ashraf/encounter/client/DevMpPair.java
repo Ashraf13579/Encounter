@@ -107,6 +107,8 @@ final class DevMpPair {
             mc.execute(() -> DevMpKing.guestHop(mc));   // 0.5: the King's climb, one forward hop per message
         } else if (text.equals("[rig] hit crown")) {
             mc.execute(() -> DevMpKing.guestHitCrown(mc));
+        } else if (text.equals("[rig] questlog")) {
+            mc.execute(() -> DevMpQuest.guestLog(mc));   // 0.8: the party quest in Dev2's own quest log
         } else if (text.equals("[rig] let go")) {
             mc.execute(() -> {
                 at(clock + 1, () -> mc.options.keyShift.setDown(true));
@@ -340,6 +342,7 @@ final class DevMpPair {
         }));
         climbWhileTheOtherFights(mc, server, t + 290);
         int end = DevMpKing.fight(mc, server, t + 385);   // 0.5: the Hollow King, one on his crown, one on the ground
+        end = DevMpQuest.run(mc, server, end);   // 0.8: a party quest at a real board, in both players' logs, done by both
         at(end, () -> {
             Encounter.LOG.info("[MP] done, quitting");
             mc.stop();

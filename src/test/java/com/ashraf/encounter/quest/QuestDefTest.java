@@ -42,6 +42,15 @@ class QuestDefTest {
         assertEquals(QuestDef.Requires.NONE, q.requires());
     }
 
+    @Test void theQuestsPartyRangeWinsOverTheServers() {
+        String base = "{ \"title\": \"T\", \"party\": true, \"stages\": [ { \"objectives\": [ { \"type\": \"flag\", \"flag\": \"a:b\" } ] } ]";
+        QuestDef open = ok(base + " }"), near = ok(base + ", \"party_range\": 32 }");
+        assertEquals(0, open.rangeWith(0), "no limit by default");
+        assertEquals(64, open.rangeWith(64), "the server's range");
+        assertEquals(32, near.rangeWith(64), "the quest's own range wins");
+        assertTrue(error(base + ", \"party_range\": -1 }").length() > 0);
+    }
+
     @Test void repeatableIsFalseTrueOrSeconds() {
         String base = "{ \"title\": \"T\", \"stages\": [ { \"objectives\": [ { \"type\": \"flag\", \"flag\": \"a:b\" } ] } ], \"repeatable\": ";
         assertFalse(ok(base + "false }").repeatable());

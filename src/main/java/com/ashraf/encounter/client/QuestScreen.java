@@ -33,6 +33,30 @@ public final class QuestScreen extends Screen {
 
     public boolean isBoard() { return board; }
 
+    // ---- for the dev lab (DevQuestLab): the same paths a player's clicks take ----
+
+    /** The visible Accept, Turn in or Abandon button ({@code "accept"}, {@code "turn_in"}, {@code "abandon"}), else null. */
+    Button visibleButton(String which) {
+        Button b = switch (which) { case "accept" -> accept; case "turn_in" -> turnIn; default -> abandon; };
+        return b != null && b.visible ? b : null;
+    }
+
+    /** Clicks the list row of quest {@code id} through the mouse handler; false if it is not on screen. */
+    boolean clickRow(String id) {
+        List<QuestLines.Line> ls = lines();
+        for (int i = scroll; i < ls.size(); i++) {
+            if (!ls.get(i).id().equals(id)) continue;
+            double y = bodyTop + (i - scroll) * ROW + ROW / 2.0;
+            if (y >= bodyBottom) return false;
+            return mouseClicked(x0 + 6 + listW / 2.0, y, 0);
+        }
+        return false;
+    }
+
+    String selected() { return selected; }
+
+    int[] panel() { return new int[]{x0, y0, w, h}; }
+
     @Override public boolean isPauseScreen() { return false; }
 
     @Override

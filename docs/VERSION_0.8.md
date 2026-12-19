@@ -153,6 +153,11 @@ Kills and flags count for a party quest when the member is in the party at that 
 use the fight's participant list (damage dealers plus nearby party members, D9). Collect counts online members only.
 **Why:** the party chose to quest together; making members stand within a radius to share a kill punishes splitting up to do
 different objectives at once, which is how groups really play.
+**Amended (coordinator review):** no distance rule stays the default, for maps, but on servers it invites AFK farming. So there is
+an optional range: the quest's `party_range` (blocks), or else the SERVER config `quests.partyRange` (0 = no limit, the default).
+With a range, only members in the same dimension within that many blocks of the member who finishes are rewarded (members away or
+offline get nothing and are not owed it), and carried items count only within it. Kills and finds by any member still count: the
+range limits who shares the reward, which is what an AFK member is after.
 
 ## D128. Limits
 At most 64 active quests per player and per party, 8 stages per quest, 8 objectives per stage, counts up to 10 000. A quest file

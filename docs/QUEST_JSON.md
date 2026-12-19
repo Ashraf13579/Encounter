@@ -34,6 +34,10 @@ server log and in `/encounter errors`. A file that loads but names a quest or it
 - `repeatable`: `false` (default), `true` (again at once) or a number of seconds to wait after each completion.
 - `boards` (default `["encounter:default"]`): the quest boards that list it. A board shows `encounter:default` unless an operator sets
   another id with `/encounter quest board <pos> <id>`, so one map can have a tavern board and a guild board.
+- `party_range` (party quests; default 0): when above 0, only members in the same dimension and within this many blocks of the
+  member who finishes the quest are rewarded (members away or offline get nothing), and carried items count only within it.
+  0 uses the server's setting `quests.partyRange` (in `serverconfig/encounter-server.toml`), which is 0, no limit, by default.
+  Kills and finds by any member always count; the range decides who shares the reward.
 
 ## Objectives
 Every objective has `type` and may have `text` (the log line; a plain default is made from the type).

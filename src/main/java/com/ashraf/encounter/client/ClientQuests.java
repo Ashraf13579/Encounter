@@ -55,6 +55,7 @@ public final class ClientQuests {
         if (p instanceof QuestPayloads.View v) {
             view = v;
             version++;
+            if (v.open()) notice = null;   // a fresh screen starts without the last screen's result line
             // only an explicit open opens a screen; updates for a screen just closed (CLOSE still on its way) are ignored
             if (v.open() && mc.player != null && !(mc.screen instanceof QuestScreen qs && qs.isBoard() == v.board())
                     && (mc.screen == null || mc.screen instanceof QuestScreen)) mc.setScreen(new QuestScreen(v.board()));

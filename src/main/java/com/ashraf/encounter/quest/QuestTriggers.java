@@ -91,7 +91,14 @@ public final class QuestTriggers {
         SOON.remove(p.getUUID());
         Quests.progressBook(p, false, (o, c) -> state(o, c, List.of(p)));
         PartyBook.Party pt = Quests.party(p);
-        if (pt != null) Quests.progressBook(p, true, (o, c) -> state(o, c, Quests.audience(p.getServer(), pt.id, p)));
+        if (pt != null) {
+            int serverRange = com.ashraf.encounter.core.EncounterConfig.questPartyRange();
+            Quests.progressPerQuest(p, true, def -> {   // carried items count only within the quest's range of p (D127)
+                int range = def.rangeWith(serverRange);
+                List<ServerPlayer> group = Quests.audience(p.getServer(), pt.id, p).stream().filter(m -> Quests.inRange(m, p, range)).toList();
+                return (o, c) -> state(o, c, group);
+            }, null);
+        }
     }
 
     /** Check this player at the next tick (used from inside a progress update, to avoid running one inside another). */

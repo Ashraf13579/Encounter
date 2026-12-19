@@ -34,6 +34,7 @@
     "icon": { "$ref": "#/$defs/id", "default": "minecraft:paper" },
     "party": { "type": "boolean", "default": false, "description": "A party quest: shared by the party, everyone's actions count" },
     "repeatable": { "oneOf": [ { "type": "boolean" }, { "type": "integer", "minimum": 0, "description": "seconds to wait after each completion" } ], "default": false },
+    "party_range": { "type": "integer", "minimum": 0, "maximum": 100000, "default": 0, "description": "Party quests: reward only members within this many blocks (same dimension) of the finisher; 0 = the server's quests.partyRange (default no limit)" },
     "boards": { "type": "array", "items": { "$ref": "#/$defs/id" }, "default": ["encounter:default"] },
     "stages": {
       "type": "array", "minItems": 1, "maxItems": 8,
