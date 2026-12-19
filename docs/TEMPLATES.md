@@ -13,7 +13,7 @@ Encounter ships three body templates. A template is four things that work togeth
 
 | Body | Contract | Script to start from | Finished examples |
 |---|---|---|---|
-| Biped (knights, giants, golems) | `BIPED` | `biped_template.py` | `hollow_king.py` (0.5) |
+| Biped (knights, giants, golems) | `BIPED` | `biped_template.py` (+ `biped_kit.py`) | `hollow_king.py` (0.5, large), `gravewarden.py` (0.6, small) |
 | Quadruped (beasts, wolves, mounts) | `QUADRUPED` | `quadruped_template.py` | `ironhide_behemoth.py` (0.6, large), `ash_warg.py` (0.6, small) |
 | Winged (dragons, wyverns) | `FLYER` (draft) | *the dragon session fills this in* | |
 
@@ -112,11 +112,11 @@ telegraphs.
 ### Worked example 1: the Ash Warg (`ash_warg.py`, small and fast)
 
 The Warg was built to prove the template: a big lean wolf mini-boss with no tower and no armour to break, a pounce and a
-howl. `ash_warg.py` is the whole of it. Model, colours, numbers, reel settings and two abilities come to 351 lines, a quarter of them docstrings.
+howl. `ash_warg.py` is the whole of it. Model, colours, numbers, reel settings and two abilities come to 363 lines (351 when first built), a quarter of them docstrings and comments.
 
 - **Skeleton.** It overrides only the pivots: a lean body (hips at 28, chest 30, track width ±6, legs 28 tall), 4 tail
   segments of 8 units, ears. It uses `T.skeleton` and `T.make_rig(M, stand=-2.0)` unchanged.
-- **Look.** 83 cubes in 9 styles:
+- **Look.** 89 cubes in 9 styles (83 when first built; the ruff got its tufts in C131):
   - fur, a charcoal saddle, pale belly and muzzle, paws, nose, teeth, mouth;
   - two glow styles: ember eyes and cinders down the spine, in the ruff and at the tail tip.
 - **Numbers.** `Params`: walk 1.05 s, stride 22; run 0.5 s, stride 30; tail carried low (-38°); `size = 0.68`. The gates
@@ -157,24 +157,74 @@ howl. `ash_warg.py` is the whole of it. Model, colours, numbers, reel settings a
 - **Bones.** The contract's 15 required bones: `root`, `hips`, `torso`, `head`; each arm has `arm`, `forearm`, `hand`;
   each leg has `leg`, `shin`. Optional bones: `neck`, `jaw`, `*_foot`, `*_item` (the weapon or shield: swap the item and keep
   the clips), `cape`, `core` (the usual weak point).
-- **Start from** `biped_template.py` for the minimum. It has the blockout of a 2.5x knight and the standard set (idle, walk,
-  hit, death, phase_enter, plus a sample `slam` pair). For a finished boss, start from `hollow_king.py`.
-- **Proportions and shape.** The pivots and cubes are in `build_model()`. Biped clips are written as poses per bone over time
-  (`pose()`, `track()`), not through IK: keep the stance foot still yourself. The gates' walk-speed and ground checks tell you
-  when you did not.
+- **Start from** `gravewarden.py` (under 300 lines, every part labelled 1 to 7). Copy it and change it. `biped_template.py`
+  also keeps the blockout knight (the rig tests' fixture) with its own simple clips; do not start from those.
+- **The motion kit** (`biped_kit.py`, 0.6): what the Hollow King's clips are made with, moved out of his script so every biped
+  shares it:
+  - poses as `{bone: (rx, ry, rz, px, py, pz)}` offsets (`V`, `addp`, `mixp`), eased key tracks (`track`), layers (`tremble`,
+    `twitch`, `hitch`, `lift`, `env`);
+  - `bake()`: flat feet, the foot lock, the head lagging the body (and any other bone you name: the halberd's head trails the
+    arms), hanging parts on damped springs (`Spring`: a loincloth, rags, a jaw), chained across a windup and its release and
+    blended back into the idle's at the end of every one-shot.
+- **The clip builders** (`biped_template.py`, 0.6): give a stance pose and a `Params`, get the clips:
+  - `idle_act`: two breaths a loop, a slow weight shift from foot to foot, one glance aside, the item drifting;
+  - `walk_act`: planted feet, heel strike and toe-off, hip sway and rise, the chest's counter-turn, the free arm swinging, the
+    item bouncing after each step;
+  - `hit_act`, and `death_act` (recoil, a catching step, the knees buckle, kneel, a last look up, slump: give it the model's own
+    kneel and slump poses);
+  - `strike_acts(name, base, wind, contact, follow, ...)`: a windup and release from three key poses, with anticipation (a small
+    move the other way and a knee dip), the load held as the tell with a strain tremble, contact on the seam (or a loaded
+    windup for a leap or a dash), follow-through, and a settle that overshoots and returns to the stance. Options: a catching
+    step, a custom recovery, extra layers.
+- **Key poses.** Holding a weapon means the hand and the weapon's point must land where you want them. Do not hand-tune 7 arm
+  angles: give `KEY_TARGETS` (body angles, hand point, weapon point, roll, two-handed) and run `pose_solver.py <model>`; paste
+  the `KEY` it prints.
+- **Proportions and shape.** The pivots and cubes are in `build_model()`. The gates' walk-speed and ground checks tell you if the
+  walk slides.
 - **Colours.** `STYLES`, as for the quadruped. The King adds painters per style (`plate`, `gilt`, `robe`, ...) and a 2x
   texture (`Model(..., tex_scale=2)`) for a sharper look at its 1.5 scale.
 - **Timing.** Every windup clip's length is the telegraph / 20, the same rule as for the quadruped.
 
-### Worked example: the Hollow King (`hollow_king.py`)
+### What to change (a biped)
+
+| You want | Change |
+|---|---|
+| Taller, thinner, bulkier | `build_model()` pivots and cubes; `HIP_Y`. Longer legs need a smaller `Params.dip_gain` (the knee bend that reads) |
+| A walk with character | `Params`: `walk_period`, `walk_thigh` (sets the speed: copy the gates' `walk_blocks_per_s` into the JSON's `walk_speed`), `walk_knee`, `sway`, `item_bounce` |
+| One-handed or two-handed | `Params.free_arm` (`"left"` swings it; `None` keeps both hands on the weapon); `KEY_TARGETS`' two-handed flag |
+| Hanging cloth, chains, a loose jaw | `SPRINGS`: one `B.Spring(bone, parents, Hz, damping, lim=, lo=)` each; lower Hz swings slower |
+| An ability | Three solved key poses (wind, contact, follow) and one `T.strike_acts(...)` line; the windup's length is `WIND[name]` = telegraph / 20 |
+| A different tell | `strike_acts(hold=, load=, strain=, wind_layers=...)`: how long and how hard the held pose strains (the Gravewarden adds a bone rattle) |
+| Colours | `STYLES` and their painters |
+
+### Worked example 1: the Gravewarden (`gravewarden.py`, small, two-handed)
+
+- A skeletal halberd-bearer, 4 blocks tall and thin, at scale 1.0: 21 bones and 47 cubes in 7 styles; `gravewarden.py` is
+  278 lines including the solved poses.
+- Every clip comes from the builders: `idle_act`, `walk_act` and `hit_act` from the stance, `death_act` from its kneel and
+  slump, and two `strike_acts`:
+  - the sweep (`cleave`, 180°, telegraph 20): coil with the halberd high over the right shoulder, cut across, the left foot
+    steps;
+  - the chop (`shockwave`, telegraph 24): raised behind the head and held, down into the ground on the seam, the blade sticks,
+    then is wrenched out.
+- Its own code is a bone rattle layer (the tell) and a short phase entry. Springs: the two loincloths and the jaw.
+- Fight file `gravewarden.json`: phases `watch`, then `risen` at 50 % (20 % faster; the chop also raises 2 skeletons, at most
+  twice).
+- What it taught the kit:
+  - a spring behind the legs needs a lower limit (`Spring.lo`): with only an upper one, the back cloth hung dead still;
+  - a polearm needs two grips: the left hand cannot reach a forward grip when the shaft swings across the body, so the attacks
+    hold it near the butt.
+
+### Worked example 2: the Hollow King (`hollow_king.py`, large)
 
 - 32 bones and 260 cubes, scale 1.5.
 - 41 clips: the standard set, three phase entries, eight ability pairs, and chest-open variants for phase 3 (a phase's own
   `animations` swap its idle, walk and hit).
 - A cape on a damped spring, pendulums on the tabard and chains, and solved key poses for the sword grip (`pose_solver.py`).
 - Fight file `hollow_king.json`; the decisions are D60 to D79 in `docs/VERSION_0.5.md`.
-- Honest note: the King follows the biped contract but does not import the template's clip builders. The biped side has no
-  shared motion kit yet; the quadruped's `quad_kit` is the model for one.
+- He imports `biped_kit` (the kit was cut out of his script in 0.6; his export stayed byte-identical). His idle, walk and
+  abilities are his own versions of what the template's builders now do (hollow variants, hitches, a chest that opens), so he
+  is the example of going past the builders, not of using them.
 
 ---
 
@@ -235,8 +285,9 @@ Full reference: `docs/BOSS_JSON.md`. The parts a template boss always needs:
 
 ## How long it takes
 
-The selling point of a template is how fast a new boss gets from idea to proven in game. The Ash Warg, from an empty worktree
-to the reel, by one session:
+The selling point of a template is how fast a new boss gets from idea to proven in game.
+
+### The Ash Warg (quadruped), from an empty worktree to the reel, by one session
 
 | clock (19 Dec 2026) | step |
 |---|---|
@@ -264,3 +315,28 @@ is a floor of about 15 minutes:
   size takes an hour or two.
 - The Warg is small: 2 abilities, no armour parts, no climbing. Every extra ability pair is roughly 60 lines and one more
   review loop. Breakable parts and climb grips add JSON tuning and their own GameTests (see the Behemoth).
+
+### The Gravewarden (biped), by the same session
+
+This run also built the biped kit and the clip builders it uses, so it covers more than the boss. The clock:
+
+| clock (19 Dec 2026) | step |
+|---|---|
+| 04:50 | Task received. The King's script read (1413 lines) to find what every biped shares |
+| 04:51 to 04:53 | `biped_kit.py`: 19 helpers moved out of `hollow_king.py` by a script (not retyped) plus springs, overlap and `bake()`. The King's export is byte-identical. |
+| 04:53 to 04:55 | The clip builders in `biped_template.py` (`Params`, idle, walk, hit, death, `strike_acts`); the knight's export unchanged |
+| 04:55 to 04:58 | `gravewarden.py`: model, styles, key targets, Params, clips |
+| 04:58 to 05:04 | Poses solved twice (the left grip moved to the butt for the attacks); the first gates (a floating skull) |
+| 05:04 to 05:07 | Strips judged: the sweep's tell hid behind his back, so the pose was lifted and re-solved. Boss JSON, `GravewardenDataTest`, `GravewardenGameTests`. Shipped. |
+| 05:07 | Tests: the data test caught the back loincloth hanging dead still; `Spring.lo` added. Then green. |
+| 05:08 to 05:10 | Reel take 1 (lock held 2.4 min): started after the loop's first marker, unusable |
+| 05:15 to 05:18 | Take 2 (lock held 3 min, 140 s recording): loop measured 64.15 s against 64.15 s |
+| 05:19 to 05:23 | Media, sounds list, review, this page |
+
+**33 minutes from the task to a documented boss (04:50 to 05:23), and that includes building the kit and the builders it
+stands on** (about 5 minutes), a second solver run and a wasted reel take (about 7 minutes). The boss alone, on a kit that
+exists, is about 20 minutes of work plus the machine's floor (gates, tests, one recording). The Gravewarden has 2 abilities and
+no armour parts, like the Warg; the same caveats apply.
+
+(The same session then fixed the Warg's stiff howl and boxy ruff and re-recorded it: 05:23 to 05:31. Final tests and the
+commit: 05:35.)

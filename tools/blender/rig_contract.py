@@ -8,7 +8,7 @@ the model file); the model faces -z; one bone named root at the feet (0, 0, 0) t
 
 # ---------------------------------------------------------------- biped (in use: knight-king template, D34)
 BIPED = {
-    "status": "in use",
+    "status": "in use: biped_template (+ biped_kit), hollow_king, gravewarden",
     "required": {                       # bone: parent
         "root": None,
         "hips": "root",

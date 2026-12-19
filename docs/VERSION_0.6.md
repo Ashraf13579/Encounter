@@ -137,3 +137,31 @@ Found while testing: `BossParts` subtracts the hit's amount before the multiplie
   meanings: the frenzy's howl is the one that calls the pack. The frenzy enters with the same howl (`phase_enter` is an
   alias of `howl_release`).
 - **Time:** about 40 minutes of one session, against a 2-hour time box; the timeline is in `docs/TEMPLATES.md`.
+
+## D87. The biped template gets shared clip builders, proved by the Gravewarden (coordinator's task after D86)
+- **The gap:** the biped template had a contract and a blockout knight, but every finished biped's motion was the Hollow King's
+  own code. A second biped would have meant writing everything he has again.
+- **`biped_kit.py` is cut out of the King, not written beside him.** The 19 helpers every biped needs (poses, eased tracks,
+  layers, flat feet, foot lock, head overlap) were moved by a script, not retyped, and the King imports them. His export is
+  byte-identical (geo, animation, texture, glowmask), so the kit is exactly what shipped in 0.5. The new parts are generic:
+  - springs as data (`Spring`, with an upper and a lower limit), where the King's pendulums are written for his four parts;
+  - overlap for any bone;
+  - one `bake()`.
+- **The builders live in `biped_template.py`.** The knight's own simple clips stay as they are: its export is the fixture of
+  `RigPoseTest`, and changing it would change a test for no gain. The builders:
+  - `idle_act`, `walk_act`, `hit_act` and `death_act`, generalised from the King's (same numbers at `Params` defaults);
+  - `strike_acts`, the generic windup and release: anticipation, the held load as the tell, contact on the seam,
+    follow-through, settle.
+- **The King does not switch to the builders.** His clips have hollow variants, hitches and a chest that opens, and his export
+  must not change. He stays the example of going past the builders.
+- **The Gravewarden** (`encounter:gravewarden`): a skeletal halberd-bearer, 300 hp, 2 phases, built only from the builders.
+  - The sweep is a `cleave` (180 degrees, telegraph 20).
+  - The chop is a `shockwave` (telegraph 24; its windup ends at the contact, so the wave starts on the release's first frame).
+  - Risen at 50 %: 20 % faster, and the chop also raises 2 skeletons, at most twice. The chop opening the ground reads as the
+    dead stirring; a separate summon clip would be another review loop for no new information.
+- **Two grips.** The solver could not reach a forward left-hand grip when the shaft swings across the body. The attacks hold
+  the shaft near the butt, the guard forward.
+- **Time:** 33 minutes from the task to a documented boss, the kit and the builders included. The timeline is in
+  `docs/TEMPLATES.md`.
+- **Then the Warg's two weak points** (C131): the howl's neck now leads, the head overlaps and settles, and the howl swells and
+  sways; the ruff is tufts instead of slabs. The Warg was re-recorded in game.

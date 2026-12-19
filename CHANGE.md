@@ -28,9 +28,12 @@ Format of an entry:
 - **Ironhide Behemoth (0.6, C100 to C114, D80 to D89; merged with 0.5 in C114):** `encounter:ironhide_behemoth` shipped (39 bones, 372 cubes,
   22 clips, quadruped kit and template); fight file with 3 phases, 12 parts, 13 grips; run base loop (D80). Tests are 151 JUnit and
   71 GameTests after the merge. In-game reel, review and fight video (lab `behemoth` 17/17, C113) in `docs/models/ironhide_behemoth/`.
-- **Templates (0.6, C115, C116, D86):** `docs/TEMPLATES.md`, the map maker's guide to the biped, quadruped and winged (stub)
-  templates. The quadruped template is proved by a second beast, `encounter:ash_warg`: a wolf mini-boss built in about 40
-  minutes, with reel, tests and sounds list. Tests 153 JUnit, 73 GameTests.
+- **Templates (0.6, C115, C116, C130 to C132, D86, D87):** `docs/TEMPLATES.md`, the map maker's guide to the biped,
+  quadruped and winged (stub) templates. Each finished template is proved by a second boss built in well under an hour (40 and 33 minutes):
+  - `encounter:ash_warg` (quadruped);
+  - `encounter:gravewarden` (biped, on the new `biped_kit` and clip builders).
+
+  Tests 156 JUnit, 75 GameTests.
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -1226,6 +1229,63 @@ Format of an entry:
   - `ash_warg_clips_ingame.mp4`, 82.5 s.
 - **Time:** about 40 minutes (04:10 to 04:48), including 6 minutes waiting for the lock. See `docs/TEMPLATES.md`.
 
+### C130 (2026-12-19) The biped kit and the biped template's clip builders (D87)
+- **Files:**
+  - `tools/blender/biped_kit.py` (new);
+  - `tools/blender/hollow_king.py` (19 helpers moved out to the kit, now imported);
+  - `tools/blender/biped_template.py` (the 0.6 builders appended: `Params`, `dip`, `idle_act`, `walk_act`, `flinch`, `hit_act`,
+    `death_act`, `strike_acts`);
+  - `tools/blender/rig_contract.py` (status), `tools/blender/README.md`;
+  - `tools/blender/ingame_reel/build_reel_quad.py` (base clips the model lacks are skipped: a biped has no run).
+- **What:**
+  - The kit: poses, tracks, layers, flat feet, foot lock, overlap for any bone, `Spring` + `spring_sim` (upper and lower
+    limits), `Act`, `bake()`, `spring_base()`.
+  - The builders: a stance pose and `Params` in, clips out, with breathing, weight shift, glance, planted feet, hip sway,
+    anticipation, the held tell, contact on the seam, follow-through and settle built in.
+- **Verified:** the Hollow King's export (geo, animation, texture, glowmask) is byte-identical to the shipped files; the blockout
+  knight's export is byte-identical.
+
+### C131 (2026-12-19) The Ash Warg: a howl that is not stiff, a ruff that is not a box
+- **Files:** `tools/blender/ash_warg.py`; the shipped warg model files; `docs/models/ash_warg/` (reel, contact sheet, strips,
+  preview, gates, `ash_warg_howl_ingame.jpg`, `ANIMATION_REVIEW.md` round 3); `docs/TEMPLATES.md`, `tools/blender/README.md`
+  (cube count).
+- **What:**
+  - Howl release: the neck leads the throw-back, the head follows and overshoots, then settles. The neck rises through the
+    hold (the howl swells) and sways slowly, the head countering.
+  - Ruff: a 15x15 core with three flared tufts a side and one on top, instead of a 17x17 slab and 2-wide flaps. 89 cubes.
+- **Verified:** gates pass. In-game reel re-recorded under the lock (05:27:06 to 05:30:11; the loop measured 66.75 s against
+  66.75 s).
+
+### C132 (2026-12-19) The Gravewarden: the biped template's second boss (D87)
+- **Files:**
+  - `tools/blender/gravewarden.py` (new);
+  - the shipped model files `assets/encounter/{geo,animations,textures}/entity/gravewarden*` and
+    `data/encounter/encounter/rig/gravewarden.*`;
+  - `data/encounter/encounter/boss/gravewarden.json`;
+  - `src/test/.../boss/GravewardenDataTest.java`;
+  - `src/main/.../gametest/GravewardenGameTests.java`;
+  - `docs/models/gravewarden/` (gates, silhouette, preview, strips, in-game reel, contact sheet, still, `ANIMATION_REVIEW.md`);
+  - `docs/sounds/gravewarden_SOUNDS.md`;
+  - `docs/TEMPLATES.md` (the biped section rewritten around the kit and the builders, a what-to-change table, the Gravewarden as
+    worked example 1, its timeline).
+- **What:**
+  - 21 bones and 47 cubes; 4 blocks tall; walk 2.78 blocks/s.
+  - Key poses solved with `pose_solver.py`.
+  - Every clip from the builders; springs on the two loincloths and the jaw; the halberd's head trails the arms.
+  - Fight: watch (sweep = `cleave` 180 degrees, telegraph 20; chop = `shockwave`, telegraph 24), then risen at 50 % (20 % faster;
+    the chop also raises 2 skeletons, at most twice). `on_reset` removes the speed modifier.
+- **Review:** two rounds in its `ANIMATION_REVIEW.md`.
+  - The skull floated.
+  - The left grip moved to the butt for the attacks.
+  - The sweep's tell was lifted where the player can see it.
+  - The back loincloth was dead still: the data test caught it, and `Spring.lo` was added.
+- **Verified:**
+  - all gates pass;
+  - `cleanTest test runGameTestServer`: 156 JUnit with 0 failures, 75/75 GameTests;
+  - in-game reel take 2 (lock 05:15:39 to 05:18:36), loop measured 64.15 s against 64.15 s. Take 1 (05:08:11 to 05:10:34)
+    started too late to hold a full loop.
+- **Time:** 33 minutes from the task to a documented boss (04:50 to 05:23), the kit included; see `docs/TEMPLATES.md`.
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
@@ -1248,10 +1308,9 @@ Format of an entry:
 11. Ironhide Behemoth (0.6): the sound events in `docs/sounds/ironhide_behemoth_SOUNDS.md` are listed only, not made; `hit` is a
    small flinch; the ember anchor seats are quiet at night at fight distance (a bigger seat or a pulse; coordinator: fine for now);
    a following camera for the charge in the lab.
-12. Ash Warg (C116): sounds listed only; the howl's neck reads a little stiff; the ruff's side slabs look boxy from the front
-   three-quarter view; its cinders have not been checked at night in game. Templates: the winged section of
-   `docs/TEMPLATES.md` waits for the dragon session; the biped has no shared clip builders (the King follows the contract
-   with its own code).
+12. Ash Warg (C116, C131): sounds listed only; its cinders have not been checked at night in game. Gravewarden (C132):
+   sounds listed only; the chop's strike is 2 frames (a smear or an in-between key would add weight); not checked at night.
+   Templates: the winged section of `docs/TEMPLATES.md` waits for the dragon session.
 8. Boss music (C60 to C64, `docs/MUSIC.md`): merge `/encounter music errors` into `/encounter errors` (one line in `EncounterCommands`);
    dedicated server and two real players; the flagship's own tracks (0.5).
 10. Hollow King (C80 to C88), open: (a) no `on_death` hook, so the braziers stay lit after a kill (they go out on reset); a general

@@ -211,3 +211,158 @@ def build():
              K.Clip("death", 2.6, "hold_on_last_frame", death), K.Clip("phase_enter", 1.6, False, phase_enter),
              K.Clip("slam_windup", 1.0, False, slam_windup), K.Clip("slam_release", 0.7, False, slam_release)]
     return build_model(), clips, META
+
+
+# ================================================================ 0.6: shared clip builders for any biped (the Gravewarden uses them)
+# The knight above keeps its own simple clips (its export is the RigPoseTest's fixture). A new biped builds its clips from these
+# instead: give a stance pose (the base: what idle breathes around and every one-shot returns to), a few key poses for each
+# ability, and a Params; the builders add breathing, weight shift, planted feet, hip sway, anticipation, overlap and settle.
+# Poses are biped_kit's {bone: (rx, ry, rz, px, py, pz)} offsets; bake them with biped_kit.bake (flat feet, head lag, springs, lock).
+import biped_kit as B  # noqa: E402
+
+
+class Params:
+    idle_period = 6.4
+    breath = 1.0                  # chest and shoulders rise with each breath (two breaths per idle loop)
+    shift = 1.0                   # the slow weight shift from foot to foot (the unloaded knee softens)
+    glance = 16.0                 # degrees the head turns for one glance per idle loop (0: none)
+    free_arm = "left"             # the arm that hangs free (swings, fidgets); None when both hands hold the weapon
+    walk_period = 1.2
+    walk_thigh = 27.5             # thigh swing in degrees: with the leg length it sets the walk speed (the gates measure it)
+    walk_knee = 30.0              # how far the swinging leg folds
+    sway = 1.0                    # the hips' sway over the planted foot and the chest's counter-turn
+    arm_swing = 18.0              # the free arm's swing
+    item_bounce = 4.0             # the held item dips after each footfall
+    stance = 5.0                  # the legs' outward splay (degrees)
+    dip_gain = 2.0                # knee bend per unit of dip(): short legs need more to show
+    item = "right_item"
+
+
+def dip(P, a, lean=0.45):
+    """Knees bend (the foot lock drops the hips), the chest leans to keep the balance, the head stays level."""
+    a = a * P.dip_gain
+    lean = lean * 0.75
+    return B.V({"right_leg": (-a, 0, 0), "left_leg": (-a, 0, 0), "right_shin": (2 * a, 0, 0), "left_shin": (2 * a, 0, 0),
+                "torso": (lean * a, 0, 0), "head": (-0.35 * a, 0, 0)})
+
+
+def idle_act(base, P, name="idle"):
+    """Breathing (two breaths a loop), one slow weight shift from foot to foot, one glance aside and back, the item drifting."""
+    L = P.idle_period
+
+    def f(t):
+        b = wave(t, L / 2)
+        sh = math.sin(2 * math.pi * t / L)
+        gl = ss(0.45 * L, 0.55 * L, t) * (1 - ss(0.7 * L, 0.83 * L, t))
+        k = P.shift
+        d = {"hips": (0, 2 * k * sh, 2.2 * k * sh, 0.5 * k * sh, 0, 0),
+             "torso": (1.8 * P.breath * b, 1.2 * wave(t, L, 0.3) - 1.5 * k * sh, -1.6 * k * sh),
+             "head": (-1.4 * P.breath * b + 0.2 * P.glance * gl, 1.5 * wave(t, L, 0.15) + P.glance * gl, 1.2 * k * sh + 2 * gl),
+             "right_arm": (1.6 * P.breath * b, 0, 1.0 * P.breath * b), "left_arm": (2.2 * P.breath * b, 0, -1.4 * P.breath * b),
+             "right_leg": (-1.5 * k * max(0, -sh), 0, 0), "right_shin": (5 * k * max(0, -sh), 0, 0),
+             "left_leg": (-1.5 * k * max(0, sh), 0, 0), "left_shin": (5 * k * max(0, sh), 0, 0),
+             P.item: (1.6 * wave(t, L, 0.1) + 0.8 * b, 0.8 * sh, 0)}
+        if P.free_arm:
+            d[P.free_arm + "_forearm"] = (-3.5 * wave(t, L / 2, 0.25), 0, 0)
+        return B.addp(base, B.V(d))
+    return B.Act(name, L, True, f)
+
+
+def walk_act(base, P, name="walk"):
+    """The legs swing from straight (the stance's leg pose is replaced), the hips rise and fall and sway over the planted foot, the
+    heel strikes and the back foot rolls off its toes, the chest counter-turns, the free arm swings, the item bounces."""
+    L = P.walk_period
+    legs = ("right_leg", "left_leg", "right_shin", "left_shin", "right_foot", "left_foot")
+    stand = {b: v for b, v in base.items() if b not in legs}
+
+    def f(t):
+        s = wave(t, L)                                      # +1: right leg forward
+        th = P.walk_thigh * s
+        knee_r = P.walk_knee * max(0.0, wave(t, L, 0.5 - 0.12))
+        knee_l = P.walk_knee * max(0.0, wave(t, L, -0.12))
+        plant = max(0.0, -wave(t, L / 2, 0.05))            # the weight lands twice a cycle
+        land = max(0.0, -wave(t, L / 2, 0.14))             # the item's bounce, a little after the step
+        heel_r, heel_l = max(0.0, wave(t, L, 0.02)) ** 3, max(0.0, -wave(t, L, 0.02)) ** 3
+        toe_r, toe_l = max(0.0, wave(t, L, 0.5 + 0.16)) ** 4, max(0.0, wave(t, L, 0.16)) ** 4
+        w = P.sway
+        d = {"hips": (0, 7 * w * s, 2.5 * w * s, 0.45 * w * s, 0, 0), "torso": (3 + 3 * plant, -9 * w * s, -2.5 * w * s),
+             "head": (-3 - 2 * plant, 6 * w * s, 2 * w * s),
+             "right_leg": (-th, 0, -P.stance), "left_leg": (th, 0, P.stance), "right_shin": (knee_r, 0, 0), "left_shin": (knee_l, 0, 0),
+             "right_foot": (-10 * heel_r + 16 * toe_r, 0, 0), "left_foot": (-10 * heel_l + 16 * toe_l, 0, 0),
+             "right_arm": (1.5 * plant, 0, 0), "left_arm": (1.5 * plant, 0, 0),
+             P.item: (-P.item_bounce * (plant + land) + P.item_bounce * s, 0, 0)}
+        if P.free_arm:
+            sign = -1 if P.free_arm == "left" else 1
+            d[P.free_arm + "_arm"] = (sign * P.arm_swing * s, 0, 2 * -sign)
+            d[P.free_arm + "_forearm"] = (-8 - 10 * max(0, sign * s), 0, 0)
+        return B.addp(stand, B.V(d))
+    return B.Act(name, L, True, f)
+
+
+def flinch(base, s=1.0):
+    return B.addp(base, B.V({"torso": (-14 * s, 8 * s, -5 * s), "head": (-16 * s, -6 * s, 0), "right_arm": (10 * s, 0, 14 * s),
+                             "left_arm": (10 * s, 0, -16 * s), "left_forearm": (-20 * s, 0, 0), "right_shin": (8 * s, 0, 0),
+                             "left_shin": (12 * s, 0, 0), "right_leg": (-4 * s, 0, 0), "left_leg": (-6 * s, 0, 0)}))
+
+
+def hit_act(base, P, name="hit", length=0.55, scale=1.0):
+    """A snap back in 1 frame, a slower recovery that overshoots forward, and settle into the stance."""
+    tr = B.track([(0, base, "io"), (0.06, flinch(base, scale), "snap"),
+                  (0.22, B.addp(base, B.V({"torso": (4 * scale, 0, 0), "head": (3 * scale, 0, 0)})), "out"), (length, base, "io")])
+    return B.Act(name, length, False, tr)
+
+
+def death_act(base, kneel, slump, P, name="death", length=4.0, step="right"):
+    """Recoil, stagger (one foot steps to catch the weight), the knees buckle, the kneel lands and settles, a last look up, the
+    slump forward lands with a small bounce and holds. kneel and slump are the model's own (solved) poses."""
+    recoil = B.addp(flinch(base, 1.5), B.V({}))
+    stagger = B.addp(base, B.V({"torso": (6, -6, 8), "head": (10, 0, 0), "right_leg": (-20, 0, 6), "right_shin": (30, 0, 0),
+                                "left_leg": (8, 0, -4), "left_shin": (12, 0, 0), P.item: (14, 0, 0)}))
+    buckle = B.addp(stagger, dip(P, 22, 0.5))
+    k2 = lambda **o: B.addp(kneel, B.V(o))
+    body = B.layered(B.track([(0, base, "io"), (0.12, recoil, "snap"), (0.5, stagger, "io"), (0.85, buckle, "in"), (1.2, kneel, "snap"),
+                              (1.32, k2(torso=(6, 0, 0), head=(6, 0, 0)), "out"), (1.6, kneel, "io"), (2.5, k2(head=(8, 0, 0)), "io"),
+                              (2.85, k2(head=(-6, 0, 0), torso=(-3, 0, 0)), "io"), (3.5, slump, "in"),
+                              (3.68, B.addp(slump, B.V({"torso": (5, 0, 0)})), "out"), (length, slump, "io")]),
+                     B.lift(step, 0.3, 0.6, 8))
+    return B.Act(name, length, "hold_on_last_frame", body, lock="all")
+
+
+def strike_acts(name, base, wind, contact, follow, P, wind_len, rel_len, *, anticipation=0.12, load=0.06, hold=0.2,
+                contact_in_windup=True, strain=0.6, step=None, recover=None, wind_layers=(), rel_layers=()):
+    """A windup and its release from three key poses (wind = fully loaded, contact = the moment it lands, follow = the end of the
+    swing), with the principles built in:
+      anticipation: the windup starts with a small move the other way (`anticipation` of the way back from wind) and a knee dip;
+      the load: the wind pose is reached at 60 % and pushed `load` further while it holds (the tell), with a strain tremble;
+      contact_in_windup: the strike's first frames are in the windup and it meets the target at the seam (damage lands on the
+        release's first frame); else the windup ends loaded and the release strikes (a leap or a dash pushes off there);
+      follow-through: the release snaps past contact into follow (ease "snap"), drifts a little further and holds;
+      settle: it recovers through `recover` (default: halfway back with a counter-overshoot) into the stance, so it blends into idle;
+      overlap: the head and the item trail the body (biped_kit.bake's lags), springs swing on.
+    step = (side, t0, t1, height): a foot steps in the release (to catch the swing's weight). Wind keys at fractions of wind_len,
+    release keys in seconds. The windup's last pose is the release's first: no pop at the seam."""
+    ant = B.addp(B.mixp(base, wind, -anticipation), dip(P, 3))
+    loaded = B.mixp(base, wind, 1.0 + load)
+    if contact_in_windup:
+        wk = [(0, base, "io"), (0.15, ant, "io"), (0.6, wind, "out"), (0.6 + hold * 0.4, loaded, "io"),
+              (min(0.97, 0.6 + hold * 0.4 + 0.12), B.mixp(loaded, wind, 1.0), "io"), (1.0, contact, "in")]
+        first = contact
+    else:
+        wk = [(0, base, "io"), (0.15, ant, "io"), (0.6, wind, "out"), (1.0, loaded, "io")]
+        first = loaded
+    sm = lambda u: ss(0.6, 0.62, u) * (1 - ss(0.95, 1.0, u))
+    w_layers = [lambda t: B.tremble(t, strain * sm(t / wind_len), loop=None)] + [(lambda ly: (lambda t: ly(t / wind_len)))(ly) for ly in wind_layers]
+    w = B.layered(B.track([(u * wind_len, p, e) for u, p, e in wk]), *w_layers)
+    over = B.mixp(contact, follow, 1.06)
+    back = recover if recover is not None else B.mixp(follow, base, 0.55)
+    rk = [(0, first, "io")] if not contact_in_windup else [(0, first, "lin")]
+    if not contact_in_windup:
+        rk.append((0.12 * rel_len, contact, "in"))
+    t1 = (0.3 if contact_in_windup else 0.38) * rel_len
+    rk += [(t1, follow, "snap"), (t1 + 0.12 * rel_len, over, "out"), (0.62 * rel_len, back, "io"),
+           (0.82 * rel_len, B.mixp(back, base, 1.08), "io"), (rel_len, base, "io")]
+    layers = list(rel_layers)
+    if step:
+        layers.append(B.lift(*step))
+    r = B.layered(B.track(rk), *layers)
+    return [B.Act(name + "_windup", wind_len, False, w), B.Act(name + "_release", rel_len, False, r)]

@@ -1,4 +1,4 @@
-"""Builds a quadruped boss (0.6) with idle AND walk replaced by one 'reel' loop, like build_reel.py does for the Hollow King:
+"""Builds a quadruped or biped boss (0.6) with idle AND walk replaced by one 'reel' loop, like build_reel.py does for the Hollow King:
 a 1 s hidden marker (root sunk 400 units), then every clip twice ("take 1", "take 2") in fight order (a windup runs straight into
 its release, as in the fight), then a slow-motion pass of every attack (windup + release at x0.4). Writes the 4 model files to
 OUT and the segment table to OUT/reel.json (with the crop, phases and notes process_quad.py reads).
@@ -40,6 +40,7 @@ by = {c.name: c for c in clips}
 ATTACKS = CFG.get("attacks") or [c.name[:-7] for c in clips if c.name.endswith("_windup")]
 LATE = [(n, 1) for n in CFG.get("late") or [c.name for c in clips if c.name.startswith("phase_enter_")] + ["death"]]
 home = by["idle"].pose(0.0)
+BASE = [(n, r) for n, r in BASE if n in by]       # a biped has no run (the Gravewarden, 0.6): its base clips are idle, walk, hit
 
 order = []   # (name, reps, speed, take)
 for take in (1, 2):
