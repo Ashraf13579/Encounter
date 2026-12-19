@@ -36,6 +36,8 @@ Format of an entry:
 - **Templates (0.6, C115, C116, D86):** `docs/TEMPLATES.md`, the map maker's guide to the biped, quadruped and winged (stub)
   templates. The quadruped template is proved by a second beast, `encounter:ash_warg`: a wolf mini-boss built in about 40
   minutes, with reel, tests and sounds list. Tests 153 JUnit, 73 GameTests.
+- **Quests (0.8, C200 on, D110 to D129, branch `v0.8-quests`):** quest files (`docs/QUEST_JSON.md`), personal and party quests, six objective
+  types, quest board block, quest log (key J), the Hollow King chain. Tests 179 JUnit, 96 GameTests (C201, C202).
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -611,6 +613,63 @@ Format of an entry:
 - **Why:** the coordinator's 0.8 brief (Ashraf's "custom quest systems with layers of integration, quest boards and an easy GUI").
   Read for it: MINDMAP, research/CUSTOMNPC (scripts-only and no board there), PARTIES_AND_ALIGNMENT.
 - **Not built yet:** everything; the design comes first.
+
+### C201 (2026-12-19) The quest core: files, progress, triggers, rewards, events, commands
+- **Files (new, `quest/`):** `QuestDef` (codec and checks), `QuestProgress` and `QuestBook` (pure progress logic), `QuestChecks`
+  (cross-file warnings), `QuestRegistry` (reload listener, `encounter/quest`), `PlayerQuests` (player attachment: own book and flags),
+  `PartyQuestData` (world SavedData: party books and rewards owed to offline members), `Quests` (the service: accept, abandon,
+  progress, stages, completion), `QuestTriggers`, `QuestRewards`, `QuestCommands`, `QuestLines` (what the command, log and board
+  show). Also `core/events/QuestEvent`. **Changed:** `Encounter.java` (one line), `command/EncounterCommands` (`/encounter errors`
+  lists quest files too).
+- **What (D110 to D128):**
+  - Quests load from datapacks, all or nothing: a file with any error is skipped, never half read. A file that names a missing
+    quest or item loads, and is listed in `/encounter errors` as "loaded, but ...".
+  - Stages run in order; the objectives within a stage can be done in any order.
+  - Objective types: kill (entity or tag), boss (from `BossFightEvent.Defeated`; each party gets one per defeat), collect (the
+    party's online members together), deliver (turned in at a board or by command; partial turn-ins add up), reach (a place, or
+    near a living boss), flag.
+  - Collect, reach and flag are checked once a second, and also right after anything that could change them.
+  - Party quests live on the party. A player without a party cannot accept one; a player who leaves loses access; when the party
+    disbands, its book is dropped.
+  - Rewards per member: items (dropped if the inventory is full), XP, faction points, a loot roll, commands. Party XP is granted
+    once, through `PartyProgress.grant`. Members who are offline are paid at their next login.
+  - QuestEvent.Accepted / Progress / StageCompleted / Completed / Abandoned.
+  - Commands: `/encounter quest list|log|abandon|give|complete|progress|deliver|reset|board` and `/encounter flag set|clear|list`.
+  - A reload never deletes progress; counts above the target count as done.
+- **Why:** the 0.8 brief (C200).
+- **Verified:** 18 new JUnit tests (`quest/`), 179 in total, all pass. 8 new GameTests (`QuestGameTests`), 96 in total, all pass:
+  - a personal quest through two stages, with events and rewards;
+  - prerequisites and cooldowns;
+  - the Hollow King chain by a two-member party, from the shipped files;
+  - an offline member paid at login;
+  - leaving a party leaves its quests;
+  - the board's server checks;
+  - saving, and a missing file keeping progress;
+  - payload limits.
+- **Open:** a real player with a real kill (the real-client check, C203).
+
+### C202 (2026-12-19) The quest board and the quest log
+- **Files (new):**
+  - `quest/QuestBlocks`, `QuestBoardBlock`, `QuestBoardBlockEntity`, `QuestPayloads`, `QuestNet`;
+  - `client/ClientQuests`, `client/QuestScreen`;
+  - assets: blockstate, block and item model (built from vanilla spruce and oak textures with paper notes; no new texture), lang lines;
+  - data: loot table, recipe (planks, sticks, a book and quill), axe-mineable tag.
+- **Changed:** `client/EncounterClient` (setup and key).
+- **What (D120, D121, D123):**
+  - The board is a standing notice board that faces its placer. Using it opens one screen with two panes: the quests on the
+    left, the chosen one on the right (stage, objectives with ticks, rewards). On a board the buttons are Accept and Turn in; in the
+    log the button is Abandon.
+  - The log opens on key J (category Encounter; O is the party key) and with `/encounter quest log`.
+  - The server checks everything:
+    - the board is within 8 blocks;
+    - the quest is on that board's list;
+    - the prerequisites;
+    - a rate limit (10, then 5 a second).
+  - Open screens are refreshed whenever the player's or their party's quests change. Only an explicit open opens a screen, so an
+    update that crosses a close cannot reopen it.
+  - Fake players and vanilla clients get chat lines instead of the screen.
+- **Verified:** GameTests (board reach, board list, board id saved; payload limits).
+- **Not verified:** the screen in the real client (C203).
 
 ## 2026-12-19 (0.7, Vaelith the Storm Wyrm: the flyer flagship, C150 to C199; decisions D90 to D99 in `docs/VERSION_0.7.md`)
 

@@ -1,0 +1,25 @@
+{
+  "title": "The Hollow Court",
+  "description": "Something stirs in the ruined hall. Find the Hollow King, and thin the ranks of the court he raises from the dead.",
+  "icon": "minecraft:wither_skeleton_skull",
+  "party": true,
+  "stages": [
+    {
+      "text": "Find the Hollow King's hall.",
+      "objectives": [
+        { "type": "reach", "near_boss": "encounter:hollow_king", "radius": 40, "text": "Find the Hollow King" }
+      ]
+    },
+    {
+      "text": "Slay his court.",
+      "objectives": [
+        { "type": "kill", "entity": "minecraft:wither_skeleton", "count": 4, "text": "Slay court knights" }
+      ]
+    }
+  ],
+  "rewards": {
+    "xp": 10,
+    "party_xp": 50,
+    "faction": [ { "id": "encounter:light_and_shadow", "points": 30 } ]
+  }
+}

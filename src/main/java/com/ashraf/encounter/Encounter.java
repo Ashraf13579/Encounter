@@ -34,6 +34,7 @@ public final class Encounter {
         com.ashraf.encounter.party.Parties.register(modBus);   // parties, friendly fire (0.2, D6, D7); screen, XP, perks (0.3, D13 to D16)
         com.ashraf.encounter.faction.Factions.register(modBus);   // alignment points and tiers (0.2, D10)
         com.ashraf.encounter.music.BossMusic.register(modBus, container);   // boss music and the Music Triggers bridge (0.4, D39, D50 to D59)
+        com.ashraf.encounter.quest.Quests.register(modBus);   // quests, quest boards and the quest log (0.8, D110 to D129)
     }
 
     /** {@code encounter:<path>} */

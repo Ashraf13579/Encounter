@@ -1,0 +1,19 @@
+{
+  "title": "An Audience with the King",
+  "description": "His court is broken. Now the King himself must fall.",
+  "icon": "minecraft:golden_helmet",
+  "party": true,
+  "requires": { "quests": [ "encounter:hollow_king/court" ] },
+  "stages": [
+    {
+      "text": "Defeat the Hollow King.",
+      "objectives": [
+        { "type": "boss", "boss": "encounter:hollow_king", "text": "Defeat the Hollow King" }
+      ]
+    }
+  ],
+  "rewards": {
+    "xp": 30,
+    "party_xp": 100
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [ "SPS", "PBP", "S S" ],
+  "key": {
+    "S": { "item": "minecraft:stick" },
+    "P": { "tag": "minecraft:planks" },
+    "B": { "item": "minecraft:writable_book" }
+  },
+  "result": { "id": "encounter:quest_board", "count": 1 }
+}

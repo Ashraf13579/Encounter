@@ -1,0 +1,21 @@
+{
+  "title": "The Shattered Crown",
+  "description": "The King's crown broke when he fell. Bring a shard of it to a quest board, so the realm knows he is gone.",
+  "icon": "encounter:crown_shard",
+  "party": true,
+  "requires": { "quests": [ "encounter:hollow_king/audience" ] },
+  "stages": [
+    {
+      "text": "Bring a Crown Shard to a quest board.",
+      "objectives": [
+        { "type": "deliver", "item": "encounter:crown_shard", "count": 1, "text": "Bring a Crown Shard" }
+      ]
+    }
+  ],
+  "rewards": {
+    "xp": 20,
+    "party_xp": 150,
+    "faction": [ { "id": "encounter:light_and_shadow", "points": 50 } ],
+    "items": [ { "item": "minecraft:golden_apple", "count": 1 } ]
+  }
+}
