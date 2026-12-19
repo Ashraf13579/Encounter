@@ -975,6 +975,42 @@ Format of an entry:
 - `.gitignore`: `__pycache__/`.
 - Verified 0.5 on main at 6a30765: `cleanTest test runGameTestServer` 147 JUnit, 66/66 GameTests.
 
+### C91 (2026-12-19) `on_death`: commands when a boss dies (the King's braziers go out after a kill, D91)
+- **Files:** `boss/BossDefinition.java` (`onDeath`, codec `on_death`; a 0.5 constructor without it kept), `boss/BossFight.java`
+  (`runCommands`, shared with `on_reset`, positioned at home), `boss/BossEntity.java` (`die` runs it), `hollow_king.json`,
+  `docs/boss.schema.json`, `docs/BOSS_JSON.md`, `docs/AI_BOSS_PROMPT.md`, D91.
+- **What:** a top-level command list run as the boss, positioned at its home, the moment it dies; `execute at @s` reaches where it fell.
+  At home because he can die up to 1.5 x the reset radius away and the King's brazier `fill` reaches 30 blocks. The King's puts the
+  braziers out and sends soul particles up where he fell.
+- **Verified:** GameTest `onDeathCommandsRunAtHomeWhenTheBossDies` (it dies 2 blocks from home; the block appears at home); the throne
+  hall GameTest now lights, kills and finds all ten braziers cold; both fail with the call removed. Real client: "his braziers went
+  out with him" PASS (lit 0, cold 10).
+
+### C92 (2026-12-19) The teleport marks where he lands (D92)
+- **Files:** `boss/ability/AbilityType.java` (`teleportDestination`, used by the warning and the jump), `client/DevKingLab.java`.
+- **What:** during the whole warning a ring of blue fire and rising portal particles 2.5 blocks behind the target, following it, and a
+  low teleport sound there when the warning starts.
+- **Verified:** GameTest `theTeleportLandsOnItsMark` (he lands within 0.1 of the mark); real-client shot `king_teleport_mark`: the ring
+  reads clearly behind the player in the dark hall.
+
+### C93 (2026-12-19) Warnings on top of rubble (D93)
+- **Files:** `boss/ability/AbilityType.java` (`groundY`; rings and the cleave's arc and sweep use it).
+- **What:** each point of a ground warning sits on the top of the highest block within 2 of the floor with open space over it.
+- **Verified:** GameTest `groundWarningsSitOnTopOfRubble` (stone +1, slab +0.5, open floor 0, inside a pillar 0). Real client: the slam
+  ring's flames now show on the rubble block beside him.
+
+### C94 (2026-12-19) Walking into his hall starts the fight at once (D94)
+- **Files:** `boss/BossFight.java` (`tickReset`: before a fight the nearest player it can see inside its reset radius, by vanilla's
+  combat rules, is its target), `client/DevKingLab.java` (walk-in check at 0.5 s, was 3 s), `docs/BOSS_JSON.md` ("Starting a fight").
+- **What and why:** vanilla's target goal checks at random intervals; a player standing in the hall was engaged 10 or more ticks later,
+  sometimes seconds.
+- **Verified:** GameTest `theKingTakesThePlayerWhoWalksIntoHisHallAtOnce` in the real throne hall (the 5-high test arena hides a 5.6-block
+  King's eyes), with a survival test player (vanilla's mock player is always creative): engaged within 1 tick; with the fix removed it
+  failed twice (10 and 11 ticks). Real client: walk-in check PASS at 0.5 s.
+- **All checks after C91 to C94:** 151 JUnit, 0 failures; 75 GameTests pass; King scene 29/29, `-DencounterScenes=all` 80/80,
+  `tools/mp_pair.py` 24/24, each under the client lock. Seen once and not mine: `behemothloadswithitsriganditspartssitonthebody`
+  failed one GameTest run ("the front left greave low on the front left leg") and passed every run after.
+
 ### C100 (2026-12-19) 0.6 started: the Ironhide Behemoth, on branch `v0.6-beast` (worktree `Encounter-wt/beast`)
 - **Files:** `docs/VERSION_0.6.md` (D80 to D85), `docs/ANIMATION_QUALITY.md` (copied from the main checkout, where it was uncommitted).
 - **What:** the quadruped flagship asked by Ashraf through the coordinator: a siege beast with a ruined watchtower on its back, and
@@ -1199,8 +1235,6 @@ Format of an entry:
    a following camera for the charge in the lab.
 8. Boss music (C60 to C64, `docs/MUSIC.md`): merge `/encounter music errors` into `/encounter errors` (one line in `EncounterCommands`);
    dedicated server and two real players; the flagship's own tracks (0.5).
-10. Hollow King (C80 to C88), open: (a) no `on_death` hook, so the braziers stay lit after a kill (they go out on reset); a general
-    `on_death` command list would fix it. (b) The teleport has no warning where he lands (the follow-up cleave has its own). (c) In
-    places the hall's rubble hides part of the slam and Kingsfall rings. (d) His real music (D65; placeholder vanilla tracks now).
-    (e) The live AI engages a player by vanilla's random, sight-needing target check: up to a few seconds after you walk in.
-    (f) Not tested: a dedicated server, 3+ players, the hall rotated by `/encounter arena`.
+10. Hollow King (C80 to C94): (a) `on_death` (C91), (b) the teleport's landing mark (C92), (c) warnings on top of rubble (C93) and
+    (e) instant engagement (C94) are done. Open: (d) his real music (D65; the coordinator wires it). (f) Not tested: a dedicated
+    server, 3+ players, the hall rotated by `/encounter arena`.

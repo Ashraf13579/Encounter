@@ -21,12 +21,14 @@ import java.util.stream.Collectors;
  * {@code climb} (grips and stamina). The JSON stays flat; the codec is two halves joined with {@code Codec.mapPair} (DFU allows 16
  * fields per record codec), the same way {@link AbilityDef} does it, so every older boss file still loads.
  * 0.5 (D77): {@code on_reset} commands run as the boss, at its home, after a lost fight has put it back (put out the braziers that
- * the first phase's {@code on_enter} lit, remove a speed boost a later phase gave).
+ * the first phase's {@code on_enter} lit, remove a speed boost a later phase gave). {@code on_death} (D91) commands run as the boss,
+ * at its home, the moment it dies (put the braziers out after a kill too; {@code execute at @s} reaches where it fell).
  */
 public record BossDefinition(String name, double health, double armor, double speed, double attackDamage,
                              double followRange, double bodyMultiplier, boolean bodyHittable, ModelDef model, BarDef bar, List<PartDef> parts,
                              ResetDef reset, RespawnDef respawn, LootDef loot, ScalingDef scaling, List<PhaseDef> phases,
-                             AnimationsDef animations, BodyDef body, MovementDef movement, ClimbDef climb, List<String> onReset) {
+                             AnimationsDef animations, BodyDef body, MovementDef movement, ClimbDef climb, List<String> onReset,
+                             List<String> onDeath) {
 
     /** The 16 fields up to 0.3, unchanged. */
     private record Main(String name, double health, double armor, double speed, double attackDamage,
@@ -34,14 +36,15 @@ public record BossDefinition(String name, double health, double armor, double sp
                         ResetDef reset, RespawnDef respawn, LootDef loot, ScalingDef scaling, List<PhaseDef> phases) {}
 
     /** 0.4 and later: new top-level fields go here. */
-    private record Tech(AnimationsDef animations, BodyDef body, MovementDef movement, ClimbDef climb, List<String> onReset) {}
+    private record Tech(AnimationsDef animations, BodyDef body, MovementDef movement, ClimbDef climb, List<String> onReset,
+                        List<String> onDeath) {}
 
     /** The pre-0.4 constructor, for code and tests: every 0.4 field at its default. */
     public BossDefinition(String name, double health, double armor, double speed, double attackDamage,
                           double followRange, double bodyMultiplier, boolean bodyHittable, ModelDef model, BarDef bar, List<PartDef> parts,
                           ResetDef reset, RespawnDef respawn, LootDef loot, ScalingDef scaling, List<PhaseDef> phases) {
         this(name, health, armor, speed, attackDamage, followRange, bodyMultiplier, bodyHittable, model, bar, parts, reset, respawn, loot, scaling, phases,
-                AnimationsDef.DEFAULT, BodyDef.DEFAULT, MovementDef.DEFAULT, ClimbDef.NONE, List.of());
+                AnimationsDef.DEFAULT, BodyDef.DEFAULT, MovementDef.DEFAULT, ClimbDef.NONE, List.of(), List.of());
     }
 
     /** The 0.4 constructor (no {@code on_reset}). */
@@ -50,7 +53,16 @@ public record BossDefinition(String name, double health, double armor, double sp
                           ResetDef reset, RespawnDef respawn, LootDef loot, ScalingDef scaling, List<PhaseDef> phases,
                           AnimationsDef animations, BodyDef body, MovementDef movement, ClimbDef climb) {
         this(name, health, armor, speed, attackDamage, followRange, bodyMultiplier, bodyHittable, model, bar, parts, reset, respawn, loot, scaling, phases,
-                animations, body, movement, climb, List.of());
+                animations, body, movement, climb, List.of(), List.of());
+    }
+
+    /** The 0.5 constructor (no {@code on_death}). */
+    public BossDefinition(String name, double health, double armor, double speed, double attackDamage,
+                          double followRange, double bodyMultiplier, boolean bodyHittable, ModelDef model, BarDef bar, List<PartDef> parts,
+                          ResetDef reset, RespawnDef respawn, LootDef loot, ScalingDef scaling, List<PhaseDef> phases,
+                          AnimationsDef animations, BodyDef body, MovementDef movement, ClimbDef climb, List<String> onReset) {
+        this(name, health, armor, speed, attackDamage, followRange, bodyMultiplier, bodyHittable, model, bar, parts, reset, respawn, loot, scaling, phases,
+                animations, body, movement, climb, onReset, List.of());
     }
 
     /** Hitbox slots per boss: the entity reserves this many part ids when it is created, on both sides. */
@@ -80,7 +92,8 @@ public record BossDefinition(String name, double health, double armor, double sp
             BodyDef.CODEC.optionalFieldOf("body", BodyDef.DEFAULT).forGetter(Tech::body),
             MovementDef.CODEC.optionalFieldOf("movement", MovementDef.DEFAULT).forGetter(Tech::movement),
             ClimbDef.CODEC.optionalFieldOf("climb", ClimbDef.NONE).forGetter(Tech::climb),
-            Codec.STRING.listOf().optionalFieldOf("on_reset", List.of()).forGetter(Tech::onReset)
+            Codec.STRING.listOf().optionalFieldOf("on_reset", List.of()).forGetter(Tech::onReset),
+            Codec.STRING.listOf().optionalFieldOf("on_death", List.of()).forGetter(Tech::onDeath)
     ).apply(i, Tech::new));
 
     public static final Codec<BossDefinition> CODEC = Codec.mapPair(MAIN, TECH).codec().xmap(
@@ -88,10 +101,10 @@ public record BossDefinition(String name, double health, double armor, double sp
                 Main m = p.getFirst();
                 Tech t = p.getSecond();
                 return new BossDefinition(m.name, m.health, m.armor, m.speed, m.attackDamage, m.followRange, m.bodyMultiplier, m.bodyHittable,
-                        m.model, m.bar, m.parts, m.reset, m.respawn, m.loot, m.scaling, m.phases, t.animations, t.body, t.movement, t.climb, t.onReset);
+                        m.model, m.bar, m.parts, m.reset, m.respawn, m.loot, m.scaling, m.phases, t.animations, t.body, t.movement, t.climb, t.onReset, t.onDeath);
             },
             d -> Pair.of(new Main(d.name, d.health, d.armor, d.speed, d.attackDamage, d.followRange, d.bodyMultiplier, d.bodyHittable,
-                    d.model, d.bar, d.parts, d.reset, d.respawn, d.loot, d.scaling, d.phases), new Tech(d.animations, d.body, d.movement, d.climb, d.onReset))
+                    d.model, d.bar, d.parts, d.reset, d.respawn, d.loot, d.scaling, d.phases), new Tech(d.animations, d.body, d.movement, d.climb, d.onReset, d.onDeath))
     ).validate(BossDefinition::check);
 
     private static DataResult<BossDefinition> check(BossDefinition d) {

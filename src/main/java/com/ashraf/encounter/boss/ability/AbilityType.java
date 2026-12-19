@@ -72,13 +72,13 @@ public enum AbilityType {
             double r = c.def().radius();
             double[] edge = Arc.outline(c.direction().x, c.direction().z, r, c.def().angle(), 0.5);
             for (int i = 0; i + 1 < edge.length; i += 2)
-                c.level().sendParticles(ParticleTypes.FLAME, tip.x + edge[i], tip.y + 0.1, tip.z + edge[i + 1], 1, 0, 0, 0, 0);
+                c.level().sendParticles(ParticleTypes.FLAME, tip.x + edge[i], groundY(c.level(), tip.x + edge[i], tip.y, tip.z + edge[i + 1]) + 0.1, tip.z + edge[i + 1], 1, 0, 0, 0, 0);
             double fill = 1.0 - (double) ticksLeft / Math.max(1, c.def().telegraph());
             if (fill * r > 0.5) {
                 double[] sweep = Arc.outline(c.direction().x, c.direction().z, r * fill, Math.min(359, c.def().angle()), 0.6);
                 int curve = (int) Math.max(6, Math.ceil(Math.toRadians(Math.min(359, c.def().angle())) * r * fill / 0.6)) + 1;   // only the curved edge
                 for (int i = 0; i < curve && 2 * i + 1 < sweep.length; i++)
-                    c.level().sendParticles(ParticleTypes.SMOKE, tip.x + sweep[2 * i], tip.y + 0.15, tip.z + sweep[2 * i + 1], 1, 0, 0, 0, 0);
+                    c.level().sendParticles(ParticleTypes.SMOKE, tip.x + sweep[2 * i], groundY(c.level(), tip.x + sweep[2 * i], tip.y, tip.z + sweep[2 * i + 1]) + 0.15, tip.z + sweep[2 * i + 1], 1, 0, 0, 0, 0);
             }
         }
 
@@ -210,15 +210,19 @@ public enum AbilityType {
     TELEPORT("teleport") {
         @Override public void telegraph(AbilityContext c, int ticksLeft) {
             c.level().sendParticles(ParticleTypes.PORTAL, c.boss().getX(), c.boss().getY() + 1, c.boss().getZ(), 12, 0.5, 1, 0.5, 0.2);
+            // 0.5 (D92): the landing spot is marked for the whole warning (it follows the target, as the landing will)
+            Vec3 dest = teleportDestination(c);
+            if (dest == null) return;
+            if (ticksLeft == c.def().telegraph())
+                c.level().playSound(null, dest.x, dest.y, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 0.8F, 0.6F);
+            if (ticksLeft % 2 != 0) return;
+            ring(c, dest, 1.2, ParticleTypes.SOUL_FIRE_FLAME);
+            c.level().sendParticles(ParticleTypes.REVERSE_PORTAL, dest.x, dest.y + 0.3, dest.z, 6, 0.4, 0.1, 0.4, 0.05);
         }
 
         @Override public void execute(AbilityContext c) {
-            LivingEntity t = c.boss().getTarget();
-            if (t == null) return;
-            Vec3 back = t.getLookAngle().multiply(1, 0, 1).normalize().scale(-2.5);
-            Vec3 dest = t.position().add(back);
-            AABB moved = c.boss().getBoundingBox().move(dest.subtract(c.boss().position()));
-            if (!c.level().noCollision(c.boss(), moved)) dest = t.position();   // blocked: appear on the target instead
+            Vec3 dest = teleportDestination(c);
+            if (dest == null) return;
             c.level().sendParticles(ParticleTypes.PORTAL, c.boss().getX(), c.boss().getY() + 1, c.boss().getZ(), 20, 0.5, 1, 0.5, 0.3);
             c.boss().teleportTo(dest.x, dest.y, dest.z);
             c.level().sendParticles(ParticleTypes.PORTAL, dest.x, dest.y + 1, dest.z, 20, 0.5, 1, 0.5, 0.3);
@@ -422,6 +426,33 @@ public enum AbilityType {
         return new AABB(centre.subtract(r, 2, r), centre.add(r, 4, r));
     }
 
+    /** Where a teleport lands: 2.5 blocks behind its target (behind its view), or on it when that spot is blocked. Null: no target. */
+    public static Vec3 teleportDestination(AbilityContext c) {
+        LivingEntity t = c.boss().getTarget();
+        if (t == null) return null;
+        Vec3 back = t.getLookAngle().multiply(1, 0, 1).normalize().scale(-2.5);
+        Vec3 dest = t.position().add(back);
+        AABB moved = c.boss().getBoundingBox().move(dest.subtract(c.boss().position()));
+        return c.level().noCollision(c.boss(), moved) ? dest : t.position();   // blocked: appear on the target instead
+    }
+
+    /**
+     * 0.5 (D93): the height a ground warning is drawn at, at (x, z): the top of the highest block within 2 above or below {@code y} that
+     * has open space over it. Rubble, steps and slabs no longer hide a ring drawn at the floor's height.
+     */
+    public static double groundY(net.minecraft.world.level.Level level, double x, double y, double z) {
+        int bx = net.minecraft.util.Mth.floor(x), bz = net.minecraft.util.Mth.floor(z), by = net.minecraft.util.Mth.floor(y);
+        for (int dy = 2; dy >= -2; dy--) {
+            net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(bx, by + dy, bz);
+            var shape = level.getBlockState(pos).getCollisionShape(level, pos);
+            if (shape.isEmpty()) continue;
+            double top = pos.getY() + shape.max(net.minecraft.core.Direction.Axis.Y);
+            if (top > y + 2.01) continue;
+            if (level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty() || top < pos.getY() + 1) return top;
+        }
+        return y;
+    }
+
     private static void sound(AbilityContext c, net.minecraft.sounds.SoundEvent s, float vol, float pitch) {
         c.level().playSound(null, c.boss().getX(), c.boss().getY(), c.boss().getZ(), s, SoundSource.HOSTILE, vol, pitch);
     }
@@ -431,7 +462,8 @@ public enum AbilityType {
         int points = (int) Math.max(12, r * 6);
         for (int i = 0; i < points; i++) {
             double a = Math.PI * 2 * i / points;
-            c.level().sendParticles(p, centre.x + Math.cos(a) * r, centre.y + 0.1, centre.z + Math.sin(a) * r, 1, 0, 0, 0, 0);
+            double x = centre.x + Math.cos(a) * r, z = centre.z + Math.sin(a) * r;
+            c.level().sendParticles(p, x, groundY(c.level(), x, centre.y, z) + 0.1, z, 1, 0, 0, 0, 0);
         }
     }
 

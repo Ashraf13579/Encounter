@@ -30,6 +30,10 @@
     "attribute @s minecraft:generic.movement_speed modifier remove encounter:hollow_haste",
     "fill ~-30 ~-2 ~-30 ~30 ~1 ~30 minecraft:soul_campfire[lit=false] replace minecraft:soul_campfire[lit=true]"
   ],
+  "on_death": [
+    "fill ~-30 ~-2 ~-30 ~30 ~1 ~30 minecraft:soul_campfire[lit=false] replace minecraft:soul_campfire[lit=true]",
+    "execute at @s run particle minecraft:soul ~ ~2 ~ 1 1.5 1 0.02 80"
+  ],
   "parts": [
     { "id": "head", "bone": "head", "size": [0.9, 1.0], "offset": [0, 0.47, 0.05], "multiplier": 1.25 },
     { "id": "crown", "bone": "crown", "size": [1.05, 0.9], "offset": [0, 0.375, 0.05], "multiplier": 2.5, "climb_only": true },

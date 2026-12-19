@@ -49,7 +49,7 @@ Animation (0.4, GeckoLib bosses): `"animation": "slam"` plays the clip `slam_win
 | `pull` | radius, speed, damage | drags players toward the boss |
 | `dash` | speed, damage | lunge along the locked line, holding its speed for 10 ticks (covers about speed x 10 blocks), hurts the first player it touches |
 | `leap` | radius, damage, speed, at_target | jumps to the locked spot and slams on landing |
-| `teleport` | none | blinks behind the target |
+| `teleport` | none | blinks behind the target; during the warning a ring of blue fire marks the landing spot (behind the target, following it) and a low teleport sound plays there |
 | `summon` | mob, count | spawns helpers the boss's attacks never hurt; they are removed when the fight resets |
 | `effect` | radius, `effect` | potion effect on players in range |
 | `heal` | amount | heals that fraction of max health (0.25 = 25 %) |
@@ -77,6 +77,12 @@ from the boss's feet to the centre of the box, in world blocks (so it does not s
 Once the boss has a target, if no living player is within `reset.radius` of its home for `grace_ticks` (everyone died or ran), or the boss is pulled 1.5 x that far from home,
 it resets: heals (if `heal`), phase 0, parts repaired, back home, summons removed. `/encounter reset` does it by hand.
 `on_reset` (0.5, top level): commands run as the boss when it resets, at home, before its summons go: undo what `on_enter` changed (put out braziers, remove a speed modifier).
+`on_death` (0.5, top level): commands run as the boss the moment it dies, positioned at its home (so `~` is the arena, wherever it fell): tidy up after a win,
+as `on_reset` does after a loss. `execute at @s run ...` reaches the spot where it fell. Example: `"on_death": ["fill ~-30 ~-2 ~-30 ~30 ~1 ~30 minecraft:soul_campfire[lit=false] replace minecraft:soul_campfire[lit=true]"]`.
+
+## Starting a fight
+A boss starts its fight when it has a target and a player is within `reset.radius` of its home. Before a fight, the nearest player it can see inside that
+radius becomes its target at once (0.5; creative and spectator players are ignored), so walking into its hall starts the fight that moment.
 
 ## Respawn
 Only for bosses made with `/encounter place <boss>` (a spawner, saved with the world). When it dies the clock starts; it returns when `cooldown_seconds` have passed

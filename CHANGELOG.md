@@ -56,3 +56,9 @@
 - `"movement": {"wander": false}` keeps a placed boss where you put it until a fight starts (the King waits on his throne).
 - The shockwave's warning ring is now flame, easier to see at night.
 - The King plays placeholder music for now.
+
+## Unreleased (after 0.5.0)
+- After a kill the King's braziers go out (`on_death`, new for every boss: commands that run when it dies, at its home).
+- The King's teleport now marks where he will land (blue fire and a sound behind you) for its whole warning.
+- Warning rings and arcs are drawn on top of rubble and steps, so the hall no longer hides them.
+- A boss takes the player it sees in its arena as its target at once: walking into the hall starts the fight that moment.
