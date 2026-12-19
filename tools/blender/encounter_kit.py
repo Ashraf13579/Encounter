@@ -40,9 +40,10 @@ class Style:
     """A material: 5 colours (outline, shadow, base, light, highlight) and a painter kind (metal, cloth, trim, dark, glow).
     glow > 0 puts the style's lit pixels (or, for kind glow, all of them) into the glowmask."""
 
-    def __init__(self, pal, kind, glow=0.0):
+    def __init__(self, pal, kind, glow=0.0, painter=None):
         self.pal = np.array([rgb(p) for p in pal])
         self.kind, self.glow = kind, glow
+        self.painter = painter               # optional painter(w, h, face, rng) -> palette indices: a model's own material
 
 
 # ================================================================ painter: one tile per face (ported from Fantasia, fewer kinds)
@@ -56,6 +57,8 @@ def paint_index(w, h, style, face, rng, tone=0.0):
     v = j / max(h - 1, 1)
     noise = rng.uniform(-1, 1, (h, w))
     side, kind = face in SIDE, style.kind
+    if getattr(style, "painter", None):
+        return style.painter(w, h, face, rng) + tone
     if kind in ("metal", "trim"):
         if side:
             idx = (2.9 if kind == "trim" else 2.6) - 1.2 * v + 0.18 * noise

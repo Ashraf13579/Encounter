@@ -10,6 +10,9 @@ preview in Blender, and optionally install the files into the game's encounter_m
                (GAME_DIR is runs/client in this repo); then /encounter_models reload in game, or start the client
   --as         the model id to install as (default encounter:<id>); encounter:sample_geo replaces the test_geo boss's look
   --uninstall  removes exactly those 4 files again
+  --ship REPO  copies the 4 files into REPO/src/main/resources/assets/<ns>/... under the --as id, and the geo and animation
+               files into REPO/src/main/resources/data/<ns>/encounter/rig/ (the server rig copy that bone parts and grips need,
+               D41): the release files. Refused when a gate fails, like --install.
   --showcase   (judging only) writes the files with idle AND walk replaced by one loop through every clip, then gates are
                skipped for the animation set; install it to see every clip in GeckoLib itself before the code can trigger them
 
@@ -50,6 +53,7 @@ def main(argv=None):
     ap.add_argument("--uninstall", default="")
     ap.add_argument("--as", dest="as_id", default="")
     ap.add_argument("--showcase", action="store_true")
+    ap.add_argument("--ship", default="")
     a = ap.parse_args(argv)
 
     mod = importlib.import_module(a.script)
@@ -105,6 +109,21 @@ def main(argv=None):
     if R.failed() and not a.showcase:
         print("not installed: fix the failed gates first")
         return 1
+    if a.ship:
+        if a.showcase:
+            print("not shipped: a showcase build is for judging only")
+            return 1
+        ns, name = as_id.split(":", 1) if ":" in as_id else ("encounter", as_id)
+        res = os.path.join(a.ship, "src", "main", "resources")
+        dests = {k: os.path.join(res, "assets", ns, os.path.relpath(p, os.path.join(a.ship, "encounter_models", "assets", ns)))
+                 for k, p in targets(a.ship, as_id).items()}
+        dests["rig_geo"] = os.path.join(res, "data", ns, "encounter", "rig", name + ".geo.json")
+        dests["rig_anim"] = os.path.join(res, "data", ns, "encounter", "rig", name + ".animation.json")
+        src = dict(paths, rig_geo=paths["geo"], rig_anim=paths["anim"])
+        for k, dst in dests.items():
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(src[k], dst)
+            print("shipped", dst)
     if a.install:
         for k, dst in targets(a.install, as_id).items():
             os.makedirs(os.path.dirname(dst), exist_ok=True)

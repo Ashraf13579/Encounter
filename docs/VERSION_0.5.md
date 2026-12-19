@@ -54,3 +54,24 @@ costs money on the music tools; the rule is to quote the cost to Ashraf first. U
   structure and its place command, the trophy item, harness scenes for the whole fight, tests, docs. Starts on the template model (same bone
   names), swaps in the real model when the model session delivers.
 - Same rules as before: one game client at a time, commit by path, CHANGE.md numbers C70 to C79 (model) and C80 to C89 (fight).
+
+## D70 to D74. The model, as built (C70 to C74, decided by Claude in the model session; files in `docs/models/hollow_king/`)
+- **D70. One model id, `encounter:hollow_king`, on the biped contract at scale 1.5, with fight bones of its own.** 26 bones, 158 cubes,
+  5.63 blocks tall. Extra bones: `crown`, `core` (heart), `right_chest_plate` / `left_chest_plate`, `right_pauldron` / `left_pauldron`,
+  tassets, a three-bone cape. **Why:** the fight needs the chest to open, the heart to be its own target and the pauldrons to come off
+  (`hide_bone`), and those must be bones, not texture; keeping the biped contract means the server rig, grips and gates work unchanged.
+- **D71. Key poses are solved, not typed; tracks are splines between them; feet are locked.** Each key lists where the sword grip and
+  point go and a solver (`tools/blender/pose_solver.py`) finds the arm angles, keeping the left hand on a two-handed grip; clips are
+  Catmull-Rom tracks through keys with eases, anticipation and overshoot, and the shins are pinned to the ground per sample.
+  **Why:** a greatsword in two hands is the King's whole read; hand-typed angles left the hand off the grip and the feet sliding.
+- **D72. The cape is simulated.** A damped spring chain over the three cape bones with a floor, driven by the body's motion; loops run
+  several cycles to settle and close, one-shots start and end in the idle's cape state. **Why:** "the cape trailing" is what sells
+  weight at a distance, and keyed by hand it either sticks to the body or pops at clip boundaries.
+- **D73. The hollow is a set of clip variants plus phase base loops, not a second model.** `idle_hollow`, `walk_hollow`, `hit_hollow`
+  and `*_hollow` abilities carry the chest doors open (75 degrees) and a heartbeat; `phase_enter_hollow` bursts them open. The fight
+  picks them by phase `animations` (D77 b). **Why:** one texture and rig for all phases; the open state is data the fight already syncs.
+- **D74. Look: palette, glow only where it means something, painters per material.** Tarnished steel brightened until it holds its value
+  at night in the real client, dull gold kept for edges (it carries the shape in the dark hall), deep purple cloth; ghost-fire cyan only
+  in the visor slit, chest cracks and heart (the fight's weak point, so the glow teaches where to hit). Each material has its own painter
+  (brushed steel, gilt, tattered cloth, flame); box UV at 10.67 texels per block so Ashraf can repaint it in Blockbench. **Why:** the
+  first in-game run showed a near-black king and a face-like crack pattern; the changes came from the screenshots (C73).

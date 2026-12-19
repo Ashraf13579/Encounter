@@ -19,6 +19,8 @@ Format of an entry:
 - **Boss tech (0.4, C43 to C55, D40 to D49):** clips driven by the fight, hitbox parts and grips on animated bones (server rig copy),
   climbing with stamina and shake_off, flying, body size, glowmask; sample `test_knight`. Tests now 130 JUnit, 53 GameTests; real-client
   lab `bosstech` 17/17; two-player rig 18/18 (C55).
+- **Hollow King model (0.5, C70 to C74):** `encounter:hollow_king` shipped (26 bones, 158 cubes, 41 clips, all gates pass),
+  judged in the real client over the knight id; the fight file does not use it yet.
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -648,6 +650,82 @@ Format of an entry:
 - `./gradlew test`: 147 JUnit (130 before; +5 Arc, +2 marker, +9 King data and format, +1 schema `$ref`), all pass.
 - `./gradlew runGameTestServer`: 61 GameTests (53 before; +8 in `gametest/KingGameTests`), all pass.
 
+## 2026-12-19 (0.5, the Hollow King: the model session, C70 to C75; decisions D70 to D74 in `docs/VERSION_0.5.md`)
+
+### C70 (2026-12-19) Pipeline additions for a flagship model: texture painters, `--ship`, the pose solver
+- **Files:** `tools/blender/encounter_kit.py` (`Style(..., painter=None)`; `paint_index` uses the style's painter when given),
+  `tools/blender/make_boss.py` (`--ship REPO`), new `tools/blender/pose_solver.py`, `tools/blender/README.md`.
+- **What:** (1) a style may carry its own painter `f(w, h, face, rng) -> index grid`, so a model can paint brushed steel, gilt,
+  tattered cloth or flame per cube without touching the kit; the template does not pass one and builds byte for byte as before.
+  (2) `make_boss.py NAME --ship REPO [--as ns:id]` copies geo, animation, texture and glowmask into
+  `src/main/resources/assets/<ns>/{geo,animations,textures}/entity/` and geo + animation into `data/<ns>/encounter/rig/` (the server
+  rig copy, D41; Open work 7). It refuses with `--showcase` and when any gate fails. (3) `pose_solver.py MODEL [KEY...]` solves key
+  poses: for each key the model lists where the sword grip and point should be (and the left hand on the grip for two-handed keys), and
+  a Nelder-Mead search over the arm, forearm and item rotations finds them; it prints a `KEY = {...}` block to paste into the model.
+- **Why:** a flagship needs more than the template's flat palette noise, and posing a two-handed greatsword by hand-typed angles made
+  the left hand float off the grip in every first try.
+- **Verified:** template still builds with all gates passing; `--ship` used for the King (C74).
+
+### C71 (2026-12-19) The Hollow King model (`tools/blender/hollow_king.py`, id `encounter:hollow_king`)
+- **Files:** new `tools/blender/hollow_king.py`; outputs in `tools/blender/out/hollow_king/` and copies in `docs/models/hollow_king/`.
+- **What:** biped rig contract plus extra bones, scale 1.5: **26 bones, 158 cubes, 5.63 blocks tall, 4.03 wide, texture 128 x 256
+  box UV (10.67 texels per block)**. Silhouette first: very wide stacked pauldrons with a standing guard, a tall crown of eight spikes
+  with one broken, an ankle-length cape in three bones (`cape`, `cape_mid`, `cape_low`) with eight tattered strips, a greatsword on
+  `right_item` (blade 20 units, ricasso, quillons, gem pommel). Tarnished dark steel, dull gold trim and heraldry, deep purple cape and
+  tabard, a fur mantle. Glowmask (ghost-fire cyan) only in the visor's T slit, the chest cracks and the heart. Extra bones for the
+  fight: `right_chest_plate` / `left_chest_plate` (hinged doors on the chest, void-black inside faces, an asymmetric crack pattern so
+  the pair does not read as a face), `core` (the heart: a shaped flame, deep cyan edges to a white core), `crown`, `right_pauldron` /
+  `left_pauldron` (breakable, for `hide_bone`), `right_tasset` / `left_tasset`, `cape*`.
+- **Why:** D61's brief; D70, D74.
+- **Verified:** all gates pass; silhouette fill 0.48, far view 41 px tall; in game C73.
+
+### C72 (2026-12-19) His clips (41 in the file)
+- **What:** `idle` (3.2 s), `walk` (1.2 s, 2.74 blocks/s), `hit`; hollow variants `idle_hollow`, `walk_hollow`, `hit_hollow` (chest
+  doors open 75 degrees, heartbeat, tremble); `death` (4 s: recoil, stagger, kneels on the planted sword, the heart slows and stops,
+  slumps, the sword falls flat); `phase_enter_duel` (salute), `phase_enter_court` (sword to the sky, the call; also as `phase_enter`),
+  `phase_enter_hollow` (hunch, jerks, the doors burst open with overshoot, roar). Windup/release pairs: `cleave`, `lunge`, `slam`,
+  `shake`, `beam`, `guard`, `summon`, `teleport`, `kingsfall`, and hollow versions `cleave_hollow`, `lunge_hollow`, `slam_hollow`,
+  `shake_hollow`, `beam_hollow` (same swing, chest open). Each one-shot has anticipation, an overshoot and a settle; the cape is a
+  damped spring chain with a floor, so it trails and swings after every move and starts and ends in the idle's cape state (D72).
+  Feet are locked to the ground per sample (D71); pauldrons counter-rotate 80 % of the arm so they stay on the shoulder.
+- **Mapping for the fight (suggested):** cleave -> `cleave` (hollow `cleave_hollow`), dash/lunge -> `lunge`, leap -> `slam`, shield ->
+  `guard`, summon -> `summon` (not `phase_enter`), shake_off -> `shake`, beam -> `beam`, teleport -> `teleport`, Kingsfall shockwave ->
+  `kingsfall`; phase `animations` in the hollow: idle `idle_hollow`, walk `walk_hollow`, hit `hit_hollow`; phase enter clips
+  `phase_enter_duel` / `phase_enter_court` / `phase_enter_hollow`; `walk_speed` 2.74.
+- **Verified:** gates (loops close, windup -> release gaps, ground, walk speed, swing); every clip rendered in Blender
+  (`hollow_king_preview.jpg`); in game only as stills of the clips the lab plays (C73).
+
+### C73 (2026-12-19) Judged in the real client (`-DencounterScenes=king`, five runs, model installed over `encounter:knight`)
+- **How:** the fight file still uses `encounter:knight`, so each build was installed into `runs/client/encounter_models` as
+  `knight` (hot reload), and the King lab's shots were judged; runs 2 to 4 with checking builds, run 5 with the release files.
+- **Changed because of what the shots showed:** run 1: the steel was near black at night and the gold dull -> brighter palettes; the
+  chest cracks were pale, and two mirrored crack plates read as a face -> saturated cracks, a different left plate; the face ridge hid
+  the visor's T stem -> shorter ridge. Run 3: the open doors showed grey slabs inside -> void-black inside faces, opening 100 -> 75
+  degrees. Run 3: the heart was a flat pale square (glow renders full bright) -> a shaped heart painted as flame. Run 4: the pauldron
+  stood up like a shield in `guard` and the cleave windup -> exact 80 % counter-rotation by axis-angle.
+- **Run 5 (release files), honest:** good: by day and at night the silhouette reads at once (pauldrons, crown, cape, sword); the T
+  visor and the chest cracks glow and the steel holds its value at night; the gold trim carries the shape in the dark hall; from far
+  down the nave at night he is a crowned dark shape with a cyan face and chest, readable; the hollow enter with the soul particles is
+  the strongest image; the guard pose no longer lifts the pauldron. Weak: 158 cubes is far less sculpting than the 586 of the best
+  reference, and close up (climbing) the large flat steel faces and 10.7 texels per block look coarse; the chest doors read as slabs
+  from the side; in the lab the chest did not stay open in the hollow and the broken pauldron stayed on (the fight file has no hollow
+  phase `animations` yet, and the pauldron was never broken in that run, so `hide_bone` was not reached). Lab RESULT: 26 PASS, 3 FAIL: "the King stands on his throne"
+  (placement, not the model), and the pauldron pick/break pair (the hitbox is the knight rig's arm box: from the lab's spot the
+  forearm box wins, C84). Those need the fight file moved to this rig.
+- **Not verified:** motion in game (stills only); `shake*`, `beam_hollow` in game; the chest staying open and `hide_bone` with this
+  model; the model id `encounter:hollow_king` with its own server rig in a fight; the texture opened in Blockbench; shaders.
+
+### C74 (2026-12-19) Shipped
+- **Files:** `assets/encounter/geo/entity/hollow_king.geo.json`, `assets/encounter/animations/entity/hollow_king.animation.json`,
+  `assets/encounter/textures/entity/hollow_king.png`, `hollow_king_glowmask.png`, `data/encounter/encounter/rig/hollow_king.geo.json`,
+  `.animation.json` (by `make_boss.py hollow_king --ship . --as encounter:hollow_king`); `docs/models/hollow_king/` (sources, gates,
+  silhouette, preview, six in-game jpgs). Removed from `runs/client/encounter_models` (only `pack.mcmeta` left).
+- **Open (fight session):** point `hollow_king.json` at `encounter:hollow_king` and retune parts and grips to this rig (suggested,
+  blocks: crown bone `crown` offset [0,0.375,0.05] size [1.05,0.9]; head [0,0.47,0.05] size [0.9,1.0]; heart bone `core` [0,0,0.3]
+  size [0.6,0.7]; pauldrons bones `right_pauldron`/`left_pauldron` offset [-+0.375,-0.19,0] size [1.0,0.8] with the same bones as
+  `hide_bone`; torso [0,0.89,0] size [1.5,1.4]; sword `right_item` [0,0,1.55]; grips torso [0,0.375,-0.6] and [0,1.3,-0.6], pauldron
+  tops [-+0.28,0.25,-0.4], crown [0,0.2,-0.6]); use the clip mapping in C72; then a king lab run to judge motion.
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
@@ -661,8 +739,10 @@ Format of an entry:
 4. Model provider abstraction (GeckoLib first, client-side proxy of other mods' mobs second; C9). The hot-reload spike is done (C18). Next: a read-only animation timeline viewer, then keyframe editing that writes into `encounter_models`.
 5. Later versions (designed, not built): alignment/faction points (kill entities to gain or lose points), parties, quests and quest boards, GUI editors, in-game model and animation editor, the 20 to 25 Blender-made bosses (scripted Blender pipeline, same as WMD and Fantasia).
 6. Keep the brain map (`docs/brain_map/index.html` and the artifact) in step with what is built.
-7. Boss pipeline (C40 to C42): the code it needed is built (C43 to C55: glow layer, clips, walk speed, night shots). Next: the first
-   flagship on the biped template (0.5); `make_boss.py` should also copy geo + animation into `data/<ns>/encounter/rig/` (D41).
+7. Boss pipeline (C40 to C42): the code it needed is built (C43 to C55: glow layer, clips, walk speed, night shots). The first
+   flagship is built and shipped (the Hollow King, C70 to C74; `make_boss.py --ship` copies the server rig, D41). Next: the fight file
+   on `encounter:hollow_king` with parts, grips and clips retuned (C74 Open), then a lab run judging motion; more sculpting (cubes)
+   and texel density if close-up climbing shots stay coarse.
 9. Boss tech (C43 to C56): (parts logic moved out in C56.) A flying boss in the real client (needs a flyer model). Logout while climbing with a real disconnect. Grip reach
    from a standing jump is tight with the default 2.0 (the knight uses 2.5, C56); consider a larger default.
    Vanilla's third-person camera can still enter a huge boss when the player stands against it (vanilla ignores entities).

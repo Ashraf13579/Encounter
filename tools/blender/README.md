@@ -34,10 +34,13 @@ picks up a new install in about a second (C18).
 | `rig_contract.py` | Bone names per body type (biped in use; quadruped and flyer reserved), the standard animation set, limits. |
 | `gates.py` | Quality gates on the exported files. Exit 1 on a FAIL. |
 | `blender_view.py` | Blender: silhouette sheet and textured pose preview, built from the exported files. |
-| `make_boss.py` | One command: export, gates (writes `<id>_gates.md`), renders, install / uninstall. |
+| `make_boss.py` | One command: export, gates (writes `<id>_gates.md`), renders, install / uninstall, and `--ship REPO [--as ns:id]` (copies the four files into `assets/` and geo + animation into `data/<ns>/encounter/rig/`; refuses on a gate FAIL or with `--showcase`). |
 | `biped_template.py` | The biped rig and a blockout of the 2.5x armoured knight-king, with the full animation set. |
+| `hollow_king.py` | The Hollow King (`encounter:hollow_king`, 0.5 flagship): model with its own painters (`Style(..., painter=f)`), solved key poses, cape spring, hollow variants, 41 clips. |
+| `pose_solver.py` | `python pose_solver.py MODEL [KEY...]`: solves arm/forearm/item rotations so the sword grip and point (and the left hand on a two-handed grip) reach the targets a model lists in `KEY_TARGETS`; prints a `KEY = {...}` block. |
 | `fantasia_original/` | Fantasia's `boss_kit.py` and `boss_stage.py` as they were (reference only; they import bpy and Fantasia's staff kit). |
 | `../../docs/models/biped_knight/` | The template's exported files, gate report, silhouette and preview, kept in git. |
+| `../../docs/models/hollow_king/` | The King's exported files, gates, silhouette, preview and in-game shots. |
 
 A new boss is a new script with `build()` returning `(model, clips, META)`; copy `biped_template.py` and keep the bone names.
 
