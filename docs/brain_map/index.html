@@ -92,7 +92,7 @@ ol.qs li{background:var(--surface);border:1px solid var(--line);padding:12px 14p
 <body>
 <div class="wrap">
   <header>
-    <div class="eyebrow">NeoForge 1.21.1 · Java 21 · 0.1 to 0.4 built</div>
+    <div class="eyebrow">NeoForge 1.21.1 · Java 21 · 0.1 to 0.7 built, 0.8 in progress</div>
     <h1>Encounter Mod <span>brain map</span></h1>
     <p class="lede">Working title. A shared encounter layer for map makers: data-driven boss fights, party PvE, new PvP, quests and lore, with GUI editors. WMD and Fantasia plug in through optional bridges.</p>
   </header>
@@ -124,7 +124,7 @@ ol.qs li{background:var(--surface);border:1px solid var(--line);padding:12px 14p
     <ol class="qs" id="qs"></ol>
   </section>
 
-  <div class="note"><strong>Sources.</strong> Updated after 0.4 (18 Dec 2026) from CHANGE.md and docs/VERSION_0.2.md to 0.4.md. Fantasia is independent of Encounter. Fantasia D122 (drop duels, add found spell books) is proposed, not approved.</div>
+  <div class="note"><strong>Sources.</strong> Updated 19 Dec 2026 (after 0.7, during 0.8) from CHANGE.md and docs/VERSION_0.2.md to 0.8.md. Fantasia is independent of Encounter. Fantasia D122 (drop duels, add found spell books) is proposed, not approved.</div>
 </div>
 
 <script>
@@ -143,11 +143,11 @@ const VERSIONS = [
   {v:'0.2', n:'Parties + alignment', d:'Done: parties, scaling, shared kills, factions, fight events, two-player tests'},
   {v:'0.3', n:'Party II',        d:'Done: party screen (key O), party XP and levels 1-10, data-driven perks'},
   {v:'0.4', n:'Boss tech',       d:'Done: climbing, hitboxes on bones, fight-driven animations, glow, flying, boss music, Music Triggers bridge, Blender pipeline'},
-  {v:'0.5', n:'First flagship',  d:'The biped knight-king, end to end, judged in game'},
-  {v:'0.6', n:'Quests',          d:'Quest JSON, objectives, quest board, dialogue, party quests give party XP'},
-  {v:'0.7', n:'Flagships 2 + 3', d:'Quadruped siege beast (climbing showcase), flyer'},
-  {v:'0.8', n:'PvP',             d:'Arenas, team modes, alignment PvP'},
-  {v:'0.9', n:'Editors',         d:'Boss editor GUI, quest/dialogue editors, animation timeline'},
+  {v:'0.5', n:'The Hollow King', d:'Done: biped flagship, 260-cube model, 41 clips to the animation bar, throne hall, three phases, on_death, music pieces'},
+  {v:'0.6', n:'Ironhide Behemoth', d:'Done: quadruped flagship with a climbable tower, quadruped template; Ash Warg (40 min) and Gravewarden (33 min) prove the templates'},
+  {v:'0.7', n:'Vaelith, the Storm Wyrm', d:'Done: winged flagship, flight as moves (take-off, landing, dive, crash), sky abilities, winged template, showcase video'},
+  {v:'0.8', n:'Quests',          d:'In progress: quest JSON, 6 objective types, party quests, quest board, log (J), HUD tracker, NPC givers and dialogue'},
+  {v:'0.9', n:'PvP + editors',   d:'Arenas, team modes, alignment PvP; boss, quest and dialogue editor GUIs'},
   {v:'1.0', n:'Release',         d:'Polish, balance, more bosses on the three rigs'},
   {v:'later', n:'Not scheduled', d:'Ideas with no version yet'}
 ];
@@ -166,8 +166,13 @@ const IDEAS = [
  ['b6','boss','0.1','done','Hitbox parts and weak points','Up to 12 parts, breakable, phase-exposed, body_hittable; tested with a real crosshair.'],
  ['b7','boss','0.1','done','Wipe, reset, respawn','Lost fight resets; placed bosses return by rules.'],
  ['b9','boss','0.1','done','Command hook','Commands as abilities, on_enter and on part break.'],
- ['b10','boss','0.5','decided','Flagship 1: knight-king (biped)','First flagship, end to end.'],
- ['b12','boss','0.7','decided','Flagships 2 and 3','Quadruped siege beast, flyer.'],
+ ['b10','boss','0.5','done','The Hollow King (biped flagship)','Three phases in his throne hall; every clip judged in game, frame by frame.'],
+ ['b16','boss','0.5','done','Animation quality bar','Anticipation, weight, overlap, settle; slow-motion reels and written reviews per boss.'],
+ ['b17','boss','0.5','done','on_death commands','The braziers go out when the King dies.'],
+ ['b18','boss','0.6','done','Ironhide Behemoth (quadruped flagship)','Climb the tower, tear the anchors; leg plates; charge with a real wind-up.'],
+ ['b19','boss','0.6','done','Templates guide and proof bosses','docs/TEMPLATES.md; Ash Warg and Gravewarden built from the templates in under an hour.'],
+ ['b20','boss','0.7','done','Flight as moves','Take-off crouch, landing compress, dive, crash and stay down, perch.'],
+ ['b12','boss','0.7','done','Vaelith, the Storm Wyrm (winged flagship)','Lightning breath, gust, dive; climb her while grounded; glowing storm veins at night.'],
  ['b13','boss','0.4','done','Climbing on bosses','Grip points on bones, stamina, shake_off, climb-only weak points.'],
  ['b14','boss','0.4','done','Hitboxes on animated bones','Weak points move with the animation.'],
  ['b15','boss','0.4','done','Blender pipeline','Kit, rig contracts, quality gates, silhouette test; biped knight template in game.'],
@@ -181,13 +186,15 @@ const IDEAS = [
  ['p8','party','0.3','done','Party XP and levels','From time together, kills with a member near, boss kills; levels 1-10.'],
  ['p9','party','0.3','done','Party perks','Auras, party XP bonus, experience bonus, extra boss loot, extra slot (JSON).'],
  ['a1','pvp','0.2','done','Alignment factions','Point rules (kill, tag, boss, player by standing), tiers, kept through death.'],
- ['v1','pvp','0.8','decided','Arena dome and rules','Dome, countdown, time limit, rules as JSON.'],
- ['v2','pvp','0.8','idea','Team modes','Scoreboard teams.'],
- ['v3','pvp','0.8','idea','Boss-assisted PvP','A neutral boss teams fight over.'],
- ['q1','quest','0.6','decided','Quest JSON and objectives','Kill, collect, boss, talk, region, faction tier.'],
- ['q4','quest','0.6','decided','Quest board block','No existing mod has one.'],
- ['q5','quest','0.6','decided','Dialogue trees','Conditions on flags and faction tiers.'],
- ['q6','quest','0.6','idea','Lore codex','Unlocks as flags are set.'],
+ ['v1','pvp','0.9','decided','Arena dome and rules','Dome, countdown, time limit, rules as JSON.'],
+ ['v2','pvp','0.9','idea','Team modes','Scoreboard teams.'],
+ ['v3','pvp','0.9','idea','Boss-assisted PvP','A neutral boss teams fight over.'],
+ ['q1','quest','0.8','done','Quest JSON and objectives','Kill, boss, collect, deliver, reach, flag; stages; prerequisites; rewards.'],
+ ['q2','quest','0.8','done','Party quests','Progress stored on the party; party XP; optional party_range against AFK credit.'],
+ ['q4','quest','0.8','done','Quest board block','Boards show their own quest lists; accept and turn in.'],
+ ['q7','quest','0.8','done','Quest log and HUD tracker','J opens the log; up to 3 tracked quests on screen.'],
+ ['q5','quest','0.8','decided','NPC givers and dialogue trees','Being built: dialogue JSON with conditions and actions; the Hollow Herald.'],
+ ['q6','quest','later','idea','Lore codex','Unlocks as flags are set.'],
  ['t1','tools','0.9','decided','Boss editor GUI','Phase timeline, drag abilities in.'],
  ['t3','tools','0.9','decided','Quest graph editor','Node view of quests and dialogue.'],
  ['t5','tools','0.1','done','AI authoring','JSON schema, prompt guide, blind-tested.'],
@@ -202,8 +209,8 @@ const IDEAS = [
  ['f4','fx','0.9','idea','Stage cinematics','Skippable shots at stage changes.']
 ];
 const QUESTIONS = [
- ['Q1','Push 0.4 to GitHub?','Committed locally; 0.1 to 0.3 are pushed.'],
- ['Q2','Knight-king look and story (0.5)?','Claude proposes from the biped template; Ashraf can redirect.']
+ ['Q1','The three Hollow King phase loops','Ashraf makes them in Google\'s music tool (prompts in docs/music/HOLLOW_KING_PROMPTS.md); the short pieces are done.'],
+ ['Q2','Sounds for the bosses','Lists only, in docs/sounds/; nothing generated yet.']
 ];
 const STATUS = ['done','decided','idea','open','risk'];
 

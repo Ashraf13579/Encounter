@@ -22,7 +22,7 @@ import biped_template as T  # noqa: E402
 from hollow_king import blotch, grid  # noqa: E402  (shared painter noise)
 
 # ================================================================ 1. what it is
-META = {"body": "biped", "scale": 1.0, "id": "gravewarden", "glow_bones": ["head", "core"]}
+META = {"body": "biped", "scale": 1.0, "id": "gravewarden", "glow_bones": ["head", "core", "cape", "right_item"]}
 
 # ================================================================ 2. look
 def bone_paint(w, h, face, rng):
@@ -63,6 +63,7 @@ STYLES = {
     "wood": K.Style(["#1c120a", "#33210f", "#4d3319", "#664627", "#82603a"], "dark", painter=wood),
     "edge": K.Style(["#2c3134", "#545c61", "#7d878d", "#aab4ba", "#dfe6ea"], "metal"),
     "soul": K.Style(["#0f4a1c", "#1f8a33", "#4fd35f", "#a8f5a0", "#f0fff0"], "glow", glow=1.0),
+    "soulrim": K.Style(["#0c3216", "#134a22", "#1d6630", "#2a8040", "#38994f"], "glow", glow=1.0),   # C139: a faint glow, the rim
 }
 
 # ================================================================ 3. the model (file coordinates: front is -z, his right is -x)
@@ -103,6 +104,9 @@ def build_model():
     cloak = M.bone("cape", "torso", (0, 50, 3))                                  # the grave-cloak: tattered, on a spring
     cloak.box("rag", (0, 39, 3.5), (13, 22, 1), paint={"south": [cloak_tears]}, face_style={"north": "dark"})
     cloak.box("rag", (0, 50, 2.5), (14, 2, 3))                                   # its gathered top on the shoulders
+    cloak.box("soul", (0, 27, 3.5), (13, 2, 1))                                  # C138, C139: a soul-lit hem, so the cloak reads at night
+    for sx in (-1, 1):
+        cloak.box("soulrim", (sx * 6.5, 39, 3.5), (1, 20, 1))                    # and faint edges down both sides
     core = M.bone("core", "torso", (0, 44, 0))
     core.box("soul", (0, 44, 0), (4, 5, 3))                                      # the soul-fire: the weak point
 
@@ -117,6 +121,7 @@ def build_model():
                                            (-2.5, 3.5, 3, -4), (2.5, 3.5, 3, 4))):
         head.box("iron", (x, 63.5 + hgt / 2, z), (1, hgt, 1), rotation=(0, 0, -lean), pivot=(x, 63.5, z),
                  tone=0.15 if k % 2 else 0.0)                                    # a crown of nails, driven through the helm
+    head.box("soulrim", (0, 61, 0), (8, 1, 8))                                   # C139: a faint soul rim under the helm, round the skull
     jaw = M.bone("jaw", "head", (0, 56, 0))
     jaw.box("bone", (0, 55, -1), (5, 2, 5))
 
@@ -143,6 +148,8 @@ def build_model():
     item.box("edge", (-7, 27, -41), (1, 2, 6))                                   # a long spear point
     item.box("iron", (-7, 27, -27.5), (2, 2, 1))                                 # binding below the head
     item.box("iron", (-7, 27, -36.5), (3, 3, 3))                                 # the socket
+    item.box("soul", (-7, 27, 8), (3, 3, 2))                                     # C138, C139: soul-lit bands at both ends of the shaft,
+    item.box("soul", (-7, 27, -25.5), (3, 3, 2))                                 # so its length reads at night
     return M
 
 

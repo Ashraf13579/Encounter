@@ -70,26 +70,47 @@ public final class KingArenaGameTests {
     }
 
     /** D103: a player he can see inside his arena is his target at once (vanilla's goal took up to seconds, at random). In his hall. */
-    @GameTest(template = ARENA, timeoutTicks = 40)
+    @GameTest(template = ARENA, timeoutTicks = 70)
     public static void theKingTakesThePlayerWhoWalksIntoHisHallAtOnce(GameTestHelper h) {
         BlockPos corner = h.absolutePos(new BlockPos(0, 60, 0));
         Arenas.Placed placed = Arenas.place(h.getLevel(), Encounter.id("throne_hall"), corner, Rotation.NONE);
         h.assertTrue(placed != null && placed.bosses().size() == 1, "the hall and its King");
         BossSpawners.Spawner sp = placed.bosses().get(0);
         BossEntity b = h.getLevel().getEntitiesOfClass(BossEntity.class, AABB.of(placed.box())).get(0);
+        // C99: the hall reaches 30 blocks past the test's own plot, into chunks that only tick when a neighbouring test happens to load
+        // them; there the King never ticked (tickCount 0) and never engaged, 2 runs in 6. In play the player's own chunks keep it ticking.
+        forceLoad(h, placed.box(), true);
         ServerPlayer[] p = new ServerPlayer[1];
-        int[] at = {-1};
-        h.runAfterDelay(4, () -> p[0] = survivor(h, Vec3.atBottomCenterOf(corner.offset(15, 1, 28))));   // walked in, 23 blocks down the nave
+        int[] at = {-1}, came = {-1}, ticks = {-1};
         // registered here: onEachTick inside a delayed callback crashes vanilla's test loop (C88)
-        h.onEachTick(() -> { if (p[0] != null && at[0] < 0 && b.getTarget() == p[0] && b.fight().engaged()) at[0] = (int) h.getTick(); });
-        h.runAfterDelay(30, () -> {
-            int after = at[0] - 4;
+        h.onEachTick(() -> {
+            // the player walks in (23 blocks down the nave) once the forced chunks have the King ticking two ticks in a row
+            if (p[0] == null && b.tickCount > ticks[0] && ticks[0] > 0 && h.getTick() >= 4) {
+                p[0] = survivor(h, Vec3.atBottomCenterOf(corner.offset(15, 1, 28)));
+                came[0] = (int) h.getTick();
+            }
+            ticks[0] = b.tickCount;
+            if (p[0] != null && at[0] < 0 && b.getTarget() == p[0] && b.fight().engaged()) at[0] = (int) h.getTick();
+        });
+        h.runAfterDelay(50, () -> {
+            h.assertTrue(p[0] != null, "the King never ticked (tickCount " + b.tickCount + ")");
+            int after = at[0] - came[0];
+            String why = at[0] >= 0 ? "" : "; target " + b.getTarget() + ", engaged " + b.fight().engaged() + ", boss ticking " + h.getLevel().isPositionEntityTicking(b.blockPosition()) + " (tickCount " + b.tickCount
+                    + "), player ticking " + h.getLevel().isPositionEntityTicking(p[0].blockPosition()) + ", sees " + b.getSensing().hasLineOfSight(p[0])
+                    + ", boss " + b.position() + " home " + b.home() + ", player " + p[0].position() + " " + p[0].gameMode.getGameModeForPlayer()
+                    + ", players near " + h.getLevel().players().stream().filter(o -> o.distanceTo(b) < 64).map(o -> o.getName().getString() + "@" + (int) o.distanceTo(b)).toList();
             h.getLevel().getServer().getPlayerList().remove(p[0]);
             BossSpawners.get(h.getLevel().getServer()).remove(sp);
             b.discard();
-            h.assertTrue(at[0] >= 0 && after <= 1, "engaged " + (at[0] < 0 ? "never" : after + " ticks after the player came in"));
+            forceLoad(h, placed.box(), false);
+            h.assertTrue(at[0] >= 0 && after <= 1, "engaged " + (at[0] < 0 ? "never" + why : after + " ticks after the player came in"));
             h.succeed();
         });
+    }
+
+    private static void forceLoad(GameTestHelper h, net.minecraft.world.level.levelgen.structure.BoundingBox box, boolean on) {
+        for (int cx = box.minX() >> 4; cx <= box.maxX() >> 4; cx++)
+            for (int cz = box.minZ() >> 4; cz <= box.maxZ() >> 4; cz++) h.getLevel().setChunkForced(cx, cz, on);
     }
 
     /** D101: the mark drawn during the warning is where he lands. */

@@ -225,6 +225,12 @@ public enum AbilityType {
             if (dest == null) return;
             c.level().sendParticles(ParticleTypes.PORTAL, c.boss().getX(), c.boss().getY() + 1, c.boss().getZ(), 20, 0.5, 1, 0.5, 0.3);
             c.boss().teleportTo(dest.x, dest.y, dest.z);
+            // C99: a blink keeps no momentum; his walk carried on and slid him about 0.1 off the mark he had shown
+            c.boss().setDeltaMovement(Vec3.ZERO);
+            c.boss().getNavigation().stop();
+            c.boss().setSpeed(0);
+            c.boss().setZza(0);
+            c.boss().setXxa(0);
             c.level().sendParticles(ParticleTypes.PORTAL, dest.x, dest.y + 1, dest.z, 20, 0.5, 1, 0.5, 0.3);
             sound(c, SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F);
         }

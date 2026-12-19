@@ -1506,6 +1506,22 @@ Format of an entry:
   was the one value nobody used. 2.5 makes a new man-sized boss climb as the shipped ones do. No shipped boss changes.
 - **Verified (C96 to C98):** 161 JUnit, 0 failures; all 88 GameTests pass.
 
+### C99 (2026-12-19) Three flaky GameTests: an unticked hall, a blink that kept momentum, a Behemoth that turned
+- **Files:** `gametest/KingArenaGameTests.java`, `boss/ability/AbilityType.java` (teleport execute), `gametest/BehemothGameTests.java`
+  (`partAt`).
+- **`theKingTakesThePlayerWhoWalksIntoHisHallAtOnce`** failed 2 runs in 6 with "engaged never" after the warg and Gravewarden tests
+  joined the batch. Cause, from a fuller failure message: the King's `tickCount` was 0 and his chunk was not entity-ticking. The hall
+  reaches 30 blocks past the test's 9x9 plot, into chunks that tick only when a neighbouring test happens to load them, and the batch
+  layout changed. Not an engagement bug: he can see the survival player, and in play the player's own chunks keep the hall ticking. Now
+  the test force-loads the hall's chunks (and unloads them after), and the player walks in once the King has ticked twice in a row, so
+  the "within 1 tick" check measures engagement, not chunk loading. The failure message now names the target, line of sight, ticking
+  and the players near.
+- **`theTeleportLandsOnItsMark`** failed once, 0.1 blocks off on the jump tick itself: the boss kept its walk's momentum through the
+  blink and slid off the mark it had shown. A real fault, though small: the teleport now stops its motion and its path on landing.
+- **`behemothloadswithitsriganditspartssitonthebody`** (seen before, C94) measured its parts in world axes, assuming the Behemoth still
+  faced +z after 4 ticks; it sometimes turns. `partAt` now measures in the boss's own frame (body yaw).
+- **Verified:** `runGameTestServer` 10 runs in a row, all 90 pass (before: 5 of 10 runs failed); 164 JUnit, 0 failures.
+
 ### C100 (2026-12-19) 0.6 started: the Ironhide Behemoth, on branch `v0.6-beast` (worktree `Encounter-wt/beast`)
 - **Files:** `docs/VERSION_0.6.md` (D80 to D85), `docs/ANIMATION_QUALITY.md` (copied from the main checkout, where it was uncommitted).
 - **What:** the quadruped flagship asked by Ashraf through the coordinator: a siege beast with a ruined watchtower on its back, and
@@ -1833,6 +1849,105 @@ Format of an entry:
 - **Verified:** in-game reel take 3 (lock 05:39:20 to 05:42:19; the loop measured 64.15 s against 64.15 s); the Hollow King's
   export still byte-identical; `cleanTest test runGameTestServer` 164 JUnit with 0 failures, 89/89 GameTests.
 
+### C135 (2026-12-19) The 0.7 showcase video: lab `showcase`, five bosses, music from the incoming pieces
+- **Files:** new `src/main/java/com/ashraf/encounter/client/DevShowcase.java` (dev only, `-DencounterScenes=showcase`, not in
+  `all`), one line in `DevShots.java`; new `tools/blender/ingame_reel/showcase_edit.py`; new `docs/showcase/`
+  (`encounter_0.7_showcase.mp4`, `contact_sheet.jpg`, `night_ash_warg.jpg`, `night_gravewarden.jpg`).
+- **What:** one run of the real client films all five bosses with the shipped boss files (their own ability choice calmed,
+  the real abilities forced on cue, as the fight labs do):
+  - the Hollow King in his throne hall (placed as `/encounter arena` does): intro dolly and orbit, the walk-in that lights the
+    braziers, cleave, leap and slam, the court (phase change), the beam, the hollow (phase change), two hits on the open heart,
+    then Kingsfall;
+  - the Ash Warg at night: intro, howl, pounce, frenzy (phase change), pounce;
+  - the Gravewarden at night: intro, sweep, chop and its shockwave, risen (phase change), the chop that raises skeletons;
+  - the Ironhide Behemoth: intro, gore, stomp, tail sweep, a charge filmed from the side, rampage (phase change), then a real
+    climb with the player's keys (jump, use, forward) and attack clicks on a tower anchor;
+  - Vaelith: perched, take-off, dive, breath, crash dive, two hits on the open core, the storm (phase change), lightning, then
+    killed in the air.
+  The camera is a client `Marker` set every tick with its old position and rotation kept, so the renderer interpolates and
+  dollies and orbits are smooth (the labs' `moveTo` snaps at 20 Hz). Long lenses (fov 32 to 40), low eyes (0.5 to 1.6 blocks),
+  slow orbits. Brightness "Bright" for the run, so the night beats read. Each beat logs `[Show] CUE <name> <epoch ms>`; a 1 s
+  black mark at the start ties the log to the recording, and `showcase_edit.py` cuts every beat from it.
+- **The video:** 143 s at 1280x720, 30 fps. Title cards and captions are in the reel style (Consolas, yellow captions bottom
+  left, boss and phase bottom right). The music is the existing pieces in `docs/music/incoming/`, mixed with ffmpeg and no
+  new generation: `king_intro` under the opening, a stinger at each of the six phase changes (`king_court_enter` and
+  `king_hollow_enter` in turn, faded after 8 s), and `king_victory` over the last 20 s. Between them there is no game sound
+  (gdigrab records no audio).
+- **Why these choices:** recording a single run keeps every boss in the same world and light. The edit is driven by the
+  cues, so a retake needs no hand timing. Only the King has music, so his pieces carry the whole reel.
+- **Verified:** take 2 under the lock (05:58 to 06:02:13), all `[Show] RESULT` lines pass: the King on his throne, the heart
+  struck twice (13.0 each), climbed the Behemoth (grip 11), the core struck twice (13.0 each), flying before the air death
+  (6.93 blocks up). Take 1 (lock about 05:55 to 05:57:25) crashed at the Behemoth climb: the client boss has no definition
+  object. Fixed by reading `BossRegistry` instead.
+- **Open:** in the Hollow King's slam shot a pillar covers the left third of the frame; it is kept, since a retake was not
+  worth another lock slot. Red heart particles show above some bosses when they are forced or struck; their source was not
+  looked into.
+
+### C136 (2026-12-19) Night checks: the Ash Warg's cinders and the Gravewarden's soul-glow, in game
+- **Files:** `docs/showcase/night_ash_warg.jpg`, `docs/showcase/night_gravewarden.jpg`; open work item 12.
+- **Ash Warg at night (time 18000):** the cinder particles read clearly on and around the body, also at default brightness
+  (take 1). The body itself is dark grey with no glow of its own: at default brightness it almost disappears against the
+  night sky, and only the cinders mark it; at "Bright" its outline reads. The ember eye is a pixel or two at fight distance.
+- **Gravewarden at night:** the eye sockets and the chest glow green and read at default brightness. The soul-fire particles
+  (blue) read strongly, most of all on the phase change. The bone body stays readable; the dark cloak and the halberd shaft
+  are lost against the sky.
+
+### C137 (2026-12-19) Showcase review: the hearts, the white blob and the black frames (coordinator)
+- **Hearts above the bosses:** not shipped code. The dev labs' `DevBossTechLab.calm()` replaced every phase's abilities with a
+  dummy `heal` of 0, and after a phase change the boss picks it; the heal telegraph sends `ParticleTypes.HEART`. It is now an
+  empty `command` ability, whose telegraph shows nothing. No shipped boss has a `heal` ability. Vanilla `DAMAGE_INDICATOR`
+  hearts still show where the player really strikes (the King's heart, Vaelith's core): that is vanilla's melee feedback.
+- **The white blob (about 1:10):** it is the Gravewarden's sweep, not the Warg. The cleave ability's vanilla `SWEEP_ATTACK`
+  particles land on the player, and the camera stood right beside the player with a long lens. The camera now films from the
+  far side (`DevShowcase`).
+- **The black frames (one before "Perched" and around every card):** not a cut gap. Every title card faded in from black
+  and out to black over 0.4 s. The cards are now hard cuts, as in the reel (`showcase_edit.py`). After the fix, no frame of
+  the video has a mean luma under 3.
+- **Verified:** take 3 under the lock (about 06:10 to 06:13:36), with all `[Show] RESULT` lines passing; the re-cut video's
+  contact sheet shows no hearts at any phase change. `test` 164 JUnit, 0 failures.
+
+### C138 (2026-12-19) Night boost: the Warg's ember seams and eyes, the Gravewarden's hem and shaft bands
+- **Files:** `tools/blender/ash_warg.py`, `tools/blender/gravewarden.py` (`glow_bones` adds `cape` and `right_item`); the
+  shipped geo, rig, texture and glowmask files of both (`make_boss.py --ship`, all gates pass); the animations are unchanged.
+- **What:** the Warg gets a cinder seam along each flank (chest 12 long, loins 16 long), and its eyes are 2 wide and sit
+  out of the brow's shade. The Gravewarden gets a soul-lit hem under the cloak and soul bands at both ends of the halberd
+  shaft (by the butt cap and below the head).
+- **Verified:** in the showcase take 3 (`docs/showcase/night_*.jpg`) both seams read as lit lines on the Warg's flanks at
+  night, and the shaft bands and hem show where the dark wood and cloth used to vanish.
+
+### C139 (2026-12-19) The Warg and the Gravewarden read at night at default brightness (branch `v0.6-night`)
+- **Files:** `tools/blender/ash_warg.py`, `tools/blender/gravewarden.py`, their shipped geo, rig, texture and glowmask files
+  (`make_boss.py --ship`, all gates pass: Warg 97 cubes, Gravewarden 72; the animations are unchanged); `DevShowcase.nightCheck`
+  and a `nightcheck` scene in `DevShots` (dev only); `docs/showcase/night_default_{side_6,side_12,front_12}.jpg`.
+- **What:**
+  - Warg: the flank seams are 2 tall, with a seam down each haunch and a crack down each shoulder; the eyes are 2 x 2.
+  - Gravewarden: the cloak hem is 2 tall, with faint glowing edges down both sides of the cloak; there is a faint soul rim
+    round the skull under the helm; the shaft bands are 2 deep. The rim and edges use a new `soulrim` style, a glow
+    palette about a third as bright as `soul`, so they outline him without competing with the weak point.
+- **Why:** C138's boost read only at "Bright"; most players play at default (gamma 0.5).
+- **Verified:** `-DencounterScenes=nightcheck` under the lock (06:18 to 06:18:48, then 06:19 to 06:19:36 after moving the
+  Gravewarden off the Warg's line). At midnight and default brightness, both read from 6 and 12 blocks, side and front: the
+  Warg's seams trace its flank and its eyes show from the front; the Gravewarden's outline (cloak edges, rim, shaft bands,
+  hem) is clear. Not seen: in the rain, in a forest, or in the Nether.
+
+### C140 (2026-12-19) The flagships at night at default brightness; the Behemoth gets a face (branch `v0.6-night2`)
+- **Files:** `tools/blender/ironhide_behemoth.py` (two face painters, `ember_crack` and `ember_nostrils`); the shipped
+  `ironhide_behemoth.png` and `_glowmask.png` only. The geo, rig and animation files are byte-identical. A new dev scene,
+  `DevShowcase.nightCheckFlagships` (`-DencounterScenes=nightcheck2`). Stills: `docs/showcase/night_default_flagships.jpg`
+  and `night_default_behemoth_front.jpg`.
+- **The check:** each flagship alone on open ground at midnight, gamma 0.5 (the default), AI off so it holds its facing;
+  side views at 6 and 12 blocks, front at 12. Then the King in his hall at night, engaged so the braziers burn, from the nave
+  (12 blocks) and the throne steps (6).
+  - **Ironhide Behemoth:** the anchor seats, the goad brand and the tower top read well from the side. From the front, the
+    way a charge comes, nothing glowed: the eyes are on the sides of the head. **Boosted:** a glowing crack painted across
+    the ramming plate and ember-lit nostrils, on existing faces. Re-checked: the front now shows both from 12 blocks.
+  - **Vaelith:** reads from every view (glowing scale flecks, membrane veins, and the core from the front). Not changed.
+  - **The Hollow King:** reads from the front (the cage and core glow, the eye slit) and in his hall at night. From the side
+    on open ground he is dim, since his glow faces forward. He lives indoors, so this is not changed; noted as open.
+- **Verified:** `nightcheck2` under the lock three times (released 06:22:31, 06:25:39, 06:26:55): the first run was the
+  survey, the second showed the boost but the Behemoth had turned away, and the third ran with AI off. `make_boss --ship`:
+  all gates pass (39 bones, 372 cubes). `test runGameTestServer`: 164 JUnit, 0 failures; 90/90 GameTests.
+
 ### C95 (2026-12-19) Coordinator: 0.7 lands on main with the Warg and the templates guide
 - main fast-forwarded to `v0.7-dragon` (386522a, which already held main b709138), then `v0.6-warg` (4d6bff6) merged in. The only
   conflict was CHANGE.md's state block; both lines are kept.
@@ -1845,6 +1960,11 @@ Format of an entry:
 - `mod_version` 0.5.0 to 0.7.0 (0.6 and 0.7 had not bumped it).
 - Verified twice on main: `cleanTest test runGameTestServer` 161 JUnit, 87/87 GameTests.
 - Flaky: `theTeleportLandsOnItsMark` (C92) failed once in 4 dragon-branch runs (landed 0.28 blocks off). Open work.
+
+### C100a (2026-12-19) Coordinator: brain map after 0.7
+- `docs/brain_map/index.html` and the artifact (version 1797657468-0a29): versions as built (0.5 the Hollow King, 0.6 the Behemoth plus
+  the template proofs, 0.7 Vaelith, 0.8 quests in progress; PvP moves to 0.9 with the editors); new ideas b16 to b20, q2, q7; open
+  questions are now the King's phase loops and the boss sounds.
 
 ## Open work (keep this list current)
 
@@ -1866,10 +1986,12 @@ Format of an entry:
    from a standing jump is tight with the default 2.0 (the knight uses 2.5, C56); consider a larger default.
    Vanilla's third-person camera can still enter a huge boss when the player stands against it (vanilla ignores entities).
 11. Ironhide Behemoth (0.6): the sound events in `docs/sounds/ironhide_behemoth_SOUNDS.md` are listed only, not made; `hit` is a
-   small flinch; the ember anchor seats are quiet at night at fight distance (a bigger seat or a pulse; coordinator: fine for now);
+   small flinch; at night at default brightness the anchor seats read from the side, and the front has a glowing crack and
+   nostrils since C140. The Hollow King is dim from the side outdoors at night (his glow faces forward; C140, not changed);
    a following camera for the charge in the lab.
-12. Ash Warg (C116, C131): sounds listed only; its cinders have not been checked at night in game. Gravewarden (C132):
-   sounds listed only; not checked at night.
+12. Ash Warg (C116, C131): sounds listed only. Night checked (C136); ember seams and brighter eyes added (C138). Gravewarden
+   (C132): sounds listed only. Night checked (C136); a soul-lit hem and shaft bands added (C138). Readable at default brightness
+   since C139 (checked at midnight on open ground, not in rain or forest).
 8. Boss music (C60 to C64, `docs/MUSIC.md`): `/encounter errors` lists music problems since C97. Open: a dedicated server and two real
    players; the flagship's own tracks (0.5).
 10. Hollow King (C80 to C94): (a) `on_death` (C91), (b) the teleport's landing mark (C92), (c) warnings on top of rubble (C93) and
