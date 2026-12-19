@@ -1273,6 +1273,22 @@ Format of an entry:
   was the one value nobody used. 2.5 makes a new man-sized boss climb as the shipped ones do. No shipped boss changes.
 - **Verified (C96 to C98):** 161 JUnit, 0 failures; all 88 GameTests pass.
 
+### C99 (2026-12-19) Three flaky GameTests: an unticked hall, a blink that kept momentum, a Behemoth that turned
+- **Files:** `gametest/KingArenaGameTests.java`, `boss/ability/AbilityType.java` (teleport execute), `gametest/BehemothGameTests.java`
+  (`partAt`).
+- **`theKingTakesThePlayerWhoWalksIntoHisHallAtOnce`** failed 2 runs in 6 with "engaged never" after the warg and Gravewarden tests
+  joined the batch. Cause, from a fuller failure message: the King's `tickCount` was 0 and his chunk was not entity-ticking. The hall
+  reaches 30 blocks past the test's 9x9 plot, into chunks that tick only when a neighbouring test happens to load them, and the batch
+  layout changed. Not an engagement bug: he can see the survival player, and in play the player's own chunks keep the hall ticking. Now
+  the test force-loads the hall's chunks (and unloads them after), and the player walks in once the King has ticked twice in a row, so
+  the "within 1 tick" check measures engagement, not chunk loading. The failure message now names the target, line of sight, ticking
+  and the players near.
+- **`theTeleportLandsOnItsMark`** failed once, 0.1 blocks off on the jump tick itself: the boss kept its walk's momentum through the
+  blink and slid off the mark it had shown. A real fault, though small: the teleport now stops its motion and its path on landing.
+- **`behemothloadswithitsriganditspartssitonthebody`** (seen before, C94) measured its parts in world axes, assuming the Behemoth still
+  faced +z after 4 ticks; it sometimes turns. `partAt` now measures in the boss's own frame (body yaw).
+- **Verified:** `runGameTestServer` 10 runs in a row, all 90 pass (before: 5 of 10 runs failed); 164 JUnit, 0 failures.
+
 ### C100 (2026-12-19) 0.6 started: the Ironhide Behemoth, on branch `v0.6-beast` (worktree `Encounter-wt/beast`)
 - **Files:** `docs/VERSION_0.6.md` (D80 to D85), `docs/ANIMATION_QUALITY.md` (copied from the main checkout, where it was uncommitted).
 - **What:** the quadruped flagship asked by Ashraf through the coordinator: a siege beast with a ruined watchtower on its back, and

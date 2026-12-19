@@ -46,7 +46,9 @@ public final class BehemothGameTests {
 
     private static Vec3 partAt(BossEntity b, int slot) {
         BossPart p = (BossPart) b.getParts()[slot];
-        return new Vec3(p.getX() - b.getX(), p.getY() + p.getBbHeight() / 2 - b.getY(), p.getZ() - b.getZ());
+        // in the boss's own frame (x left, z forward), as if it faced +z: it may turn in its first ticks (C99: 1 run in 10 failed so)
+        double dx = p.getX() - b.getX(), dz = p.getZ() - b.getZ(), yaw = Math.toRadians(b.yBodyRot);
+        return new Vec3(dx * Math.cos(yaw) + dz * Math.sin(yaw), p.getY() + p.getBbHeight() / 2 - b.getY(), -dx * Math.sin(yaw) + dz * Math.cos(yaw));
     }
 
     private static float hitPart(GameTestHelper h, BossEntity b, int slot, float amount) {
