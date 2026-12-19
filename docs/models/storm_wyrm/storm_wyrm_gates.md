@@ -16,12 +16,12 @@ PASS  texture: UVs inside          ok
 PASS  texture: no shared texels    ok
 PASS  texture: texel density       16.0 to 16.0 texels per block in game at scale 1 (want 8 to 32, even)
 PASS  texture: faces painted       ok
-PASS  glowmask: present            3646 glowing texels
+PASS  glowmask: present            6783 glowing texels
 PASS  glowmask: on the model       ok
 PASS  glowmask: head               44 glowing texels on bone head
 PASS  glowmask: core               280 glowing texels on bone core
-PASS  glowmask: right_membrane_1   567 glowing texels on bone right_membrane_1
-PASS  glowmask: left_membrane_1    579 glowing texels on bone left_membrane_1
+PASS  glowmask: right_membrane_1   1188 glowing texels on bone right_membrane_1
+PASS  glowmask: left_membrane_1    1196 glowing texels on bone left_membrane_1
 PASS  pose: feet on the ground     lowest point y=0.00 units (want 0)
 PASS  pose: height in game         4.46 blocks at scale 1 (want 2 to 8)
 PASS  geometry: no floating parts  every cube touches the body

@@ -42,7 +42,7 @@ final class DevWyrmLab {
     private static Marker camera;
     private static volatile double ground;
     private static volatile int bossId = -1;
-    private static volatile boolean tracking;
+    private static volatile boolean tracking, below;
 
     static int run(Minecraft mc, int t) {
         int s = t;
@@ -81,6 +81,9 @@ final class DevWyrmLab {
         }));
         DevShots.at(s + 60, () -> check(mc, (b, p) -> result("take-off clip on the ground", b.action().clip().equals("takeoff") && !b.flight().flying(), b.action().toString())));
         DevShots.at(s + 100, () -> check(mc, (b, p) -> result("airborne after the take-off", b.flight().flying(), "dy " + fmt(b.getY() - ground))));
+        // the players' view of a flyer: from the ground, straight up at her hovering (C160)
+        DevShots.at(s + 102, () -> below = true);
+        DevShots.at(s + 146, () -> below = false);
         // a dive through a target in front of the player
         DevShots.at(s + 150, () -> force(mc, a -> a.type().equals("dive") && !a.land(), 0.5, 7.5, false));
         DevShots.at(s + 178, () -> check(mc, (b, p) -> result("diving", b.flight().diving(), b.action().toString())));
@@ -89,7 +92,10 @@ final class DevWyrmLab {
         DevShots.at(s + 270, () -> check(mc, (b, p) -> result("landing move first (the gust waits)", b.flight().busy() && b.action().clip().equals("land")
                 && b.fight().activeAbility() == null, b.action().toString())));
         DevShots.at(s + 310, () -> check(mc, (b, p) -> result("on the ground for the gust", !b.flight().flying(), b.action().toString())));
-        // grounded land_ticks (7.5 s), then she takes off by herself; the crash dive at a target near the player
+        // grounded land_ticks (7.5 s), then she takes off by herself; the crash dive at a target near the player. Night for the
+        // grounded wait and the take-off: the value contrast and the glow at night (C160)
+        DevShots.at(s + 330, () -> DevShots.server(mc, (level, p) -> level.setDayTime(18000)));
+        DevShots.at(s + 565, () -> DevShots.server(mc, (level, p) -> level.setDayTime(6000)));
         DevShots.at(s + 560, () -> check(mc, (b, p) -> result("in the air again", b.flight().flying(), "dy " + fmt(b.getY() - ground))));
         DevShots.at(s + 570, () -> force(mc, a -> a.type().equals("dive") && a.land(), 0.5, 9.5, false));
         DevShots.at(s + 615, () -> check(mc, (b, p) -> result("crashed and grounded", !b.flight().flying() && b.flight().groundedFor() > 60,
@@ -104,7 +110,7 @@ final class DevWyrmLab {
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             check(mc, (b, p) -> b.flight().ground(200));   // long enough for the climb and the strikes
         });
-        DevShots.at(c + 3, () -> standBehind(mc));
+        DevShots.at(c + 8, () -> standBehind(mc));   // just before the jump: the grips move as the crash settles
         DevShots.at(c + 10, () -> mc.options.keyJump.setDown(true));
         DevShots.at(c + 12, () -> mc.options.keyJump.setDown(false));
         for (int k : new int[] {13, 15, 17, 19}) DevShots.at(c + k, () -> {   // like a player pressing use on the way up
@@ -150,6 +156,10 @@ final class DevWyrmLab {
         if (!(e instanceof BossEntity b)) return;
         Vec3 eye = new Vec3(20.5, ground + 7.0, -8.5);
         Vec3 at = b.position().add(0, 2.6, 0).scale(0.8).add(new Vec3(0.5, ground + 1.5, 4.5).scale(0.2));
+        if (below) {   // on the ground a little in front of and beside her, looking up
+            eye = new Vec3(b.getX() + 2.5, ground + 1.6, b.getZ() - 4.0);
+            at = b.position().add(0, 1.0, 0);
+        }
         if (camera == null) camera = new Marker(EntityType.MARKER, mc.level);
         Vec3 d = at.subtract(eye);
         camera.moveTo(eye.x, eye.y, eye.z, (float) Math.toDegrees(Math.atan2(-d.x, d.z)), (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))));

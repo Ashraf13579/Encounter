@@ -85,3 +85,28 @@ Files:
     animator blends from wherever the hover is, so this only shows in the reel.
 - **Not judged here**: sounds (there are none yet, see `docs/sounds/storm_wyrm_SOUNDS.md`), the clips under the fight's own control
   (those are in `storm_wyrm_fight.mp4`, C158), night.
+
+## Take 3 (after the coordinator's notes, C160)
+The coordinator's checklist, checked against the clip data and the real client:
+1. **Value contrast, day and night: was failing, now fixed.** Take 2 read as one dark mass: a navy back, near-black membranes
+   and a mid-grey belly, and at night she nearly vanished. The changes:
+   - The down face of every scale cube from head to tail tip and on the legs now uses a pale storm-grey "under" scale (110 cubes).
+   - The flanks lighten toward the belly (countershading).
+   - The membranes are lighter slate-blue, with lighter still undersides (172 cubes). Every membrane strip has glowing veins, and
+     the veins are brighter.
+   - The horns and claws are lighter ivory.
+   - The tip of every dorsal spine is storm-lit (emissive blue-white): a dotted line of light from the neck to the tail.
+   - The core and eyes glow as before.
+
+   Stills: `storm_wyrm_from_below.png` (from the ground, looking up at her hovering: a pale belly and legs under slate wings) and
+   `storm_wyrm_night.png` (night: the vein-lit wings draw her shape, the spine dots and the core mark the body). Still true: at
+   night her body between the lights stays dark. That is by design (a storm-dark wyrm lit by her own lightning), but worth judging.
+2. **Wing beats with weight: already in, checked in the data.** In the hover, the body rises 6 units (0.4 blocks) through the
+   downstroke and peaks at its bottom. The upstroke folds. The hand trails the arm by up to 10° (14° in the fly beat).
+3. **Anticipation: already in.** The take-off crouch is the first third on the ground. The breath windup draws the neck back and
+   swells the chest. The dive windup rears up and tucks. The tail windup coils the tail to the far side and turns the body away.
+4. **Landing: already in.** The flare and leg reach, touchdown at a third (the impact frame the server lands on), a squash of -10,
+   then the absorb and settle.
+
+The shot from below is in the fight video too (`storm_wyrm_fight.mp4`, "From below, as players see her"), along with a night stretch
+(grounded and taking off). The reel (`storm_wyrm_clips_ingame.mp4`, contact sheet) was re-recorded with the new palette.

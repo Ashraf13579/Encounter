@@ -25,7 +25,7 @@ Format of an entry:
   `/encounter arena`, Crown Shard, per-player loot, +150 Light and Shadow; boss-maker features cleave, combos (`then`), `on_reset`,
   beam `at_target`, phase base clips, `hide_bone`, `movement.wander`, health past 1024. Tests 147 JUnit, 66 GameTests; King lab
   28/28, all scenes 79/79, two-player rig 24/24 (C89, on the 260-cube model).
-- **Vaelith, the Storm Wyrm (0.7, C150 to C159, branch `v0.7-dragon`):** the winged template and the first flyer flagship
+- **Vaelith, the Storm Wyrm (0.7, C150 to C160, branch `v0.7-dragon`):** the winged template and the first flyer flagship
   (`encounter:storm_wyrm`, 34 clips, all gates pass), flight as moves (take-off, landing, dive, crash, perch), sky abilities (dive,
   gust, tail_strike, lightning), `when` air/ground. Seen in the real client: every clip (reel, C157) and the fight (lab `wyrm` 19/19,
   `docs/models/storm_wyrm/storm_wyrm_fight.mp4`, C158).
@@ -713,6 +713,29 @@ Format of an entry:
   files in 0.7), `docs/models/storm_wyrm/` (gates, silhouette, preview, reel, contact sheet, before and after, review, fight video); `docs/BOSS_JSON.md`
   gains the four sky abilities, `when`, the `land` order, take-off/landing/perch, the air clips and `@grounded`/`@airborne`.
 
+### C160 (2026-12-19) Vaelith: value contrast for day, night and from below; merge of main (0.5); grab reach
+- **Why:** the coordinator's model notes: it must read at 20 blocks, by day and night; a light belly and membranes against a dark
+  back; glowing weak points; light horns and claws; a shot from below. Take 2 read as one dark mass, and at night she vanished.
+- **What (`tools/blender/storm_wyrm.py`, model reshipped, all gates pass):**
+  - a pale "under" scale on the down face of every body-chain scale cube;
+  - countershaded flanks;
+  - lighter membranes with lighter undersides, veins on every strip and brighter;
+  - lighter ivory horns;
+  - storm-lit (emissive) dorsal spine tips.
+
+  The wing-beat weight, anticipation and landing were checked against the clip data: already in (ANIMATION_REVIEW.md, take 3).
+- **Lab `wyrm`:** a camera on the ground looking up at her hovering, and night over the grounded wait and the take-off. Take 5:
+  20/20 PASS. The fight video, the reel (take 3) and the contact sheet were re-cut and re-recorded; new stills
+  `storm_wyrm_from_below.png` and `storm_wyrm_night.png`.
+- **Grab reach 2.5 -> 3.0** (`storm_wyrm.json`): take 4 missed the grab twice, because the back grip was 2.7 blocks from the hands
+  at the top of a standing jump while the crash settled. A 4.5-block-tall flyer needs the longer reach.
+- **Reel tool:** `storm_wyrm_process.py` finds the crop from the last full loop only (the world still loading at the start made it
+  the whole frame).
+- **Merge of main (0.5, the Hollow King):** `MovementDef` keeps `wander` and the 0.7 take-off, landing and perch fields;
+  `BossParts` both grounds a flyer with a broken wing and syncs hidden bones; `DevShots` runs the king and wyrm scenes. A phase's own
+  idle and walk (D77) are ground loops; in the air hover and fly play, and a phase's hit still gets its `_air` version.
+  155 JUnit, 75 GameTests, all pass after the merge.
+
 ## 2026-12-19 (0.5, the Hollow King: the fight session, C80 to C89; decisions D75 to D79 in `docs/VERSION_0.5.md`)
 
 ### C80 (2026-12-19) Ability library for the King: `cleave`, combos (`then`), `on_reset`, beam `at_target`, shockwave timing ring
@@ -1129,4 +1152,4 @@ Format of an entry:
 11. Vaelith (0.7, C150 to C159): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); a longer walk stride and a
     walk_speed near 1.5; a livelier idle; a smaller hit_air flinch; the 264-degree dive_release rotation warning; a gate for the
     ground-penetration check of C157 (now a scratch script); a perch arena (a high perch she lands on, not flat ground); two real
-    players on her; the grab works only near the top of a standing jump (reach 2.5 vs back grip 2.45 up): consider a low tail or leg grip.
+    players on her; her body at night is dark between its lights (by design; judge it).

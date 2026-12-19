@@ -55,8 +55,9 @@ if len(runs) >= 2:
     print("measured loop %.2f s, expected %.2f s" % ((runs[1][1] - runs[0][1]) / FPS, R["total"]))
 
 # per frame: the box of rows / columns holding at least 4 dark pixels (lone dark grass pixels do not count); then the extremes
+# only over the last full loop period (the frames the cut is read from): the first seconds can be the world still loading
 boxes = []
-for m in masks:
+for m in masks[max(0, len(masks) - int(PERIOD)):]:
     cols, rows = np.nonzero(m.sum(0) >= 4)[0], np.nonzero(m.sum(1) >= 4)[0]
     if len(cols) and len(rows):
         boxes.append((cols[0], rows[0], cols[-1], rows[-1]))

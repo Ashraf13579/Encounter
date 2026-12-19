@@ -60,6 +60,8 @@ def scales(w, h, face, rng):
         idx = idx - 0.9
     if face in K.SIDE and h >= 4:
         idx[0, :] += 0.5
+    if face in K.SIDE:
+        idx = idx + 0.9 * (j / max(h - 1, 1)) ** 2   # countershading: the flanks lighten toward the belly (C160)
     return idx + (rng.uniform(0, 1, (h, w)) < 0.02) * 0.9
 
 
@@ -102,11 +104,14 @@ def maw(w, h, face, rng):
 STYLES = {
     "scale": K.Style(["#0c1016", "#19212c", "#28354a", "#3d5070", "#6a80a3"], "metal", painter=scales),
     "scale_dark": K.Style(["#07090d", "#10151c", "#1a2230", "#283447", "#3e4f69"], "metal", painter=scales),
-    "belly": K.Style(["#1e2024", "#3a3d43", "#5c6068", "#82878f", "#b2b7bf"], "metal", painter=plates),
-    "membrane": K.Style(["#07061a", "#110e2e", "#1c1a47", "#2a2a62", "#3d3f86"], "cloth", painter=web),
+    "belly": K.Style(["#3c4552", "#66717f", "#939eab", "#bcc5cf", "#e4e9ef"], "metal", painter=plates),
+    "under": K.Style(["#4a5462", "#76818f", "#a3aebb", "#c8d0da", "#eef2f6"], "metal", painter=plates),
+    "membrane_under": K.Style(["#2c3a64", "#43568a", "#6378ae", "#889ccc", "#b4c4ea"], "cloth", painter=web),
+    "spine": K.Style(["#3a8ad8", "#6cc0ff", "#a8e0ff", "#e0f6ff", "#ffffff"], "glow", glow=1.0),
+    "membrane": K.Style(["#1a2246", "#2c3a6c", "#435694", "#6278b6", "#90a6da"], "cloth", painter=web),
     "vein": K.Style(["#0a3a6e", "#1a72c9", "#3fa8ff", "#9fdcff", "#f0fbff"], "glow", glow=1.0),
-    "horn": K.Style(["#1b1712", "#3e372b", "#6d6350", "#a39678", "#d8ccb0"], "trim", painter=horn),
-    "horn_tip": K.Style(["#0a0908", "#181512", "#2a251f", "#3f382f", "#574e42"], "dark"),
+    "horn": K.Style(["#3a3428", "#6e6550", "#a09478", "#cdc2a4", "#f2ead4"], "trim", painter=horn),
+    "horn_tip": K.Style(["#1c1915", "#35302a", "#544c42", "#7a6f60", "#a39684"], "dark"),
     "eye": K.Style(["#2a6fc0", "#5fb4ff", "#a6e1ff", "#dff5ff", "#ffffff"], "glow", glow=1.0),
     "core": K.Style(["#06306a", "#1062c4", "#3aa4ff", "#a8e4ff", "#ffffff"], "glow", glow=1.0, painter=crystal),
     "maw": K.Style(["#070406", "#14080c", "#230d13", "#34121b", "#4a1a26"], "dark", painter=maw),
@@ -126,8 +131,8 @@ def veins(seed, n=3):
         for _k in range(n if h > 6 else 1):
             x = int(rng.integers(1, w - 1))
             for y in range(h):
-                if rng.uniform() < 0.8:
-                    o.append((x, y, "vein", 2 if rng.uniform() < 0.7 else 3))
+                if rng.uniform() < 0.85:
+                    o.append((x, y, "vein", 3 if rng.uniform() < 0.6 else 4))
                 x = int(min(w - 1, max(0, x + rng.choice([-1, 0, 0, 1]))))
         return o
     return f
@@ -250,13 +255,45 @@ def paint_veins(M):
     for side in ("right", "left"):
         for k, n in ((1, 2), (2, 2), (3, 1), (4, 1)):
             for i, c in enumerate(M.bones["%s_membrane_%d" % (side, k)].cubes):
-                if c.size[2] >= 6 and (i + k) % 2 == 0:
+                if c.size[2] >= 6:
                     c.paint = {"up": [veins(1000 * k + 17 * i + (0 if side == "right" else 7), n)],
                                "down": [veins(2000 * k + 17 * i, n)]}
         for name in ("%s_membrane_fore" % side, "%s_membrane_arm" % side):
             for i, c in enumerate(M.bones[name].cubes):
                 if c.size[2] >= 10 and i % 3 == 0:
                     c.paint = {"up": [veins(3000 + 31 * i + len(name), 1)], "down": [veins(4000 + 31 * i, 1)]}
+
+
+BODY_CHAIN = ("head", "jaw", "neck", "neck_2", "neck_3", "chest", "body", "tail", "tail_2", "tail_3", "tail_4", "tail_5", "tail_6",
+              "right_thigh", "left_thigh", "right_shin", "left_shin", "right_leg", "left_leg")
+
+
+SPINE_BONES = ("neck", "neck_2", "neck_3", "chest", "body", "tail", "tail_2", "tail_3", "tail_4", "tail_5")
+
+
+def storm_spines(M):
+    """The tip of every dorsal spine (the 1-wide cube on top of its 2-wide base) is storm-lit: a dotted line of light from the
+    head to the tail blade that draws her back at night and from the side by day (C160)."""
+    for name in SPINE_BONES:
+        for c in M.bones[name].cubes:
+            if c.style == "horn" and c.size[0] == 1 and abs(c.origin[0] + 0.5) < 1e-6:
+                c.style = "spine"
+
+
+def light_undersides(M):
+    """The down face of every scale cube along the body (head to tail tip, the legs) takes the pale under-scale: from below, the way
+    players see a flyer, and on the ground in side view, she reads as a dark back over a light belly (C160)."""
+    for name in BODY_CHAIN:
+        b = M.bones.get(name)
+        if b is None:
+            continue
+        for c in b.cubes:
+            if c.style in ("scale", "scale_dark") and "down" not in c.face_style:
+                c.face_style["down"] = "under"
+    for b in M.order:   # the membranes' undersides, as seen from below against the sky
+        for c in b.cubes:
+            if c.style == "membrane" and "down" not in c.face_style:
+                c.face_style["down"] = "membrane_under"
 
 
 def build_model():
@@ -267,6 +304,8 @@ def build_model():
         hooks["neck" if i == 0 else "neck_%d" % (i + 1)] = neck_frill(i)
     W.build_wyvern(M, ROLES, hooks=hooks)
     paint_veins(M)
+    light_undersides(M)
+    storm_spines(M)
     return M
 
 
