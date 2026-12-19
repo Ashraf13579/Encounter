@@ -120,8 +120,8 @@ final class DevKingLab {
             back(mc);
             DevShots.server(mc, (level, p) -> p.teleportTo(level, 0.5, g, 33.5, 180f, 5f));
         });
-        // vanilla's target goal looks at random intervals and needs line of sight: give it 3 s, not 1.7
-        DevShots.at(s + 120, () -> king(mc, (b, p) -> result("walking in starts the fight and lights all ten braziers (on_enter)",
+        // D103: the player he sees in his hall is his target the same tick (vanilla's random target check took up to seconds)
+        DevShots.at(s + 70, () -> king(mc, (b, p) -> result("walking in starts the fight within half a second and lights all ten braziers (on_enter)",
                 b.fight().engaged() && braziers(p.serverLevel(), true) == 10, "engaged " + b.fight().engaged() + ", lit " + braziers(p.serverLevel(), true))));
         DevShots.at(s + 121, () -> view(mc, new Vec3(-9, g + 8, 40), new Vec3(1, g + 2, 22)));
         DevShots.at(s + 125, () -> DevShots.shot(mc, "king_braziers_lit"));
@@ -210,6 +210,10 @@ final class DevKingLab {
         DevShots.at(d + 42, () -> DevShots.shot(mc, "king_night_player"));
         d += 50;
         // the combos and Kingsfall
+        int tp = d;   // D101: a side view of the landing mark behind the player, mid-warning
+        DevShots.at(tp + 18, () -> view(mc, new Vec3(-3.5, g + 4.5, 38.5), new Vec3(0.5, g, 31.5)));   // after the lab's own warning shot
+        DevShots.at(tp + 20, () -> DevShots.shot(mc, "king_teleport_mark"));
+        DevShots.at(tp + 21, () -> back(mc));
         d = forced(mc, d, 2, "teleport", "king_combo_teleport", 0.5, 30.0, true, false);
         DevShots.at(d, () -> king(mc, (b, p) -> placeKing(b, 0.5, 24.5)));
         d = forced(mc, d + 5, 2, "dash", "king_combo_lunge", 0.5, 33.0, true, false);
@@ -226,6 +230,8 @@ final class DevKingLab {
             int pts = Factions.points(p, LIGHT);
             result("+150 Light and Shadow for the King", pts - pointsBefore == 150, pointsBefore + " -> " + pts);
             result("the placed King waits for his respawn", spawner != null && spawner.liveBoss == null, "");
+            result("his braziers went out with him (on_death)", braziers(p.serverLevel(), true) == 0 && braziers(p.serverLevel(), false) == 10,
+                    "lit " + braziers(p.serverLevel(), true) + ", cold " + braziers(p.serverLevel(), false));
             int slot = p.getInventory().findSlotMatchingItem(new ItemStack(EncounterItems.CROWN_SHARD.get()));
             if (slot >= 0 && slot < 9) p.getInventory().selected = slot;
             else if (slot >= 0) {

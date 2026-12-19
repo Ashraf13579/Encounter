@@ -28,12 +28,17 @@ Format of an entry:
 - **Ironhide Behemoth (0.6, C100 to C114, D80 to D89; merged with 0.5 in C114):** `encounter:ironhide_behemoth` shipped (39 bones, 372 cubes,
   22 clips, quadruped kit and template); fight file with 3 phases, 12 parts, 13 grips; run base loop (D80). Tests are 151 JUnit and
   71 GameTests after the merge. In-game reel, review and fight video (lab `behemoth` 17/17, C113) in `docs/models/ironhide_behemoth/`.
+- **Vaelith, the Storm Wyrm (0.7, C150 to C163, branch `v0.7-dragon`):** the winged template and the first flyer flagship
+  (`encounter:storm_wyrm`, 34 clips, all gates pass), flight as moves (take-off, landing, dive, crash, perch), sky abilities (dive,
+  gust, tail_strike, lightning), `when` air/ground. Seen in the real client: every clip (reel, C157) and the fight (lab `wyrm` 19/19,
+  `docs/models/storm_wyrm/storm_wyrm_fight.mp4`, C158). Up to date with main 0.6 and b709138 (C161). Walk, idle and hit_air were
+  rebuilt and re-recorded at close range (C162).
 - **Templates (0.6, C115, C116, C130 to C132, D86, D87):** `docs/TEMPLATES.md`, the map maker's guide to the biped,
-  quadruped and winged (stub) templates. Each finished template is proved by a second boss built in well under an hour (40 and 33 minutes):
+  quadruped and winged templates. Each finished template is proved by a second boss built in well under an hour (40 and 33 minutes):
   - `encounter:ash_warg` (quadruped);
   - `encounter:gravewarden` (biped, on the new `biped_kit` and clip builders).
 
-  Tests 156 JUnit, 75 GameTests.
+  Tests 164 JUnit, 89 GameTests after the merge of main 0.7 (C133).
 - **Next up:** see "Open work" at the bottom.
 
 ---
@@ -594,6 +599,200 @@ Format of an entry:
 - **Verified:** 130 JUnit, 53 GameTests; `-DencounterScenes=all` 51/51 (grips at 1.89 and 1.98 from the hands when use was pressed);
   `mp_pair.py` 18/18.
 
+## 2026-12-19 (0.7, Vaelith the Storm Wyrm: the flyer flagship, C150 to C199; decisions D90 to D99 in `docs/VERSION_0.7.md`)
+
+### C150 (2026-12-19) Pipeline for flyers: scale keys, `motion_kit`, contact sheets, flyer gates
+- **Files:** `tools/blender/encounter_kit.py` (`fk` takes an optional `scl`, `anim_json` writes a `scale` channel when it is not 1,
+  `sample_pose` reads it), new `tools/blender/motion_kit.py`, new `tools/blender/clip_sheet.py` + `label_sheet.py`,
+  `tools/blender/rig_contract.py` (`FLYER` now in use), `tools/blender/gates.py`.
+- **What:** (1) GeckoLib scale keys, so wing membranes fold by scaling their bone (D91). The biped template rebuilds byte for byte.
+  (2) `motion_kit`: 9-value poses (rotation, position, scale delta), Catmull-Rom key tracks with eases, layers, envelopes, tremble;
+  `Springs` (damped spring chains at 240 Hz for overlap: neck > head > jaw, the tail, wing hand and fingers, dangling legs in the air)
+  with loop drift correction and a carried state from windup to release (no double step at the joint: found by the windup/release
+  gate); `Act` + `bake` with foot lock, or a ground weight that blends between feet on the ground and a fixed air height (take-off,
+  landing, air clips share one height, so switching between them never pops). (3) `clip_sheet.py`: renders rows of clip frames in
+  Blender from any of 7 views, framed on each row's motion, with labels. (4) `FLYER` contract: wing as upper arm > forearm > hand,
+  four fingers each with a membrane bone, inner membranes on the arm and forearm, neck and tail chains, legs with feet, `core`;
+  max 80 bones and 700 cubes; `parent_any` (the head may hang on neck, neck_2 or neck_3); gates check the hover loop beats both wings
+  together (>= 20 degrees, mirrored correlation > 0.8) and that `hover` and `fly` loop.
+- **Verified:** biped template byte-identical; Vaelith passes every gate (C152).
+
+### C151 (2026-12-19) The winged template (`tools/blender/winged_template.py`)
+- **What:** `build_wyvern(model, roles, hooks)`: the whole flyer rig and a plain body from `DIMS` (pelvis, chest, three neck tubes,
+  head with snout and jaw, six tail tubes, digitigrade legs with feet and claws, wings with a thumb, four fingers in three segments and
+  a claw, membranes as 1-unit strips fanning between fingers and a scalloped trailing edge to the flank). Tubes are a core plus
+  45-degree turned cubes, belly plates and a ridge, so a cross-section reads round. `hooks` let a boss add its own detail per bone.
+  `wing(spread, lift, sweep, pitch, elbow, wrist, fan, twist)` poses a wing (spread 0 = the folded wing of `FOLD`, found by a direction
+  solver: humerus up and back, forearm forward and down, hand back along the flank, membranes folded by scale); `wings()` mirrors it.
+- **Why:** D91. A flyer from this is a new `DIMS` and hooks, not a new rig.
+
+### C152 (2026-12-19) Vaelith the model (`tools/blender/storm_wyrm.py`, id `encounter:storm_wyrm`)
+- **What:** 47 bones, 512 cubes, texture 512 x 1024 box UV (16 texels per block at scale 1, like vanilla mobs); 4.46 blocks tall,
+  24.7 wide wings open, about 15 long. Storm-slate scales painted in staggered overlapping rows, pale storm-grey belly plates, deep
+  indigo membranes with jagged lightning veins, ivory horns darkening to black tips: two great swept horns of five chained segments,
+  a second pair, cheek frills, brow horns, nose horn and fangs, a crest down the skull, neck frills, spikes along the wing's leading
+  edge, an elbow spur, a forked lightning blade on the tail. Glow only where it means something (D93): eyes, the storm core between
+  two breast plates (the grounded weak point), the membrane veins (the wings are the second weak point).
+- **Verified:** all gates pass (`tools/blender/out/storm_wyrm/storm_wyrm_gates.md`).
+
+### C153 (2026-12-19) Vaelith's clips (34; `tools/blender/storm_wyrm_clips.py`)
+- **What:** loops `idle` (4 s: breathing chest and core, neck S-curve sway and head turns, tail wave, a wing twitch, jaw part),
+  `walk` (1.4 s, the weight lands twice a cycle, swing leg folds), `hover` (1.2 s: fast open downstroke, slow folded upstroke, the
+  body rises a beat after the downstroke), `fly` (2.4 s: one deep beat, a glide with a bank, the wings rise for the next beat);
+  `takeoff` (2 s: rise, crouch with haunches down and wings raised, spring at 0.65 s, first beats), `land` (1.6 s: flare, back-beat
+  brake, legs reach, touch at 0.55 s, squash, absorb, fold the wings, stand); `hit`, `hit_air`, `death` (stagger, buckle, falls on
+  its side), `death_air` (struck, tumbles, crashes at 1.4 s), `phase_enter(_air)`, `phase_enter_storm(_air)` (core flare); pairs
+  `breath` (inhale: neck draws back, chest and core swell, jaw crackles; release: the head drives at the target and holds the stream),
+  `dive` (rear, wings high; tuck, 0.4 s of travel, flare out, beats), `crash` (dive into the ground at 0.4 s, compress, rise, roar),
+  `gust` and `gust_air`, `tail` (looks over its shoulder, coils, the hips snap round, the tip arrives last), `bite`, `shake`, `roar`
+  and `roar_air` (the storm call for lightning). Windups last the JSON telegraphs (checked by `StormWyrmDataTest`).
+- **Found while judging the sheets:** poses built on a base added the base's angles twice (neck base -88 degrees, wings folded twice);
+  now `ON(base, parts...)` replaces whole parts. The standing tail went into the ground; ground poses lift it.
+
+### C154 (2026-12-19) Flight as moves (D94 to D98)
+- **Files:** `boss/BossFlight.java` (rewritten), `boss/MovementDef.java` (`takeoff_ticks`, `landing_ticks`, `takeoff_blast`, `perch`),
+  `boss/AnimationsDef.java` (`hover`, `fly`, `takeoff`, `land`), `boss/BossAnimator.java` (`playMove`, `airName`, air base loops,
+  the client reads a 4th base field), `boss/BossEntity.java` (`syncAirBase`, `beamOrigin`, death clip before the drop),
+  `boss/AbilityDef.java` (`when`), `boss/BossFight.java` (`fitsFlight`, nothing starts while busy, hover in place while an air ability
+  warns, the dive is not a `land` ability), `boss/BossParts.java` (`@grounded` / `@airborne`, a broken `break_slow` part grounds a flyer),
+  `boss/PartDef.java`, `boss/BossDefinition.java`, new `boss/ability/SkyAbilities.java`, `boss/ability/AbilityType.java` (`dive`,
+  `gust`, `tail_strike`, `lightning`; beams start at the `head` part), `boss/ability/AbilityContext.java` (`spots`), `docs/boss.schema.json`.
+- **What:** take-off: crouch on the ground for a third of `takeoff_ticks`, launch with an upward push and a wing blast; landing: glide to
+  touch the ground at a third of `landing_ticks` (the clip's impact frame), absorb on the ground; `perch`: on the ground until the fight.
+  In the air the base loops are `hover` / `fly` (above 2.5 blocks/s) and every action clip X plays as `X_air` when the rig has it.
+  `when`: air / ground / any. `dive`: hover and draw the line to the locked spot, fly it in `duration` ticks (default 8) hurting what it
+  passes, pull up; with `land` crash there (radius, knockback) and stay down `land_ticks`. `gust`: throw everything within radius
+  away. `tail_strike`: turn the back on the target, sweep the arc behind. `lightning`: bolts marked under players (+ more around them),
+  visual-only bolts and our damage. Old files behave as before (all new fields default to the 0.4 behaviour).
+
+### C155 (2026-12-19) The boss file (`data/encounter/encounter/boss/storm_wyrm.json`)
+- **What:** 1600 health, armour 8, body 3.2 x 3.6, flies 7 over and 9 back from its target, perches until the fight; take-off 40 ticks
+  with a 7-block blast, landing 32; crashes keep it down 150 ticks (7.5 s: the climbing and core window). 12 parts on bones (head
+  1.5x, climb-only crest 2.5x breakable, neck, chest, core 3x `@grounded` (0.2 in the air), body, tail, tail tip, both wings 1.2x open
+  from `tempest`, 140 hp, breaking one grounds it, legs); 6 grips up the back, the shoulders and the neck. Phases `skyborne` 100
+  (breath = beam at target + 4 sweep steps, dive, crash, gust in the air; bite, tail strike, gust on the ground), `tempest` 65
+  (wings open, shake_off, stronger), `storm` 30 (lightning from anywhere, longer sweeps, faster). Per-player loot, 900 XP.
+
+### C156 (2026-12-19) Tests after C150 to C155
+- `./gradlew cleanTest test`: 155 JUnit, all pass (+8 `StormWyrmDataTest`: phases, take-off and landing last their clips, every clip
+  the fight asks for exists in its air version and its windup lasts the telegraph within 20 %, weak points, air and ground attacks in
+  every phase, fair telegraphs, `airName`, `when` validation). The schema test caught the new keys and types missing from
+  `docs/boss.schema.json` (added).
+- `./gradlew runGameTestServer`: 69 GameTests, all pass (+8 `SkyGameTests`: take-off crouch then launch and blast, landing touches at
+  the impact frame, perch until engaged, crash dive flies the line and opens the core (0.2x in the air, 3x on the ground), `when`
+  filtering, Vaelith's air clips on the server, gust and tail strike, lightning).
+
+### C157 (2026-12-19) In-game clip review of Vaelith, the fixes, take 2 (`docs/models/storm_wyrm/ANIMATION_REVIEW.md`)
+- **What:** every clip played twice in the real client (title cards, three-quarter side view, attacks again at 0.25x):
+  `docs/models/storm_wyrm/storm_wyrm_clips_ingame.mp4` and `storm_wyrm_clips_contact_sheet.jpg`. Take 1 showed wings swinging
+  through the body and the ground as they folded, ground downbeats into the ground, a mirrored death wing 7 blocks into the ground,
+  the head and tail in the ground, an early crash ground blend, a limp hover downstroke. All fixed, re-recorded (take 2), and compared
+  in `review_before_after.jpg`. Still weak and written down: the walk (short stride), a quiet idle, hit_air's flinch.
+- **Pipeline (`motion_kit.py`, `winged_template.py`):** pseudo-bones (names starting `~`) carry wing parameters through blending and
+  are resolved after it (`RESOLVERS`, `FILLERS` for poses without them, dropped by `to_kit`); `FLOORS` run on every standing frame
+  (ground weight 0.5 or more): `wing_floor` lifts a humerus that would go below the ground, `body_floor` lifts the neck and tail
+  chains; `Act(start=...)` starts an act from another spring state (take-off from the ground, landing from the air). The wing fold
+  slerps the humerus (quaternion, plus a 30-degree lift over the back) and blends the forearm and hand linearly, keeping the Euler
+  branch continuous.
+- **Clips (`storm_wyrm_clips.py`):** shallower take-off beats, the hover downstroke ends at -34, lying wings for both deaths, the
+  crash ground blend later, land and gust retuned. All gates pass; one warning left (a 264-degree rotation in dive_release).
+- **Reel tools:** `tools/blender/ingame_reel/storm_wyrm_reel.py` (builds the reel model, datapack and camera),
+  `storm_wyrm_process.py` (marker detection with a loop wrap, per-frame crop, title cards, mp4 and contact sheet),
+  `reel_wyrm.init.gradle`.
+
+### C158 (2026-12-19) The fight in the real client: lab `wyrm`, two fight fixes, the fight video
+- **Lab:** `client/DevWyrmLab.java`, `./gradlew runClient -I tools/shots.init.gradle -DencounterScenes=wyrm` (not part of `all`).
+  The shipped boss with her own ability choice off and every move forced on cue, filmed by a tracking camera: perched, the fight
+  starts and she takes off, a dive, a landing then the ground gust, grounded, takes off by herself, the crash dive, the player climbs
+  her back with the real keys (jump, use, forward), lets go and strikes the open core 3x (3.75 each) and the chest (1.15), she takes
+  off, killed in the air, the air death. Take 3: 19/19 RESULT PASS.
+- **Fix: an ability with `land` chosen in the air** used to start its warning while landing: its windup clip replaced the land clip,
+  the hover hold fought the descent, and it went off before she touched down. Now `BossFight` keeps it (`afterLanding`), lands first,
+  then warns and strikes on the ground (+1 GameTest `aLandAbilityLandsFirstThenWarnsOnTheGround`).
+- **Fix: the take-off overshot** to 18 to 21 blocks up (fly height 7): it chased a point 3 blocks above itself every tick and the
+  0.85 launch kick coasted. `BossFlight` now caps the climb at launch height + `fly_height` and brakes upward speed past it (6.9).
+- **The fight video:** `docs/models/storm_wyrm/storm_wyrm_fight.mp4` (49 s with the title card, captions, the grounded wait at 3x;
+  ffmpeg filter in `tools/blender/ingame_reel/storm_wyrm_fight.filter`). In the real client: take-off, dive, landing, crash, climb,
+  weak point, air death.
+- **Tests:** `./gradlew cleanTest test runGameTestServer`: 155 JUnit, 70 GameTests, all pass.
+- **Seen in the run, not fixed:** the grab works only near the top of a standing jump (the back grip is 2.45 above the ground, reach
+  2.5); switching to third person while standing under her puts the camera inside her body for a frame (vanilla, Open work 9).
+
+### C159 (2026-12-19) 0.7 docs
+- `docs/VERSION_0.7.md` (D90 to D99), `docs/sounds/storm_wyrm_SOUNDS.md` (27 sound events with stand-ins, as a list only: no sound
+  files in 0.7), `docs/models/storm_wyrm/` (gates, silhouette, preview, reel, contact sheet, before and after, review, fight video); `docs/BOSS_JSON.md`
+  gains the four sky abilities, `when`, the `land` order, take-off/landing/perch, the air clips and `@grounded`/`@airborne`.
+
+### C160 (2026-12-19) Vaelith: value contrast for day, night and from below; merge of main (0.5); grab reach
+- **Why:** the coordinator's model notes: it must read at 20 blocks, by day and night; a light belly and membranes against a dark
+  back; glowing weak points; light horns and claws; a shot from below. Take 2 read as one dark mass, and at night she vanished.
+- **What (`tools/blender/storm_wyrm.py`, model reshipped, all gates pass):**
+  - a pale "under" scale on the down face of every body-chain scale cube;
+  - countershaded flanks;
+  - lighter membranes with lighter undersides, veins on every strip and brighter;
+  - lighter ivory horns;
+  - storm-lit (emissive) dorsal spine tips.
+
+  The wing-beat weight, anticipation and landing were checked against the clip data: already in (ANIMATION_REVIEW.md, take 3).
+- **Lab `wyrm`:** a camera on the ground looking up at her hovering, and night over the grounded wait and the take-off. Take 5:
+  20/20 PASS. The fight video, the reel (take 3) and the contact sheet were re-cut and re-recorded; new stills
+  `storm_wyrm_from_below.png` and `storm_wyrm_night.png`.
+- **Grab reach 2.5 -> 3.0** (`storm_wyrm.json`): take 4 missed the grab twice, because the back grip was 2.7 blocks from the hands
+  at the top of a standing jump while the crash settled. A 4.5-block-tall flyer needs the longer reach.
+- **Reel tool:** `storm_wyrm_process.py` finds the crop from the last full loop only (the world still loading at the start made it
+  the whole frame).
+- **Merge of main (0.5, the Hollow King):** `MovementDef` keeps `wander` and the 0.7 take-off, landing and perch fields;
+  `BossParts` both grounds a flyer with a broken wing and syncs hidden bones; `DevShots` runs the king and wyrm scenes. A phase's own
+  idle and walk (D77) are ground loops; in the air hover and fly play, and a phase's hit still gets its `_air` version.
+  155 JUnit, 75 GameTests, all pass after the merge.
+
+### C161 (2026-12-19) Merges of main (0.6, 2d9ee18, and b709138); lightning marks every victim; a phase change in the air
+- **0.6 merge:**
+  - One synced animation base (`ANIM_BASE`, `idle|walk|walkSpeed|run|runSpeed|flyAbove`), written only by
+    `BossEntity.refreshAnimBase()`. In the air it is `hover|fly|0||0|2.5`.
+  - `AnimationsDef` carries both 0.6's run / run_speed and 0.7's hover / fly / takeoff / land, with the 8-, 10- and 14-argument
+    constructors. The schema has all of them.
+  - `gates.py` runs the quadruped and the flyer checks.
+  - `DevShots` has the king, behemoth and wyrm scenes.
+- **b709138 merge:** `BossEntity.die()` plays the air death clip, then runs `on_death`. CHANGE.md keeps both sets of entries.
+- **Lightning (`SkyAbilities.mark`):**
+  - Before: it capped all its marks at `count`, so with count 1 only an arbitrary first victim got a bolt. A GameTest failed once
+    the new main put another entity in range.
+  - Now it marks one bolt under every victim (at most 24), plus `count - 1` around them, as BOSS_JSON.md and the schema say.
+- **New GameTest** `aPhaseChangeInTheAirKeepsTheAirLoops`: a phase change while she flies keeps hover / fly as the base, and
+  idle / walk come back after landing.
+- **Tests:** 159 JUnit and 85 GameTests pass. `theTeleportLandsOnItsMark` (from main, C92) failed once in four runs, landing 0.28
+  blocks from the mark. It is flaky; see Open work.
+- **Real client, after C162, each scene under the client lock:** lab `wyrm` 16/16 PASS, `king` 29/29 PASS, `behemoth` 17/17 PASS.
+
+### C162 (2026-12-19) Vaelith: walk, idle and hit_air rebuilt; a stronger wing-beat bob; a close-camera focus reel
+- **Why:** the coordinator's last notes: close the weak clips (walk stride, quiet idle, hit_air), re-record them closer, and
+  confirm the body bob on each downstroke.
+- **What (`tools/blender/storm_wyrm_clips.py`, model reshipped, all gates pass):**
+  - walk: +-40° steps over 1.1 s with a high knee lift, body roll and dip. It is now 1.8 blocks/s (was 0.59), and
+    `storm_wyrm.json` `walk_speed` is 1.8.
+  - idle: 8 s, with two deep breaths through the chest and neck, a slow head scan, a right-wing resettle and two tail-tip flicks.
+  - hit_air: the body and head recoil while the beat carries on damped, instead of a full extra downbeat.
+  - bob(): +-6 units (was +-3.2).
+- **Reel tools:**
+  - `storm_wyrm_reel.py --focus` makes a short reel where each clip gets its own close camera (three-quarter, side, below), driven
+    by a loop clock in the datapack. Takeoff, land, dive and breath get all three.
+  - `storm_wyrm_process.py --full` keeps the whole frame.
+  - The King's and the Behemoth's process scripts are unchanged.
+- **Docs:** see `docs/models/storm_wyrm/`:
+  - `storm_wyrm_focus_ingame.mp4` and its contact sheet;
+  - `storm_wyrm_bob_side.jpg` (the bob, confirmed on screen);
+  - `storm_wyrm_idle_walk_hitair.jpg`;
+  - ANIMATION_REVIEW.md, take 4.
+
+### C163 (2026-12-19) The winged section for docs/TEMPLATES.md
+- `docs/TEMPLATES_WINGED.md`:
+  - the flyer rig contract;
+  - what `winged_template.py` gives a new winged boss;
+  - the clips a flyer needs (the D95 air variants);
+  - the checks before shipping.
+- It is a file of its own because TEMPLATES.md is being written on another branch. Paste it in as the winged section, then delete it.
+
 ## 2026-12-19 (0.5, the Hollow King: the fight session, C80 to C89; decisions D75 to D79 in `docs/VERSION_0.5.md`)
 
 ### C80 (2026-12-19) Ability library for the King: `cleave`, combos (`then`), `on_reset`, beam `at_target`, shockwave timing ring
@@ -981,6 +1180,42 @@ Format of an entry:
 - `.gitignore`: `__pycache__/`.
 - Verified 0.5 on main at 6a30765: `cleanTest test runGameTestServer` 147 JUnit, 66/66 GameTests.
 
+### C91 (2026-12-19) `on_death`: commands when a boss dies (the King's braziers go out after a kill, D100)
+- **Files:** `boss/BossDefinition.java` (`onDeath`, codec `on_death`; a 0.5 constructor without it kept), `boss/BossFight.java`
+  (`runCommands`, shared with `on_reset`, positioned at home), `boss/BossEntity.java` (`die` runs it), `hollow_king.json`,
+  `docs/boss.schema.json`, `docs/BOSS_JSON.md`, `docs/AI_BOSS_PROMPT.md`, D100.
+- **What:** a top-level command list run as the boss, positioned at its home, the moment it dies; `execute at @s` reaches where it fell.
+  At home because he can die up to 1.5 x the reset radius away and the King's brazier `fill` reaches 30 blocks. The King's puts the
+  braziers out and sends soul particles up where he fell.
+- **Verified:** GameTest `onDeathCommandsRunAtHomeWhenTheBossDies` (it dies 2 blocks from home; the block appears at home); the throne
+  hall GameTest now lights, kills and finds all ten braziers cold; both fail with the call removed. Real client: "his braziers went
+  out with him" PASS (lit 0, cold 10).
+
+### C92 (2026-12-19) The teleport marks where he lands (D101)
+- **Files:** `boss/ability/AbilityType.java` (`teleportDestination`, used by the warning and the jump), `client/DevKingLab.java`.
+- **What:** during the whole warning a ring of blue fire and rising portal particles 2.5 blocks behind the target, following it, and a
+  low teleport sound there when the warning starts.
+- **Verified:** GameTest `theTeleportLandsOnItsMark` (he lands within 0.1 of the mark); real-client shot `king_teleport_mark`: the ring
+  reads clearly behind the player in the dark hall.
+
+### C93 (2026-12-19) Warnings on top of rubble (D102)
+- **Files:** `boss/ability/AbilityType.java` (`groundY`; rings and the cleave's arc and sweep use it).
+- **What:** each point of a ground warning sits on the top of the highest block within 2 of the floor with open space over it.
+- **Verified:** GameTest `groundWarningsSitOnTopOfRubble` (stone +1, slab +0.5, open floor 0, inside a pillar 0). Real client: the slam
+  ring's flames now show on the rubble block beside him.
+
+### C94 (2026-12-19) Walking into his hall starts the fight at once (D103)
+- **Files:** `boss/BossFight.java` (`tickReset`: before a fight the nearest player it can see inside its reset radius, by vanilla's
+  combat rules, is its target), `client/DevKingLab.java` (walk-in check at 0.5 s, was 3 s), `docs/BOSS_JSON.md` ("Starting a fight").
+- **What and why:** vanilla's target goal checks at random intervals; a player standing in the hall was engaged 10 or more ticks later,
+  sometimes seconds.
+- **Verified:** GameTest `theKingTakesThePlayerWhoWalksIntoHisHallAtOnce` in the real throne hall (the 5-high test arena hides a 5.6-block
+  King's eyes), with a survival test player (vanilla's mock player is always creative): engaged within 1 tick; with the fix removed it
+  failed twice (10 and 11 ticks). Real client: walk-in check PASS at 0.5 s.
+- **All checks after C91 to C94:** 151 JUnit, 0 failures; 75 GameTests pass; King scene 29/29, `-DencounterScenes=all` 80/80,
+  `tools/mp_pair.py` 24/24, each under the client lock. Seen once and not mine: `behemothloadswithitsriganditspartssitonthebody`
+  failed one GameTest run ("the front left greave low on the front left leg") and passed every run after.
+
 ### C100 (2026-12-19) 0.6 started: the Ironhide Behemoth, on branch `v0.6-beast` (worktree `Encounter-wt/beast`)
 - **Files:** `docs/VERSION_0.6.md` (D80 to D85), `docs/ANIMATION_QUALITY.md` (copied from the main checkout, where it was uncommitted).
 - **What:** the quadruped flagship asked by Ashraf through the coordinator: a siege beast with a ruined watchtower on its back, and
@@ -1286,6 +1521,27 @@ Format of an entry:
     started too late to hold a full loop.
 - **Time:** 33 minutes from the task to a documented boss (04:50 to 05:23), the kit included; see `docs/TEMPLATES.md`.
 
+### C133 (2026-12-19) Merge of main 0.7 (8a5f830) into `v0.6-warg`
+- The only conflicts were in CHANGE.md: the state block keeps main's Vaelith line and this branch's templates line, and both
+  sides' entries are kept (C130 to C132 here, C95 from main).
+- `docs/TEMPLATES.md` merged without conflict: main's winged section (in place of this branch's stub) and this branch's biped
+  section. `tools/blender/rig_contract.py`: main's FLYER entry, this branch's BIPED status line.
+- Open work item 12 no longer says the winged section waits for the dragon session.
+- Verified: `cleanTest test runGameTestServer` 164 JUnit with 0 failures, 89/89 GameTests.
+
+### C95 (2026-12-19) Coordinator: 0.7 lands on main with the Warg and the templates guide
+- main fast-forwarded to `v0.7-dragon` (386522a, which already held main b709138), then `v0.6-warg` (4d6bff6) merged in. The only
+  conflict was CHANGE.md's state block; both lines are kept.
+- `docs/TEMPLATES_WINGED.md` (the dragon session's winged section) is now the winged section of `docs/TEMPLATES.md`, and the file is
+  removed, as its note asked. The template table names `winged_template.py` and Vaelith.
+- Decision ids made unique: the Hollow King follow-ups (C91 to C94) had taken D91 to D94, which the dragon session also used (its
+  range was D90 to D99). The King's four are renumbered **D100 to D103** (on_death D100, the teleport's landing mark D101, warnings
+  on rubble D102, instant engagement D103) in VERSION_0.5.md, CHANGE.md C91 to C94, and the code comments and tests that cite them.
+  The dragon's D90 to D99 are unchanged. The commit message of b709138 still says D91 to D94.
+- `mod_version` 0.5.0 to 0.7.0 (0.6 and 0.7 had not bumped it).
+- Verified twice on main: `cleanTest test runGameTestServer` 161 JUnit, 87/87 GameTests.
+- Flaky: `theTeleportLandsOnItsMark` (C92) failed once in 4 dragon-branch runs (landed 0.28 blocks off). Open work.
+
 ## Open work (keep this list current)
 
 0. (done in C21) ability `max_uses` and phase `on_enter`.
@@ -1309,12 +1565,15 @@ Format of an entry:
    small flinch; the ember anchor seats are quiet at night at fight distance (a bigger seat or a pulse; coordinator: fine for now);
    a following camera for the charge in the lab.
 12. Ash Warg (C116, C131): sounds listed only; its cinders have not been checked at night in game. Gravewarden (C132):
-   sounds listed only; the chop's strike is 2 frames (a smear or an in-between key would add weight); not checked at night.
-   Templates: the winged section of `docs/TEMPLATES.md` waits for the dragon session.
+   sounds listed only; not checked at night.
 8. Boss music (C60 to C64, `docs/MUSIC.md`): merge `/encounter music errors` into `/encounter errors` (one line in `EncounterCommands`);
    dedicated server and two real players; the flagship's own tracks (0.5).
-10. Hollow King (C80 to C88), open: (a) no `on_death` hook, so the braziers stay lit after a kill (they go out on reset); a general
-    `on_death` command list would fix it. (b) The teleport has no warning where he lands (the follow-up cleave has its own). (c) In
-    places the hall's rubble hides part of the slam and Kingsfall rings. (d) His real music (D65; placeholder vanilla tracks now).
-    (e) The live AI engages a player by vanilla's random, sight-needing target check: up to a few seconds after you walk in.
-    (f) Not tested: a dedicated server, 3+ players, the hall rotated by `/encounter arena`.
+10. Hollow King (C80 to C94): (a) `on_death` (C91), (b) the teleport's landing mark (C92), (c) warnings on top of rubble (C93) and
+    (e) instant engagement (C94) are done. Open: (d) his real music (D65; the coordinator wires it). (f) Not tested: a dedicated
+    server, 3+ players, the hall rotated by `/encounter arena`.
+12. Vaelith (0.7, C150 to C163): sounds (the list in `docs/sounds/storm_wyrm_SOUNDS.md`; none are made); throat veins and a
+    membrane-edge gradient (not needed after C160, judge again); paste `docs/TEMPLATES_WINGED.md` into TEMPLATES.md; the flaky
+    `theTeleportLandsOnItsMark` (C161: 0.28 blocks off once in four runs; the boss likely moves after landing, so check the mark at
+    the landing tick); BossEntity is 610 lines (main 588), over the ~600 guideline; the 264-degree dive_release rotation warning; a gate for the
+    ground-penetration check of C157 (now a scratch script); a perch arena (a high perch she lands on, not flat ground); two real
+    players on her; her body at night is dark between its lights (by design; judge it).

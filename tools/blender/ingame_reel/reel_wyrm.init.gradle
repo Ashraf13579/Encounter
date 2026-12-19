@@ -1,0 +1,10 @@
+// Model session: plain client straight into the StormWyrmReel world (no DevShots). The property name contains "encounter.shots"
+// only so other sessions' "one client at a time" check sees this client; Boolean.getBoolean("encounter.shots") stays false.
+allprojects {
+    afterEvaluate {
+        runs.client {
+            arguments.addAll('--width', '1280', '--height', '720', '--quickPlaySingleplayer', 'StormWyrmReel')
+            systemProperty 'encounter.shots_reel_model_session', 'true'
+        }
+    }
+}

@@ -124,3 +124,21 @@ costs money on the music tools; the rule is to quote the cost to Ashraf first. U
   (the test warden's) until real tracks are approved (D65). **Why:** a script is reviewable and repeatable where a hand-built NBT is not,
   and still gives map makers a vanilla structure file they can open with a structure block; markers let any map maker's own hall carry
   bosses with no code.
+
+## After 0.5: the King's open items (C91 to C94)
+
+- **D100. `on_death`: a command list that runs the moment a boss dies, positioned at its home.** The braziers his first phase lights
+  stayed lit after a kill (`on_reset` only runs after a lost fight). Positioned at home, not where he fell, because the commands tidy the
+  arena and he can die up to 1.5 x the reset radius from it (a `fill` around the death spot missed half the hall); `@s` is still the
+  boss, so `execute at @s` reaches where he fell. `on_reset` now runs the same way.
+- **D101. The teleport marks its landing spot for the whole warning.** A ring of blue fire and rising portal particles 2.5 blocks behind
+  the target (the same function picks the landing), following the target as it moves, and a low teleport sound at that spot when the
+  warning starts: a player who hears it behind them can turn and step away. Before, the only warning was particles on the boss.
+- **D102. Ground warnings are drawn on top of whatever stands there.** Each point of a ring or a cleave arc is raised to the top of the
+  highest block within 2 above or below the floor that has open space over it: rubble, slabs and steps no longer hide the slam and
+  Kingsfall rings (seen in the real client, C84). Inside a pillar it stays at the floor. The hall keeps its rubble.
+- **D103. Walking into his arena starts the fight at once.** Before a fight, the nearest player the boss can see inside its reset radius
+  is its target the same tick (vanilla's rules for who may be targeted: no creative or spectator players). Vanilla's target goal looks
+  at random intervals and engaged a player standing in the hall 10 or more ticks later, sometimes seconds. Through a wall it still
+  waits.
+

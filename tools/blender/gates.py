@@ -69,8 +69,9 @@ def run(folder, fid, body="biped", scale=1.0, glow_bones=()):
     # ---- rig contract
     miss = [n for n in C["required"] if n not in by]
     R.check(not miss, "rig: required bones", "all %d present" % len(C["required"]) if not miss else "missing " + ", ".join(miss))
+    anyp = C.get("parent_any", {})
     wrong = [n for n, p in list(C["required"].items()) + list(C["optional"].items())
-             if n in by and by[n].get("parent") != p]
+             if n in by and by[n].get("parent") != p and by[n].get("parent") not in anyp.get(n, ())]
     R.check(not wrong, "rig: parents", "as the contract says" if not wrong else
             "; ".join("%s parent %s, contract %s" % (n, by[n].get("parent"), (C["required"].get(n) or C["optional"].get(n))) for n in wrong))
     dup = len(names) != len(set(names))
@@ -257,6 +258,18 @@ def run(folder, fid, body="biped", scale=1.0, glow_bones=()):
               "match the boss's walking speed or the feet slide" % (speed, scale, step, w["animation_length"]))
     if len(feet) == 4 and all(f in by for f in feet):
         quadruped_gates(R, info, bones, anims, C, feet, scale)
+    for name in C.get("air_loops", []):
+        R.check(name in anims and anims[name].get("loop") is True, "anim: " + name, "present, loops" if name in anims else "missing")
+    for r, l in C.get("flap_pairs", []):
+        if "hover" not in anims:
+            break
+        h = anims["hover"]
+        sr = [K.sample_pose(h, h["animation_length"] * k / 12).get(r, {}).get("rot", (0, 0, 0))[2] for k in range(12)]
+        sl = [K.sample_pose(h, h["animation_length"] * k / 12).get(l, {}).get("rot", (0, 0, 0))[2] for k in range(12)]
+        amp = (max(sr) - min(sr)) / 2
+        corr = float(np.corrcoef(sr, [-x for x in sl])[0, 1]) if np.std(sr) > 0 and np.std(sl) > 0 else 0.0
+        R.check(amp >= 20 and corr > 0.8, "anim: hover %s/%s flap" % (r, l),
+                "beat +-%.0f deg, together (mirrored correlation %.2f; want >= 20, > 0.8)" % (amp, corr))
     if "idle" in anims:
         moving = bool(anims["idle"].get("bones"))
         R.check(moving, "anim: idle breathes", "idle moves" if moving else "idle is frozen", warn_only=True)

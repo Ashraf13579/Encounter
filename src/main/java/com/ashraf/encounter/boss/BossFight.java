@@ -33,6 +33,8 @@ public final class BossFight {
     private boolean followUp;   // the active ability is a combo's follow-up
     private int chainDelay;     // the pause after the combo: the head's
     private int chainNext;
+    /** An ability with {@code land} chosen in the air waits here while the flyer lands, then starts on the ground (C158). */
+    private AbilityDef afterLanding;
 
     private double dashDamage, dashSpeed;
     private Vec3 dashDir = Vec3.ZERO;
@@ -174,6 +176,8 @@ public final class BossFight {
             if (!active.windupClip().isEmpty()) boss.animator().stop();
             boss.flight().abilityDone(0);
         }
+        if (afterLanding != null) boss.flight().abilityDone(0);
+        afterLanding = null;
         clearAbility();
         chain = List.of();   // a cut ability ends its combo too
         chainNext = 0;
@@ -194,7 +198,7 @@ public final class BossFight {
             } else {
                 type.execute(context);
                 boss.animator().release(active);
-                if (active.land()) boss.flight().abilityDone(boss.definition() == null ? 40 : boss.definition().movement().landTicks());
+                if (active.land() && type != AbilityType.DIVE) boss.flight().abilityDone(boss.definition() == null ? 40 : boss.definition().movement().landTicks());
                 uses.merge(active, 1, Integer::sum);
                 // D76: a follow-up's own cooldown is ignored; the head's pause (its cooldown or the phase's) comes after the last follow-up
                 abilityDelay = followUp ? chainDelay : Math.max(active.cooldown(), phase.abilityDelay());
@@ -206,6 +210,16 @@ public final class BossFight {
                 }
                 clearAbility();
             }
+            return;
+        }
+        if (boss.flight().busy()) return;   // D96: nothing starts while a flyer takes off, lands or dives
+        if (afterLanding != null) {
+            LivingEntity t = boss.getTarget();
+            if (boss.flight().flying()) return;   // the landing has not begun yet (the flight starts it on its next tick)
+            AbilityDef a = afterLanding;
+            afterLanding = null;
+            if (t != null && t.isAlive()) begin(a, t, level);
+            else boss.flight().abilityDone(0);
             return;
         }
         if (chainNext < chain.size()) {
@@ -240,19 +254,39 @@ public final class BossFight {
     }
 
     private void begin(AbilityDef chosen, LivingEntity target, ServerLevel level) {
+        boolean dive = AbilityType.byName(chosen.type()) == AbilityType.DIVE;
+        if (chosen.land() && !dive && boss.flight().flying()) {
+            // land first, then warn and strike on the ground: before, the warning ran during the landing, its windup clip replaced the
+            // land clip, the hover hold fought the descent, and the ability went off before (or as) it touched down (C158)
+            boss.flight().landForAbility();
+            afterLanding = chosen;
+            if (!engaged) engage();
+            return;
+        }
         Vec3 anchor = chosen.atTarget() ? target.position() : boss.position();
         Vec3 dir = target.position().subtract(boss.position()).multiply(1, 0, 1).normalize();
         active = chosen;
         context = new AbilityContext(boss, level, chosen, anchor, dir);
         telegraphLeft = chosen.telegraph();
         boss.animator().windup(chosen);   // D40: the windup lasts the telegraph
-        if (chosen.land()) boss.flight().landForAbility();
+        if (chosen.land() && !dive) boss.flight().landForAbility();   // a crashing dive comes down by itself (D97)
+        if (boss.flight().flying()) boss.flight().hold(chosen.telegraph());   // hover in place while it warns
         if (!engaged) engage();
+    }
+
+    /** True when {@code when} (D96) lets this ability start now: {@code air} only while flying, {@code ground} only while standing. */
+    public boolean fitsFlight(AbilityDef a) {
+        boolean air = boss.flight().flying();
+        return switch (a.when()) {
+            case AbilityDef.AIR -> air;
+            case AbilityDef.GROUND -> !air;
+            default -> true;
+        };
     }
 
     /** Weighted pick that never repeats the same ability type twice in a row when there is a choice. */
     private AbilityDef pick(List<AbilityDef> list) {
-        List<AbilityDef> usable = list.stream().filter(a -> !exhausted(a)).toList();
+        List<AbilityDef> usable = list.stream().filter(a -> !exhausted(a) && fitsFlight(a)).toList();
         if (usable.isEmpty()) return null;
         int total = 0;
         for (AbilityDef a : usable) if (usable.size() == 1 || AbilityType.byName(a.type()) != last) total += a.weight();
@@ -289,19 +323,37 @@ public final class BossFight {
         }
     }
 
+    /**
+     * Runs a boss file's command list as the boss (@s), positioned at its home (~ is the arena it guards, wherever it fell), permission 2,
+     * no chat output: on_reset, on_death (D100). {@code execute at @s run ...} reaches where the boss itself is.
+     */
+    static void runCommands(BossEntity boss, java.util.List<String> commands) {
+        if (commands.isEmpty() || !(boss.level() instanceof ServerLevel sl)) return;
+        var source = boss.createCommandSourceStack().withPosition(Vec3.atBottomCenterOf(boss.home())).withPermission(2).withSuppressedOutput();
+        for (String cmd : commands) if (!cmd.isBlank()) sl.getServer().getCommands().performPrefixedCommand(source, cmd);
+    }
+
     // ---- losing a fight ----
+
+    /** Who a boss may pick as its first target: vanilla's combat rules (no creative or invisible-at-range players, peaceful, allies). */
+    private static final net.minecraft.world.entity.ai.targeting.TargetingConditions ENGAGE = net.minecraft.world.entity.ai.targeting.TargetingConditions.forCombat();
 
     private void tickReset(BossDefinition d, ServerLevel level) {
         ResetDef r = d.reset();
         Vec3 home = Vec3.atBottomCenterOf(boss.home());
         double rad = r.radius();
         boolean anyone = false;
+        ServerPlayer seen = null;
         for (ServerPlayer p : level.players()) {
             if (p.isAlive() && !p.isSpectator() && p.position().distanceToSqr(home) <= rad * rad) {
                 anyone = true;
-                break;
+                // D103: before a fight, the nearest player he can see inside his arena is his target at once (vanilla's target goal
+                // looks at random intervals, which left a player standing in the hall for up to several seconds)
+                if (!engaged && boss.getTarget() == null && ENGAGE.test(boss, p) && boss.getSensing().hasLineOfSight(p)
+                        && (seen == null || boss.distanceToSqr(p) < boss.distanceToSqr(seen))) seen = p;
             }
         }
+        if (seen != null) boss.setTarget(seen);
         if (boss.getTarget() != null && anyone && !engaged) engage();
         if (!engaged) return;
         idleTicks = anyone ? 0 : idleTicks + 1;
@@ -336,10 +388,7 @@ public final class BossFight {
         Vec3 home = Vec3.atBottomCenterOf(boss.home());
         boss.teleportTo(home.x, home.y, home.z);
         boss.setDeltaMovement(Vec3.ZERO);
-        if (!d.onReset().isEmpty() && level.getServer() != null) {   // D77: after the boss is home (braziers out, boosts removed)
-            var source = boss.createCommandSourceStack().withPermission(2).withSuppressedOutput();
-            for (String cmd : d.onReset()) if (!cmd.isBlank()) level.getServer().getCommands().performPrefixedCommand(source, cmd);
-        }
+        runCommands(boss, d.onReset());   // D77: after the boss is home (braziers out, boosts removed)
         AABB area = new AABB(home, home).inflate(r.radius() * 1.5, 32, r.radius() * 1.5);
         for (Mob m : level.getEntitiesOfClass(Mob.class, area, e -> Allies.isMinionOf(boss, e))) m.discard();
         NeoForge.EVENT_BUS.post(new BossFightEvent.Wiped(boss));

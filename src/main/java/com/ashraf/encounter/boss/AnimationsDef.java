@@ -14,10 +14,25 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
  * {@code run} / {@code run_speed} (0.6, D80): a third base loop for fast movement (a quadruped's trot or gallop). With {@code run_speed}
  * above 0 and the model having the clip, the boss runs once its ground speed passes halfway between {@code walk_speed} and
  * {@code run_speed} (and walks again a little below it, so it does not flicker), the run playing at ground speed / {@code run_speed}.
+ * 0.7 (D94): a flyer's air loops {@code hover} (in the air, still) and {@code fly} (in the air, moving), and the transition clips
+ * {@code takeoff} and {@code land} (played for {@code movement.takeoff_ticks} / {@code landing_ticks}). While the boss is in the air
+ * every action clip X is replaced by {@code X_air} when the model has it (D95; for a pair, {@code <animation>_air_windup}).
  */
 public record AnimationsDef(String idle, String walk, String hit, String death, String phaseEnter, double walkSpeed, int deathTicks, String rig,
-                            String run, double runSpeed) {
-    public static final AnimationsDef DEFAULT = new AnimationsDef("idle", "walk", "hit", "death", "phase_enter", 0, 0, "", "run", 0);
+                            String run, double runSpeed, String hover, String fly, String takeoff, String land) {
+    public static final AnimationsDef DEFAULT = new AnimationsDef("idle", "walk", "hit", "death", "phase_enter", 0, 0, "", "run", 0,
+            "hover", "fly", "takeoff", "land");
+
+    /** The pre-0.6 shape (no run, no air clips: the defaults). */
+    public AnimationsDef(String idle, String walk, String hit, String death, String phaseEnter, double walkSpeed, int deathTicks, String rig) {
+        this(idle, walk, hit, death, phaseEnter, walkSpeed, deathTicks, rig, "run", 0);
+    }
+
+    /** The 0.6 shape (a run, the default air clips). */
+    public AnimationsDef(String idle, String walk, String hit, String death, String phaseEnter, double walkSpeed, int deathTicks, String rig,
+                         String run, double runSpeed) {
+        this(idle, walk, hit, death, phaseEnter, walkSpeed, deathTicks, rig, run, runSpeed, "hover", "fly", "takeoff", "land");
+    }
 
     /** Ground speed (blocks/s) above which the run plays, given whether it is playing now (hysteresis); infinite without a run. */
     public double runAbove(boolean running) {
@@ -36,6 +51,10 @@ public record AnimationsDef(String idle, String walk, String hit, String death, 
             Codec.intRange(0, 600).optionalFieldOf("death_ticks", 0).forGetter(AnimationsDef::deathTicks),
             Codec.STRING.optionalFieldOf("rig", "").forGetter(AnimationsDef::rig),
             Codec.STRING.optionalFieldOf("run", "run").forGetter(AnimationsDef::run),
-            Codec.doubleRange(0, 64).optionalFieldOf("run_speed", 0.0).forGetter(AnimationsDef::runSpeed)
+            Codec.doubleRange(0, 64).optionalFieldOf("run_speed", 0.0).forGetter(AnimationsDef::runSpeed),
+            Codec.STRING.optionalFieldOf("hover", "hover").forGetter(AnimationsDef::hover),
+            Codec.STRING.optionalFieldOf("fly", "fly").forGetter(AnimationsDef::fly),
+            Codec.STRING.optionalFieldOf("takeoff", "takeoff").forGetter(AnimationsDef::takeoff),
+            Codec.STRING.optionalFieldOf("land", "land").forGetter(AnimationsDef::land)
     ).apply(i, AnimationsDef::new));
 }
