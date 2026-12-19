@@ -757,6 +757,7 @@ Format of an entry:
   idle / walk come back after landing.
 - **Tests:** 159 JUnit and 85 GameTests pass. `theTeleportLandsOnItsMark` (from main, C92) failed once in four runs, landing 0.28
   blocks from the mark. It is flaky; see Open work.
+- **Real client, after C162, each scene under the client lock:** lab `wyrm` 16/16 PASS, `king` 29/29 PASS, `behemoth` 17/17 PASS.
 
 ### C162 (2026-12-19) Vaelith: walk, idle and hit_air rebuilt; a stronger wing-beat bob; a close-camera focus reel
 - **Why:** the coordinator's last notes: close the weak clips (walk stride, quiet idle, hit_air), re-record them closer, and
