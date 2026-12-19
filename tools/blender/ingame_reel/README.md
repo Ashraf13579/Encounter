@@ -28,3 +28,7 @@ captioned MP4, a contact sheet and per-tick frame strips of every attack (C75, C
    finds the marker, checks the loop length against `reel.json`, crops around the King, burns the captions, adds a title card
    per group and encodes the MP4 (20 fps), the contact sheet and `strips/<clip>.jpg` (one tile per game tick of every attack,
    from the slow pass). Then re-encode the MP4 at `-crf 27` to keep it near 20 MB.
+
+**Next time:** the camera (2007.6 -56.6 2003.6) is closer to front-on than a true side view, which foreshortens knee bends
+and arcs. Add a pure side pass for the attacks (camera on the King's right, at +x, facing -x), for example as a second reel
+run with only the slow pass.

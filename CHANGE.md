@@ -867,8 +867,13 @@ Format of an entry:
   - The second capture ran past its `-t` (641 s), so that slot lasted about 11.5 minutes, over the 10-minute guideline. The README
     now says to watch for this.
   - `encounter_models` holds only `pack.mcmeta` again, and the temporary world is deleted.
-- **Outdated:** the six `ingame_*.jpg` stills in `docs/models/hollow_king/` (C73) show the C71 model. The video, the sheet and the
-  strips show this one.
+- **Stills replaced:** the six `ingame_*.jpg` stills (C73, old model) are replaced by six cut from this recording: `ingame_idle`,
+  `ingame_duel`, `ingame_hollow_enter`, `ingame_kingsfall`, `ingame_slam` and `ingame_death`. The night and far stills are
+  gone; a night pass needs another client slot.
+- **Lock incident:** a Behemoth client ran 02:48:50 to 02:49:20 during this slot. Every frame of that window (video 275 to
+  335 s) shows this world and the King, and the loop length matches, so nothing was re-recorded.
+- **Next recording:** the camera is closer to front-on than a true side view, so knee bends and arcs are foreshortened (the
+  lunge's blade points at the camera). Add a pure side pass for the attacks.
 
 ### C85 (2026-12-19) Health past vanilla's cap, phase base clips, `hide_bone`, the King in the two-player rig
 - **Files:** new `core/HealthCap.java` (one line in `Encounter.java`); new `boss/PhaseAnimations.java`; `boss/PhaseDef.java`
